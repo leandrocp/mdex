@@ -187,11 +187,23 @@ defmodule MDEx.SlackConverter do
   defp escape_link_part(<<"|", rest::binary>>, acc), do: escape_link_part(rest, ["%7C" | acc])
   defp escape_link_part(<<char, rest::binary>>, acc), do: escape_link_part(rest, [<<char>> | acc])
 
-  defp render_url(url, %{unsafe: true}) when is_binary(url), do: url
+  defp render_url(url, context) when is_binary(url) do
+    url = if context.unsafe, do: url, else: normalize_url(url)
 
-  defp render_url(url, _context) when is_binary(url) do
-    if MDExNative.Comrak.dangerous_url?(url), do: nil, else: url
+    cond do
+      # Slack reads `<!...>`, `<@...>` and `<#...>` as broadcasts, mentions and channel links.
+      String.starts_with?(String.trim_leading(url), ["!", "@", "#"]) -> nil
+      context.unsafe -> url
+      MDExNative.Comrak.dangerous_url?(url) -> nil
+      true -> url
+    end
   end
 
   defp render_url(url, _context), do: url
+
+  # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
+  # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.
+  defp normalize_url(url) do
+    String.replace(url, ~r/\A[\x00-\x20]+|[\x00-\x20]+\z|[\t\n\r]/, "")
+  end
 end

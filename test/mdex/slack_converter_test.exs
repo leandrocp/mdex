@@ -283,6 +283,15 @@ defmodule MDEx.SlackConverterTest do
       assert result == "a b c d e f g <data:image/png;base64,AAAA|h>\n"
     end
 
+    test "omits Slack control sequences and obfuscated dangerous URLs in link destinations" do
+      input =
+        "[a](!channel) ![b](!here) [c](@U012AB3CD) [d](!subteam^SAZ94GDB8) [e](#C123) [f](&#9;!channel) [g](java&#9;script:x) [h](&#1;javascript:x) [i](/docs) [j](mailto:a@b.c)"
+
+      assert MDEx.to_slack!(input) == "a b c d e f g h </docs|i> <mailto:a@b.c|j>\n"
+      assert MDEx.to_slack!("[x](@U012AB3CD)", render: [unsafe: true]) == "x\n"
+      assert MDEx.to_slack!("[[!channel|x]]", extension: [wikilinks_title_after_pipe: true]) == "x\n"
+    end
+
     test "preserves dangerous link URLs when unsafe rendering is enabled" do
       {:ok, result} = MDEx.to_slack("[click me](javascript:alert(document.cookie))", render: [unsafe: true])
 
