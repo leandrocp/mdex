@@ -427,10 +427,11 @@ defmodule MDEx.DeltaConverter do
   end
 
   defp render_url(url, options) when is_binary(url) do
-    if Keyword.get(options, :unsafe, false) or not dangerous_url?(url) do
+    if Keyword.get(options, :unsafe, false) do
       url
     else
-      @omitted_url
+      url = normalize_url(url)
+      if dangerous_url?(url), do: @omitted_url, else: url
     end
   end
 
@@ -438,6 +439,12 @@ defmodule MDEx.DeltaConverter do
 
   defp dangerous_url?(url) do
     MDExNative.Comrak.dangerous_url?(url)
+  end
+
+  # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
+  # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.
+  defp normalize_url(url) do
+    String.replace(url, ~r/\A[\x00-\x20]+|[\x00-\x20]+\z|[\t\n\r]/, "")
   end
 
   # Helper function to convert table rows with proper IDs
