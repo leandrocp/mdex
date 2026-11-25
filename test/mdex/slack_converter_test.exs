@@ -430,6 +430,13 @@ defmodule MDEx.SlackConverterTest do
       assert result == "Name | Age\nAna | 42\n"
     end
 
+    test "escapes code block content so it cannot close the fence or emit control sequences" do
+      input = "````\n```\n<!channel> <https://evil.example|https://trusted.example> &\n````\n\nplain <!channel>"
+
+      assert MDEx.to_slack!(input) ==
+               "```\n`\u200B``\n&lt;!channel&gt; &lt;https://evil.example|https://trusted.example&gt; &amp;\n```\nplain &lt;!channel&gt;\n"
+    end
+
     test "preserves fenced code content while dropping unsupported language tags" do
       {:ok, result} = MDEx.to_slack("```python\nprint(\"hello\")\n```")
 

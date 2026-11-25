@@ -23,8 +23,10 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.Emph{nodes: nodes}, context), do: render_style(:emph, "_", nodes, context)
   defp render_node(%MDEx.Code{literal: code}, _context), do: ["`", escape_text(code), "`"]
 
+  # Slack ends a code block at the next ``` anywhere, so split backtick runs with a zero-width space.
   defp render_node(%MDEx.CodeBlock{literal: code}, _context) do
-    ["```\n", String.trim_trailing(code, "\n"), "\n```\n"]
+    code = code |> String.trim_trailing("\n") |> escape_text() |> IO.iodata_to_binary() |> String.replace("``", "`\u200B`")
+    ["```\n", code, "\n```\n"]
   end
 
   defp render_node(%MDEx.Heading{nodes: nodes}, context), do: [render_style(:strong, "*", nodes, context), "\n"]
