@@ -24,6 +24,30 @@ defmodule MDEx.DeltaConverterTest do
            ]
   end
 
+  test "nested blockquote cost does not grow with depth times lines" do
+    # Each BlockQuote level used to rewrite every descendant op, so 8x the depth over the
+    # same 200 lines took ~7x the reductions (O(depth * lines)). Block attributes are now
+    # applied once per op, so the same input takes ~1.5x.
+    convert = fn depth ->
+      document = MDEx.parse_document!(String.duplicate(">", depth) <> " a\n" <> String.duplicate("b\n", 200))
+      DeltaConverter.convert(document, [])
+
+      Task.async(fn ->
+        {:reductions, before} = Process.info(self(), :reductions)
+        {:ok, ops} = DeltaConverter.convert(document, [])
+        {:reductions, after_convert} = Process.info(self(), :reductions)
+        {ops, after_convert - before}
+      end)
+      |> Task.await()
+    end
+
+    {shallow_ops, shallow} = convert.(25)
+    {deep_ops, deep} = convert.(200)
+
+    assert deep_ops == shallow_ops
+    assert deep / shallow < 3, "reductions grew #{Float.round(deep / shallow, 2)}x for 8x the depth"
+  end
+
   describe "convert/2" do
     test "converts empty document" do
       input = %Document{nodes: []}

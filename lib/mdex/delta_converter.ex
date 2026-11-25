@@ -43,6 +43,9 @@ defmodule MDEx.DeltaConverter do
   @spec convert_nodes([term()], [map()], options()) :: [delta_op()]
   defp convert_nodes([], _current_attrs, _options), do: []
 
+  # A single child needs no `++`, which would walk its ops again at every nesting level
+  defp convert_nodes([node], current_attrs, options), do: convert_node(node, current_attrs, options)
+
   defp convert_nodes([node | rest], current_attrs, options) do
     node_ops = convert_node(node, current_attrs, options)
     rest_ops = convert_nodes(rest, current_attrs, options)
@@ -51,7 +54,7 @@ defmodule MDEx.DeltaConverter do
     case {node, rest} do
       {%MDEx.Paragraph{}, [%MDEx.Paragraph{} | _]} ->
         # Paragraph followed by another paragraph - add extra newline for visual separation
-        node_ops ++ [%{"insert" => "\n"}] ++ rest_ops
+        node_ops ++ block_format([%{"insert" => "\n"}], options) ++ rest_ops
 
       _ ->
         node_ops ++ rest_ops
@@ -69,7 +72,7 @@ defmodule MDEx.DeltaConverter do
         case converter.(node, options) do
           :skip -> []
           {:error, reason} -> throw({:custom_converter_error, reason})
-          ops when is_list(ops) -> ops
+          ops when is_list(ops) -> block_format(ops, options)
           other -> throw({:custom_converter_error, "Custom converter returned invalid value: #{inspect(other)}"})
         end
 
@@ -91,17 +94,17 @@ defmodule MDEx.DeltaConverter do
   # Paragraph - process children, add paragraph break at end
   defp default_convert_node(%MDEx.Paragraph{nodes: nodes}, current_attrs, options) do
     child_ops = convert_nodes(nodes, current_attrs, options)
-    child_ops ++ [%{"insert" => "\n"}]
+    child_ops ++ block_format([%{"insert" => "\n"}], options)
   end
 
   # Text - insert literal content
-  defp default_convert_node(%MDEx.Text{literal: text}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.Text{literal: text}, current_attrs, options) do
     attrs = merge_attributes(current_attrs)
 
     if map_size(attrs) == 0 do
-      [%{"insert" => text}]
+      block_format([%{"insert" => text}], options)
     else
-      [%{"insert" => text, "attributes" => attrs}]
+      block_format([%{"insert" => text, "attributes" => attrs}], options)
     end
   end
 
@@ -118,16 +121,16 @@ defmodule MDEx.DeltaConverter do
   end
 
   # Code (inline) - add code attribute to children
-  defp default_convert_node(%MDEx.Code{literal: code}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.Code{literal: code}, current_attrs, options) do
     attrs = merge_attributes([%{"code" => true} | current_attrs])
-    [%{"insert" => code, "attributes" => attrs}]
+    block_format([%{"insert" => code, "attributes" => attrs}], options)
   end
 
   # Headings - process children with header attribute on line break
   defp default_convert_node(%MDEx.Heading{nodes: nodes, level: level}, current_attrs, options) do
     child_ops = convert_nodes(nodes, current_attrs, options)
     header_attrs = merge_attributes([%{"header" => level} | current_attrs])
-    child_ops ++ [%{"insert" => "\n", "attributes" => header_attrs}]
+    child_ops ++ block_format([%{"insert" => "\n", "attributes" => header_attrs}], options)
   end
 
   # SoftBreak - insert space (Quill doesn't distinguish soft/hard breaks in plain text)
@@ -136,8 +139,8 @@ defmodule MDEx.DeltaConverter do
   end
 
   # LineBreak - insert explicit line break
-  defp default_convert_node(%MDEx.LineBreak{}, _current_attrs, _options) do
-    [%{"insert" => "\n"}]
+  defp default_convert_node(%MDEx.LineBreak{}, _current_attrs, options) do
+    block_format([%{"insert" => "\n"}], options)
   end
 
   # Phase 2: Exotic Nodes with Custom Attributes
@@ -169,19 +172,21 @@ defmodule MDEx.DeltaConverter do
 
   # BlockQuote - apply blockquote attribute to newlines
   defp default_convert_node(%MDEx.BlockQuote{nodes: nodes}, current_attrs, options) do
-    child_ops = convert_nodes(nodes, current_attrs, options)
-    apply_block_format(child_ops, %{"blockquote" => true})
+    convert_nodes(nodes, current_attrs, push_block_attributes(options, %{"blockquote" => true}))
   end
 
   # CodeBlock - insert code with code-block attribute
-  defp default_convert_node(%MDEx.CodeBlock{literal: code, info: info}, _current_attrs, _options) do
+  defp default_convert_node(%MDEx.CodeBlock{literal: code, info: info}, _current_attrs, options) do
     attrs = %{"code-block" => true}
     attrs = if info && info != "", do: Map.put(attrs, "code-block-lang", info), else: attrs
 
-    [
-      %{"insert" => code},
-      %{"insert" => "\n", "attributes" => attrs}
-    ]
+    block_format(
+      [
+        %{"insert" => code},
+        %{"insert" => "\n", "attributes" => attrs}
+      ],
+      options
+    )
   end
 
   # ThematicBreak (HR) - convert to text representation
@@ -231,7 +236,7 @@ defmodule MDEx.DeltaConverter do
       end
 
     # Add the list item newline
-    list_item_ops = paragraph_ops ++ [%{"insert" => "\n", "attributes" => list_attrs}]
+    list_item_ops = paragraph_ops ++ block_format([%{"insert" => "\n", "attributes" => list_attrs}], options)
 
     # Process nested lists after the current item with increased depth
     nested_ops =
@@ -257,7 +262,7 @@ defmodule MDEx.DeltaConverter do
 
     # Apply task attribute as block-level on the newline
     task_attrs = %{"list" => "bullet", "task" => checked}
-    child_ops ++ [%{"insert" => "\n", "attributes" => task_attrs}]
+    child_ops ++ block_format([%{"insert" => "\n", "attributes" => task_attrs}], options)
   end
 
   # FootnoteReference - inline attribute
@@ -286,7 +291,7 @@ defmodule MDEx.DeltaConverter do
 
       _ ->
         # No trailing newline, add one with the attribute
-        child_ops ++ [%{"insert" => "\n", "attributes" => %{"footnote_definition" => name}}]
+        child_ops ++ block_format([%{"insert" => "\n", "attributes" => %{"footnote_definition" => name}}], options)
     end
   end
 
@@ -302,14 +307,14 @@ defmodule MDEx.DeltaConverter do
   end
 
   # Math - inline attribute with type
-  defp default_convert_node(%MDEx.Math{literal: math, display_math: display?}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.Math{literal: math, display_math: display?}, current_attrs, options) do
     math_type = if display?, do: "display", else: "inline"
     attrs = merge_attributes([%{"math" => math_type} | current_attrs])
-    [%{"insert" => math, "attributes" => attrs}]
+    block_format([%{"insert" => math, "attributes" => attrs}], options)
   end
 
-  defp default_convert_node(%MDEx.MathBlock{literal: math}, _current_attrs, _options) do
-    [%{"insert" => String.trim_trailing(math, "\n"), "attributes" => %{"math" => "display"}}, %{"insert" => "\n"}]
+  defp default_convert_node(%MDEx.MathBlock{literal: math}, _current_attrs, options) do
+    block_format([%{"insert" => String.trim_trailing(math, "\n"), "attributes" => %{"math" => "display"}}, %{"insert" => "\n"}], options)
   end
 
   # Block IDs label their block in HTML (`id="^name"`) and are not text.
@@ -317,12 +322,10 @@ defmodule MDEx.DeltaConverter do
 
   # Alerts - custom attributes for type and styling
   defp default_convert_node(%MDEx.Alert{alert_type: type, title: title, nodes: children}, current_attrs, options) do
-    child_ops = convert_nodes(children, current_attrs, options)
-
     alert_attrs = %{"alert" => Atom.to_string(type)}
     alert_attrs = if title, do: Map.put(alert_attrs, "alert_title", title), else: alert_attrs
 
-    apply_block_format(child_ops, alert_attrs)
+    convert_nodes(children, current_attrs, push_block_attributes(options, alert_attrs))
   end
 
   # SpoileredText - inline attribute
@@ -349,28 +352,28 @@ defmodule MDEx.DeltaConverter do
       end)
 
     # Add final table newline
-    row_ops ++ [%{"insert" => "\n", "attributes" => %{"table" => true}}]
+    row_ops ++ block_format([%{"insert" => "\n", "attributes" => %{"table" => true}}], options)
   end
 
   # ShortCode - already processed to emoji, treat as text
-  defp default_convert_node(%MDEx.ShortCode{emoji: emoji}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.ShortCode{emoji: emoji}, current_attrs, options) do
     attrs = merge_attributes(current_attrs)
 
     if map_size(attrs) == 0 do
-      [%{"insert" => emoji}]
+      block_format([%{"insert" => emoji}], options)
     else
-      [%{"insert" => emoji, "attributes" => attrs}]
+      block_format([%{"insert" => emoji, "attributes" => attrs}], options)
     end
   end
 
   # Raw - pass through as-is
-  defp default_convert_node(%MDEx.Raw{literal: content}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.Raw{literal: content}, current_attrs, options) do
     attrs = merge_attributes(current_attrs)
 
     if map_size(attrs) == 0 do
-      [%{"insert" => content}]
+      block_format([%{"insert" => content}], options)
     else
-      [%{"insert" => content, "attributes" => attrs}]
+      block_format([%{"insert" => content, "attributes" => attrs}], options)
     end
   end
 
@@ -379,24 +382,30 @@ defmodule MDEx.DeltaConverter do
   defp default_convert_node(%MDEx.MultilineComment{}, _current_attrs, _options), do: []
 
   # FrontMatter - block-level attribute
-  defp default_convert_node(%MDEx.FrontMatter{literal: content}, _current_attrs, _options) do
-    [
-      %{"insert" => content},
-      %{"insert" => "\n", "attributes" => %{"front_matter" => true}}
-    ]
+  defp default_convert_node(%MDEx.FrontMatter{literal: content}, _current_attrs, options) do
+    block_format(
+      [
+        %{"insert" => content},
+        %{"insert" => "\n", "attributes" => %{"front_matter" => true}}
+      ],
+      options
+    )
   end
 
   # HTML nodes - block vs inline attributes
-  defp default_convert_node(%MDEx.HtmlBlock{literal: html}, _current_attrs, _options) do
-    [
-      %{"insert" => html},
-      %{"insert" => "\n", "attributes" => %{"html" => "block"}}
-    ]
+  defp default_convert_node(%MDEx.HtmlBlock{literal: html}, _current_attrs, options) do
+    block_format(
+      [
+        %{"insert" => html},
+        %{"insert" => "\n", "attributes" => %{"html" => "block"}}
+      ],
+      options
+    )
   end
 
-  defp default_convert_node(%MDEx.HtmlInline{literal: html}, current_attrs, _options) do
+  defp default_convert_node(%MDEx.HtmlInline{literal: html}, current_attrs, options) do
     attrs = merge_attributes([%{"html" => "inline"} | current_attrs])
-    [%{"insert" => html, "attributes" => attrs}]
+    block_format([%{"insert" => html, "attributes" => attrs}], options)
   end
 
   # Fallback for unknown node types
@@ -406,13 +415,13 @@ defmodule MDEx.DeltaConverter do
   end
 
   # Helper to extract text content from unknown nodes
-  defp extract_text_content(%{literal: text}, current_attrs, _options) when is_binary(text) do
+  defp extract_text_content(%{literal: text}, current_attrs, options) when is_binary(text) do
     attrs = merge_attributes(current_attrs)
 
     if map_size(attrs) == 0 do
-      [%{"insert" => text}]
+      block_format([%{"insert" => text}], options)
     else
-      [%{"insert" => text, "attributes" => attrs}]
+      block_format([%{"insert" => text, "attributes" => attrs}], options)
     end
   end
 
@@ -459,7 +468,7 @@ defmodule MDEx.DeltaConverter do
       end)
 
     # Add row-ending newline
-    cell_ops ++ [%{"insert" => "\n", "attributes" => %{"table-row" => row_id}}]
+    cell_ops ++ block_format([%{"insert" => "\n", "attributes" => %{"table-row" => row_id}}], options)
   end
 
   # Helper function to convert table cells with proper attributes
@@ -485,12 +494,15 @@ defmodule MDEx.DeltaConverter do
       _ ->
         # No trailing newline, add one with table-cell-line attribute
         cell_content ++
-          [
-            %{
-              "insert" => "\n",
-              "attributes" => %{"table-cell-line" => %{"row" => row_id, "cell" => cell_id}}
-            }
-          ]
+          block_format(
+            [
+              %{
+                "insert" => "\n",
+                "attributes" => %{"table-cell-line" => %{"row" => row_id, "cell" => cell_id}}
+              }
+            ],
+            options
+          )
     end
   end
 
@@ -500,6 +512,20 @@ defmodule MDEx.DeltaConverter do
     Enum.reduce(attr_list, %{}, fn attrs, acc ->
       Map.merge(acc, attrs)
     end)
+  end
+
+  # Blockquote and alert attributes are passed down in options and applied once to each
+  # newline op when it is created, instead of rewriting every descendant op at each nesting level.
+  # Outer blocks take precedence, as when their attributes were merged last.
+  defp push_block_attributes(options, block_attributes) do
+    Keyword.put(options, :block_attributes, Map.merge(block_attributes, Keyword.get(options, :block_attributes, %{})))
+  end
+
+  defp block_format(ops, options) do
+    case Keyword.get(options, :block_attributes, %{}) do
+      block_attributes when map_size(block_attributes) == 0 -> ops
+      block_attributes -> apply_block_format(ops, block_attributes)
+    end
   end
 
   # Apply block formatting to newline characters

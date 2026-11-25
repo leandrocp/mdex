@@ -1,5 +1,6 @@
 defmodule MDEx.DeltaPropertyTest do
   use ExUnit.Case, async: true
+  use ExUnitProperties
 
   @moduledoc """
   Property-based tests for Delta format conversion.
@@ -297,6 +298,23 @@ defmodule MDEx.DeltaPropertyTest do
       assert has_headers, "Large document should contain headers"
       assert has_bold, "Large document should contain bold text"
       assert has_code_blocks, "Large document should contain code blocks"
+    end
+
+    property "nested blockquotes produce the same ops as a single blockquote" do
+      check all(
+              depth <- integer(2..20),
+              paragraphs <- list_of(list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 5), min_length: 1, max_length: 4)
+            ) do
+        quoted = fn depth ->
+          prefix = String.duplicate(">", depth)
+
+          Enum.map_join(paragraphs, "\n" <> prefix <> "\n", fn lines ->
+            Enum.map_join(lines, "\\\n", &(prefix <> " " <> &1))
+          end)
+        end
+
+        assert MDEx.to_delta!(quoted.(depth)) == MDEx.to_delta!(quoted.(1))
+      end
     end
   end
 end
