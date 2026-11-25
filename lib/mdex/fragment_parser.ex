@@ -1965,24 +1965,28 @@ defmodule MDEx.FragmentParser do
         :nomatch -> byte_size(candidate)
       end
 
-    binary_part(candidate, 0, autolink_size(candidate, size))
+    binary_part(candidate, 0, autolink_size(candidate, size, nil))
   end
 
-  defp autolink_size(_text, 0), do: 0
+  # `parens` holds the `(` and `)` counts of the remaining URL, counted once at
+  # the first trailing `)` and adjusted as each one is trimmed.
+  defp autolink_size(_text, 0, _parens), do: 0
 
-  defp autolink_size(text, size) do
+  defp autolink_size(text, size, parens) do
     case :binary.at(text, size - 1) do
       char when char in ~c"?!.,:*_~'\"" ->
-        autolink_size(text, size - 1)
+        autolink_size(text, size - 1, parens)
 
       ?) ->
-        url = binary_part(text, 0, size)
-        if count_char(url, ?)) > count_char(url, ?(), do: autolink_size(text, size - 1), else: size
+        {opening, closing} = parens || paren_counts(binary_part(text, 0, size))
+        if closing > opening, do: autolink_size(text, size - 1, {opening, closing - 1}), else: size
 
       _ ->
         size
     end
   end
+
+  defp paren_counts(url), do: {count_char(url, ?(), count_char(url, ?))}
 
   defp escape_punctuation(text), do: Regex.replace(~r/[[:punct:]]/, text, "\\\\\\0")
 

@@ -1,5 +1,6 @@
 defmodule MDEx.FragmentParserTest do
   use ExUnit.Case, async: true
+  use ExUnitProperties
 
   import MDEx.FragmentParser
 
@@ -695,5 +696,45 @@ defmodule MDEx.FragmentParserTest do
     test "*em **strong closes inner first" do
       assert complete("*em **strong") == "*em **strong***"
     end
+  end
+
+  describe "trailing parens after a bare URL" do
+    test "are trimmed in linear time" do
+      input = &("http://x" <> String.duplicate(")", &1))
+      assert reduction_growth(input, 1_000, &complete(&1, auto_close: true)) < 8
+    end
+
+    property "are trimmed like comrak's autolink" do
+      check all(tail <- string(~c"()).?a,!:'", max_length: 16)) do
+        markdown = "see http://x" <> tail
+        [_, href] = Regex.run(~r/href="([^"]*)"/, MDEx.to_html!(markdown, extension: [autolink: true]))
+        url = String.replace(href, "&#x27;", "'")
+        rest = binary_part(markdown, 4 + byte_size(url), byte_size(markdown) - 4 - byte_size(url))
+        link = "[" <> Regex.replace(~r/[[:punct:]]/, url, "\\\\\\0") <> "](mdex:incomplete-link)"
+
+        assert complete(markdown, extension: [autolink: true]) == "see " <> link <> rest
+      end
+    end
+  end
+
+  # Reductions are deterministic, unlike wall-clock time, and include `:re`
+  # work. Input built outside the measured process is shared, not copied.
+  defp reductions(fun) do
+    fn ->
+      {:reductions, start} = Process.info(self(), :reductions)
+      fun.()
+      {:reductions, stop} = Process.info(self(), :reductions)
+      stop - start
+    end
+    |> Task.async()
+    |> Task.await(:infinity)
+  end
+
+  # Growth of the work when the input grows 4x: about 4 when linear, about 16
+  # when quadratic. Asserting `< 8` leaves margin on both sides.
+  defp reduction_growth(input, size, fun) do
+    small = input.(size)
+    large = input.(4 * size)
+    reductions(fn -> fun.(large) end) / reductions(fn -> fun.(small) end)
   end
 end
