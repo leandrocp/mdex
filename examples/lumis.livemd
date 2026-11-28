@@ -208,7 +208,7 @@ The HTML formatters' `:header` wraps each code block in your own markup, such as
 
 ````elixir
 header = %{
-  open_tag: ~s(<div class="snippet"><div class="snippet-bar"><span>Elixir</span><button type="button" onclick="navigator.clipboard.writeText(this.closest('.snippet').querySelector('pre').innerText)">Copy</button></div>),
+  open_tag: ~s|<div class="snippet"><div class="snippet-bar"><span>Elixir</span><button type="button" onclick="navigator.clipboard.writeText(this.closest('.snippet').querySelector('pre').innerText)">Copy</button></div>|,
   close_tag: "</div>"
 }
 
