@@ -1,5 +1,6 @@
 defmodule MDEx.FragmentParserTest do
   use ExUnit.Case, async: true
+  use ExUnitProperties
 
   import MDEx.FragmentParser
 
@@ -376,6 +377,13 @@ defmodule MDEx.FragmentParserTest do
       assert complete("[a](https://example.com ") == "[a](https://example.com) "
     end
 
+    test "destinations and titles comrak rejects are not links" do
+      assert complete("[a](https://example.com (Ti(t") == "[a](https://example.com (Ti(t"
+      assert complete("[a](https://example.com (Ti\\(t") == "[a](https://example.com)"
+      assert complete("[a](x" <> String.duplicate("(", 32)) == "[a](mdex:incomplete-link)"
+      assert complete("[a](x" <> String.duplicate("(", 33)) == "[a](x" <> String.duplicate("(", 33)
+    end
+
     test "link with a closed title waits only for the paren" do
       assert complete(~s{[a](https://example.com "Title"}) == ~s{[a](https://example.com "Title")}
     end
@@ -695,5 +703,107 @@ defmodule MDEx.FragmentParserTest do
     test "*em **strong closes inner first" do
       assert complete("*em **strong") == "*em **strong***"
     end
+  end
+
+  describe "trailing parens after a bare URL" do
+    test "are trimmed in linear time" do
+      input = &("http://x" <> String.duplicate(")", &1))
+      assert reduction_growth(input, 1_000, &complete(&1, auto_close: true)) < 8
+    end
+
+    property "are trimmed like comrak's autolink" do
+      check all(tail <- string(~c"()).?a,!:'", max_length: 16)) do
+        markdown = "see http://x" <> tail
+        [_, href] = Regex.run(~r/href="([^"]*)"/, MDEx.to_html!(markdown, extension: [autolink: true]))
+        url = String.replace(href, "&#x27;", "'")
+        rest = binary_part(markdown, 4 + byte_size(url), byte_size(markdown) - 4 - byte_size(url))
+        link = "[" <> Regex.replace(~r/[[:punct:]]/, url, "\\\\\\0") <> "](mdex:incomplete-link)"
+
+        assert complete(markdown, extension: [autolink: true]) == "see " <> link <> rest
+      end
+    end
+  end
+
+  describe "unclosed link scanning" do
+    test "is linear in the number of link openers" do
+      for input <- [
+            &(String.duplicate("[](x (", &1) <> ") z"),
+            &(String.duplicate("[](x(", &1) <> " z"),
+            &(String.duplicate("[](x", &1) <> " z"),
+            &(String.duplicate("![", &1) <> String.duplicate("[a](b)", &1))
+          ] do
+        assert reduction_growth(input, 500, &complete/1) < 8
+      end
+    end
+  end
+
+  describe "HTML tag context" do
+    test "skips unmatched closers in linear time" do
+      input = &%MDEx.HtmlBlock{literal: String.duplicate("<div>", &1) <> String.duplicate("</b>", &1)}
+      assert reduction_growth(input, 500, &continue_html_context([], &1)) < 8
+    end
+
+    property "is empty exactly when every opened tag was closed" do
+      check all(tags <- list_of(member_of(~w(<div> </div> <b> </b> <B> </B> <p> </p> <br>)), max_length: 30)) do
+        Enum.reduce(tags, {[], []}, fn tag, {context, stack} ->
+          context = continue_html_context(context, %MDEx.HtmlInline{literal: tag})
+          stack = html_stack(stack, String.downcase(tag))
+          assert Enum.empty?(context) == Enum.empty?(stack)
+          {context, stack}
+        end)
+      end
+    end
+  end
+
+  # Reference model: a closer pops up to its innermost matching opener, if any.
+  defp html_stack(stack, "<br>"), do: stack
+
+  defp html_stack(stack, "</" <> tag) do
+    case Enum.split_while(stack, &(&1 != tag)) do
+      {_nested, [_tag | rest]} -> rest
+      {_nested, []} -> stack
+    end
+  end
+
+  defp html_stack(stack, "<" <> tag), do: [tag | stack]
+
+  describe "block quote prefixes" do
+    test "are expanded in linear time" do
+      quotes = &String.duplicate(">", &1)
+      tabs = &("a\n>" <> String.duplicate("\t", &1) <> "x")
+      assert reduction_growth(quotes, 50_000, &complete/1) < 8
+      assert reduction_growth(tabs, 20_000, &complete/1) < 8
+    end
+  end
+
+  describe "text policy labels" do
+    test "are escaped in linear time" do
+      options = [auto_close: [links: :text]]
+      long_line = &("[a\n" <> String.duplicate("x", &1) <> "\nb](htt")
+      tildes = &("[~~~ " <> String.duplicate("~", &1) <> "x](htt")
+      assert reduction_growth(long_line, 2_000, &complete(&1, options)) < 8
+      assert reduction_growth(tildes, 2_000, &complete(&1, options)) < 8
+    end
+  end
+
+  # Reductions are deterministic, unlike wall-clock time, and include `:re`
+  # work. Input built outside the measured process is shared, not copied.
+  defp reductions(fun) do
+    fn ->
+      {:reductions, start} = Process.info(self(), :reductions)
+      fun.()
+      {:reductions, stop} = Process.info(self(), :reductions)
+      stop - start
+    end
+    |> Task.async()
+    |> Task.await(:infinity)
+  end
+
+  # Growth of the work when the input grows 4x: about 4 when linear, about 16
+  # when quadratic. Asserting `< 8` leaves margin on both sides.
+  defp reduction_growth(input, size, fun) do
+    small = input.(size)
+    large = input.(4 * size)
+    reductions(fn -> fun.(large) end) / reductions(fn -> fun.(small) end)
   end
 end

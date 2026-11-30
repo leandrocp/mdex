@@ -1023,7 +1023,7 @@ defmodule MDEx.FragmentParser do
 
   defp scan_html("", context), do: context
 
-  defp scan_html(html, [tag | _rest] = context) when tag in @raw_text_html_tags do
+  defp scan_html(html, [{tag, _open_tags} | _rest] = context) when tag in @raw_text_html_tags do
     scan_raw_text_html(html, context, tag)
   end
 
@@ -1062,7 +1062,7 @@ defmodule MDEx.FragmentParser do
           if self_closing? or tag in @void_html_tags do
             context
           else
-            [tag | context]
+            [{tag, Map.put(open_html_tags(context), tag, true)} | context]
           end
 
         scan_html(rest, context)
@@ -1143,12 +1143,20 @@ defmodule MDEx.FragmentParser do
     take_html_tag_end(rest, nil, char)
   end
 
+  # Each context entry is `{tag, open_tags}`, where `open_tags` holds every tag
+  # open at or below it, so a closer without a matching opener is skipped
+  # without walking the whole stack.
   defp close_html_tag(context, tag) do
-    case Enum.split_while(context, &(&1 != tag)) do
-      {_nested, []} -> context
-      {_nested, [_tag | rest]} -> rest
+    if Map.has_key?(open_html_tags(context), tag) do
+      [_tag | rest] = Enum.drop_while(context, &(elem(&1, 0) != tag))
+      rest
+    else
+      context
     end
   end
+
+  defp open_html_tags([{_tag, open_tags} | _rest]), do: open_tags
+  defp open_html_tags([]), do: %{}
 
   defp inside_inline_code?(text, pos) do
     prefix = binary_part(text, 0, pos)
@@ -1253,7 +1261,7 @@ defmodule MDEx.FragmentParser do
   defp incomplete_paragraph_link(paragraph, start, stop, trailing, options) do
     masked = mask_inline_code_spans(paragraph)
 
-    case open_link(masked, 0, [], 0, options) do
+    case open_link(masked, 0, [], {0, 0}, options) do
       {:closed, closed_end} ->
         with {offset, link_stop, link} <-
                incomplete_autolink(paragraph, mask_inline_html(masked), closed_end, trailing, options) do
@@ -1308,7 +1316,7 @@ defmodule MDEx.FragmentParser do
   # A quoted blank line does not end a fenced code block or raw HTML block.
   defp quoted_definition_context?(prefix) do
     is_nil(unclosed_fence_info(prefix)) and
-      not Enum.any?(scan_html(prefix, []), &(&1 in ~w(script pre style textarea))) and
+      not Enum.any?(scan_html(prefix, []), &(elem(&1, 0) in ~w(script pre style textarea))) and
       not Enum.any?(@html_block_delimiters, fn {opening, closing} ->
         case :binary.matches(prefix, opening) |> List.last() do
           nil -> false
@@ -1341,7 +1349,7 @@ defmodule MDEx.FragmentParser do
   end
 
   defp unquote_definition_line(line) do
-    {prefix, rest} = expand_quote_prefix(line, 0)
+    {prefix, rest} = expand_quote_prefix(line, 0, [])
     prefix_size = match_at(@block_quote_prefix, prefix, 0) || 0
 
     if prefix_size == 0 do
@@ -1356,14 +1364,13 @@ defmodule MDEx.FragmentParser do
 
   # Tabs advance to four-column stops. A tab after `>` can leave indentation
   # behind, which must still count when distinguishing definitions from code.
-  defp expand_quote_prefix(<<char, rest::binary>>, column) when char in [?\s, ?\t, ?>] do
+  defp expand_quote_prefix(<<char, rest::binary>>, column, acc) when char in [?\s, ?\t, ?>] do
     size = if char == ?\t, do: 4 - rem(column, 4), else: 1
     expanded = if char == ?>, do: ">", else: String.duplicate(" ", size)
-    {prefix, rest} = expand_quote_prefix(rest, column + size)
-    {expanded <> prefix, rest}
+    expand_quote_prefix(rest, column + size, [acc | expanded])
   end
 
-  defp expand_quote_prefix(rest, _column), do: {"", rest}
+  defp expand_quote_prefix(rest, _column, acc), do: {IO.iodata_to_binary(acc), rest}
 
   defp definition_source_offset([{line, offset} | rest], index) do
     if index <= byte_size(line) do
@@ -1602,14 +1609,29 @@ defmodule MDEx.FragmentParser do
     # their normal block interpretation inside the original Markdown.
     delimiter = ~r/\A(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,}|\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?)\z/
 
+    escape_delimiter = fn line ->
+      if Regex.match?(delimiter, String.trim(line)), do: escape_punctuation(line), else: line
+    end
+
+    # Split with `:binary` rather than regexes ending in `\z`, which retry
+    # from every offset and turn a long line quadratic.
     label =
-      Regex.replace(~r/\A[^\n]+|[^\n]+\z/, label, fn line ->
-        if Regex.match?(delimiter, String.trim(line)), do: escape_punctuation(line), else: line
-      end)
+      case :binary.match(label, "\n") do
+        :nomatch ->
+          escape_delimiter.(label)
+
+        {first_end, 1} ->
+          last = last_line(label)
+          middle = binary_part(label, first_end, byte_size(label) - first_end - byte_size(last))
+          escape_delimiter.(binary_part(label, 0, first_end)) <> middle <> escape_delimiter.(last)
+      end
+
+    tildes = trailing_byte_run(label, ?~)
 
     label =
-      if Regex.match?(~r/\A[ \t]*~{3,}/, label) do
-        Regex.replace(~r/~{3,}\z/, label, &escape_punctuation/1)
+      if tildes >= 3 and Regex.match?(~r/\A[ \t]*~{3,}/, label) do
+        text_size = byte_size(label) - tildes
+        binary_part(label, 0, text_size) <> escape_punctuation(binary_part(label, text_size, tildes))
       else
         label
       end
@@ -1677,8 +1699,9 @@ defmodule MDEx.FragmentParser do
   # Finds the innermost link still open at the end of `text`, or where the last
   # closed link ends. Openers are `{start, :link | :image}`, innermost first; a
   # closed link deactivates the link openers before it, since links cannot
-  # contain links.
-  defp open_link(text, index, openers, closed, _options) when index >= byte_size(text) do
+  # contain links. `closed` is `{closed_end, link_end}`: where the last link or
+  # image closed, and where the last link closed.
+  defp open_link(text, index, openers, {closed, _link_end}, _options) when index >= byte_size(text) do
     case openers do
       [{_start, :footnote} | _outer] -> {:closed, closed}
       [opener | outer] -> {:label, opener, outer}
@@ -1720,7 +1743,7 @@ defmodule MDEx.FragmentParser do
         from = index + 2
 
         case :binary.match(text, "]]", scope: {from, byte_size(text) - from}) do
-          {close, 2} -> open_link(text, close + 2, openers, close + 2, options)
+          {close, 2} -> open_link(text, close + 2, openers, put_elem(closed, 0, close + 2), options)
           :nomatch -> {:wikilink, index}
         end
 
@@ -1772,12 +1795,15 @@ defmodule MDEx.FragmentParser do
     open_link(text, next, openers, closed, options)
   end
 
-  defp continue_after_link({:closed, index}, {text, _next, {_start, :link}, openers, _closed, options}) do
-    open_link(text, index, Enum.filter(openers, &match?({_start, :image}, &1)), index, options)
+  # Openers from before the previous closed link were already reduced to images,
+  # so only the ones opened since then need filtering.
+  defp continue_after_link({:closed, index}, {text, _next, {_start, :link}, openers, {_closed, link_end}, options}) do
+    {recent, earlier} = Enum.split_while(openers, fn {start, _type} -> start >= link_end end)
+    open_link(text, index, Enum.filter(recent, &match?({_start, :image}, &1)) ++ earlier, {index, index}, options)
   end
 
-  defp continue_after_link({:closed, index}, {text, _next, {_start, :image}, openers, _closed, options}) do
-    open_link(text, index, openers, index, options)
+  defp continue_after_link({:closed, index}, {text, _next, {_start, :image}, openers, {_closed, link_end}, options}) do
+    open_link(text, index, openers, {index, link_end}, options)
   end
 
   defp reference_label(text, index) do
@@ -1820,13 +1846,17 @@ defmodule MDEx.FragmentParser do
       nil when depth == 0 -> {:open, :url}
       nil -> {:open, :placeholder}
       ?\\ -> bare_destination_escape(text, index, depth)
-      ?( -> bare_destination(text, index + 1, depth + 1)
+      ?( -> bare_destination_open(text, index, depth)
       ?) when depth == 0 -> {:closed, index + 1}
       ?) -> bare_destination(text, index + 1, depth - 1)
       char when char in @ws_chars -> bare_destination_end(text, index, depth)
       _ -> bare_destination(text, index + 1, depth)
     end
   end
+
+  # Like comrak, more than 32 nested parentheses is not a destination.
+  defp bare_destination_open(_text, _index, 32), do: :invalid
+  defp bare_destination_open(text, index, depth), do: bare_destination(text, index + 1, depth + 1)
 
   defp bare_destination_escape(text, index, depth) when index + 1 < byte_size(text) do
     bare_destination(text, index + 2, depth)
@@ -1854,6 +1884,8 @@ defmodule MDEx.FragmentParser do
     case byte_at(text, index) do
       nil -> {:open, {:keep, url_end}}
       ?\\ -> link_title_end(text, index + 2, close, url_end)
+      # A `(...)` title can't contain an unescaped `(`.
+      ?( when close == ?) -> :invalid
       ^close -> link_close(text, index + 1)
       _ -> link_title_end(text, index + 1, close, url_end)
     end
@@ -1965,24 +1997,28 @@ defmodule MDEx.FragmentParser do
         :nomatch -> byte_size(candidate)
       end
 
-    binary_part(candidate, 0, autolink_size(candidate, size))
+    binary_part(candidate, 0, autolink_size(candidate, size, nil))
   end
 
-  defp autolink_size(_text, 0), do: 0
+  # `parens` holds the `(` and `)` counts of the remaining URL, counted once at
+  # the first trailing `)` and adjusted as each one is trimmed.
+  defp autolink_size(_text, 0, _parens), do: 0
 
-  defp autolink_size(text, size) do
+  defp autolink_size(text, size, parens) do
     case :binary.at(text, size - 1) do
       char when char in ~c"?!.,:*_~'\"" ->
-        autolink_size(text, size - 1)
+        autolink_size(text, size - 1, parens)
 
       ?) ->
-        url = binary_part(text, 0, size)
-        if count_char(url, ?)) > count_char(url, ?(), do: autolink_size(text, size - 1), else: size
+        {opening, closing} = parens || paren_counts(binary_part(text, 0, size))
+        if closing > opening, do: autolink_size(text, size - 1, {opening, closing - 1}), else: size
 
       _ ->
         size
     end
   end
+
+  defp paren_counts(url), do: {count_char(url, ?(), count_char(url, ?))}
 
   defp escape_punctuation(text), do: Regex.replace(~r/[[:punct:]]/, text, "\\\\\\0")
 
