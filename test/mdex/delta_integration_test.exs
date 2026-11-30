@@ -54,6 +54,22 @@ defmodule MDEx.DeltaIntegrationTest do
       assert links == ["", "", "", "", "", "", "", "data:image/png/x"]
     end
 
+    test "normalizes control characters before checking for dangerous URLs" do
+      input =
+        "[a](java&#9;script:a) [b](java&#10;script:b) [c](&#1;javascript:c) [d](&#32;javascript:d) [e](data&#9;:text/html,x) [f](https://example.com/a&#9;b) ![g](java&#13;script:g)"
+
+      assert {:ok, result} = MDEx.to_delta(input)
+
+      urls =
+        Enum.flat_map(result, fn
+          %{"attributes" => %{"link" => link}} -> [link]
+          %{"insert" => %{"image" => image}} -> [image]
+          _ -> []
+        end)
+
+      assert urls == ["", "", "", "", "", "https://example.com/ab", ""]
+    end
+
     test "preserves dangerous URLs when unsafe rendering is enabled" do
       input = "[click me](javascript:alert(document.cookie))\n\n![pwn](javascript:alert(1))"
 
