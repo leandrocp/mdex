@@ -1253,7 +1253,7 @@ defmodule MDEx.FragmentParser do
   defp incomplete_paragraph_link(paragraph, start, stop, trailing, options) do
     masked = mask_inline_code_spans(paragraph)
 
-    case open_link(masked, 0, [], 0, options) do
+    case open_link(masked, 0, [], {0, 0}, options) do
       {:closed, closed_end} ->
         with {offset, link_stop, link} <-
                incomplete_autolink(paragraph, mask_inline_html(masked), closed_end, trailing, options) do
@@ -1677,8 +1677,9 @@ defmodule MDEx.FragmentParser do
   # Finds the innermost link still open at the end of `text`, or where the last
   # closed link ends. Openers are `{start, :link | :image}`, innermost first; a
   # closed link deactivates the link openers before it, since links cannot
-  # contain links.
-  defp open_link(text, index, openers, closed, _options) when index >= byte_size(text) do
+  # contain links. `closed` is `{closed_end, link_end}`: where the last link or
+  # image closed, and where the last link closed.
+  defp open_link(text, index, openers, {closed, _link_end}, _options) when index >= byte_size(text) do
     case openers do
       [{_start, :footnote} | _outer] -> {:closed, closed}
       [opener | outer] -> {:label, opener, outer}
@@ -1720,7 +1721,7 @@ defmodule MDEx.FragmentParser do
         from = index + 2
 
         case :binary.match(text, "]]", scope: {from, byte_size(text) - from}) do
-          {close, 2} -> open_link(text, close + 2, openers, close + 2, options)
+          {close, 2} -> open_link(text, close + 2, openers, put_elem(closed, 0, close + 2), options)
           :nomatch -> {:wikilink, index}
         end
 
@@ -1772,12 +1773,15 @@ defmodule MDEx.FragmentParser do
     open_link(text, next, openers, closed, options)
   end
 
-  defp continue_after_link({:closed, index}, {text, _next, {_start, :link}, openers, _closed, options}) do
-    open_link(text, index, Enum.filter(openers, &match?({_start, :image}, &1)), index, options)
+  # Openers from before the previous closed link were already reduced to images,
+  # so only the ones opened since then need filtering.
+  defp continue_after_link({:closed, index}, {text, _next, {_start, :link}, openers, {_closed, link_end}, options}) do
+    {recent, earlier} = Enum.split_while(openers, fn {start, _type} -> start >= link_end end)
+    open_link(text, index, Enum.filter(recent, &match?({_start, :image}, &1)) ++ earlier, {index, index}, options)
   end
 
-  defp continue_after_link({:closed, index}, {text, _next, {_start, :image}, openers, _closed, options}) do
-    open_link(text, index, openers, index, options)
+  defp continue_after_link({:closed, index}, {text, _next, {_start, :image}, openers, {_closed, link_end}, options}) do
+    open_link(text, index, openers, {index, link_end}, options)
   end
 
   defp reference_label(text, index) do
@@ -1820,13 +1824,17 @@ defmodule MDEx.FragmentParser do
       nil when depth == 0 -> {:open, :url}
       nil -> {:open, :placeholder}
       ?\\ -> bare_destination_escape(text, index, depth)
-      ?( -> bare_destination(text, index + 1, depth + 1)
+      ?( -> bare_destination_open(text, index, depth)
       ?) when depth == 0 -> {:closed, index + 1}
       ?) -> bare_destination(text, index + 1, depth - 1)
       char when char in @ws_chars -> bare_destination_end(text, index, depth)
       _ -> bare_destination(text, index + 1, depth)
     end
   end
+
+  # Like comrak, more than 32 nested parentheses is not a destination.
+  defp bare_destination_open(_text, _index, 32), do: :invalid
+  defp bare_destination_open(text, index, depth), do: bare_destination(text, index + 1, depth + 1)
 
   defp bare_destination_escape(text, index, depth) when index + 1 < byte_size(text) do
     bare_destination(text, index + 2, depth)
@@ -1854,6 +1862,8 @@ defmodule MDEx.FragmentParser do
     case byte_at(text, index) do
       nil -> {:open, {:keep, url_end}}
       ?\\ -> link_title_end(text, index + 2, close, url_end)
+      # A `(...)` title can't contain an unescaped `(`.
+      ?( when close == ?) -> :invalid
       ^close -> link_close(text, index + 1)
       _ -> link_title_end(text, index + 1, close, url_end)
     end

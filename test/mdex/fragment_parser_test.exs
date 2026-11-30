@@ -377,6 +377,13 @@ defmodule MDEx.FragmentParserTest do
       assert complete("[a](https://example.com ") == "[a](https://example.com) "
     end
 
+    test "destinations and titles comrak rejects are not links" do
+      assert complete("[a](https://example.com (Ti(t") == "[a](https://example.com (Ti(t"
+      assert complete("[a](https://example.com (Ti\\(t") == "[a](https://example.com)"
+      assert complete("[a](x" <> String.duplicate("(", 32)) == "[a](mdex:incomplete-link)"
+      assert complete("[a](x" <> String.duplicate("(", 33)) == "[a](x" <> String.duplicate("(", 33)
+    end
+
     test "link with a closed title waits only for the paren" do
       assert complete(~s{[a](https://example.com "Title"}) == ~s{[a](https://example.com "Title")}
     end
@@ -713,6 +720,19 @@ defmodule MDEx.FragmentParserTest do
         link = "[" <> Regex.replace(~r/[[:punct:]]/, url, "\\\\\\0") <> "](mdex:incomplete-link)"
 
         assert complete(markdown, extension: [autolink: true]) == "see " <> link <> rest
+      end
+    end
+  end
+
+  describe "unclosed link scanning" do
+    test "is linear in the number of link openers" do
+      for input <- [
+            &(String.duplicate("[](x (", &1) <> ") z"),
+            &(String.duplicate("[](x(", &1) <> " z"),
+            &(String.duplicate("[](x", &1) <> " z"),
+            &(String.duplicate("![", &1) <> String.duplicate("[a](b)", &1))
+          ] do
+        assert reduction_growth(input, 500, &complete/1) < 8
       end
     end
   end
