@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.15.0](https://github.com/leandrocp/mdex/compare/v0.14.9...v0.15.0) (2026-11-30)
+
+### Features
+
+- **Breaking:** Remove the deprecated ~m sigil in [\#496](https://github.com/leandrocp/mdex/pull/496)
+
+### Bug Fixes
+
+- **fragment_parser:** Faster auto-close on long inputs in [\#499](https://github.com/leandrocp/mdex/pull/499)
+- **delta:** Normalize URLs and speed up nested block quotes in [\#501](https://github.com/leandrocp/mdex/pull/501)
+- **slack:** Escape code blocks, mention-like links, and nested quotes in [\#500](https://github.com/leandrocp/mdex/pull/500)
+
+### Documentation
+
+- Clarify how documents and HEEx templates handle content in [\#494](https://github.com/leandrocp/mdex/pull/494)
+
 ## [0.14.9](https://github.com/leandrocp/mdex/compare/v0.14.8...v0.14.9) (2026-11-25)
 
 ### Features
