@@ -1,5 +1,6 @@
 defmodule MDEx.SlackConverterTest do
   use ExUnit.Case
+  use ExUnitProperties
 
   alias MDEx.Document
   alias MDEx.SlackConverter
@@ -16,6 +17,42 @@ defmodule MDEx.SlackConverterTest do
     options = [extension: [grid_table: true, math_dollars: true, math_dollars_block: true, ofm_block_ids: true]]
 
     assert MDEx.to_slack!(markdown, options) == "a _b_ | c\nx^2\nPara \n"
+  end
+
+  test "nested quote cost does not grow with depth times lines" do
+    # The output is Θ(depth * lines) bytes, but each line's "> > ..." prefix is now built with one
+    # String.duplicate call, so reductions are O(depth + lines): 8x the depth over the same 200
+    # lines takes ~1.7x. Each quote level used to re-split and re-join every line below it,
+    # which took ~10x (O(depth * lines) reductions, O(depth² * lines) bytes copied).
+    convert = fn depth ->
+      document = MDEx.parse_document!(String.duplicate(">", depth) <> " a\\\n" <> String.duplicate("b\\\n", 200) <> "c")
+      SlackConverter.convert(document, [])
+
+      Task.async(fn ->
+        {:reductions, before} = Process.info(self(), :reductions)
+        {:ok, result} = SlackConverter.convert(document, [])
+        {:reductions, after_convert} = Process.info(self(), :reductions)
+        {result, after_convert - before}
+      end)
+      |> Task.await()
+    end
+
+    {shallow_result, shallow} = convert.(25)
+    {deep_result, deep} = convert.(200)
+
+    assert shallow_result == String.replace(deep_result, String.duplicate("> ", 175), "")
+    assert deep / shallow < 4, "reductions grew #{Float.round(deep / shallow, 2)}x for 8x the depth"
+  end
+
+  property "nested quotes prefix every line with one \"> \" per level" do
+    check all(
+            depth <- integer(1..20),
+            lines <- list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 10)
+          ) do
+      markdown = String.duplicate(">", depth) <> " " <> Enum.join(lines, "\\\n")
+
+      assert MDEx.to_slack!(markdown) == Enum.map_join(lines, &(String.duplicate("> ", depth) <> &1 <> "\n"))
+    end
   end
 
   describe "convert/2" do
@@ -283,6 +320,15 @@ defmodule MDEx.SlackConverterTest do
       assert result == "a b c d e f g <data:image/png;base64,AAAA|h>\n"
     end
 
+    test "omits Slack control sequences and obfuscated dangerous URLs in link destinations" do
+      input =
+        "[a](!channel) ![b](!here) [c](@U012AB3CD) [d](!subteam^SAZ94GDB8) [e](#C123) [f](&#9;!channel) [g](java&#9;script:x) [h](&#1;javascript:x) [i](/docs) [j](mailto:a@b.c)"
+
+      assert MDEx.to_slack!(input) == "a b c d e f g h </docs|i> <mailto:a@b.c|j>\n"
+      assert MDEx.to_slack!("[x](@U012AB3CD)", render: [unsafe: true]) == "x\n"
+      assert MDEx.to_slack!("[[!channel|x]]", extension: [wikilinks_title_after_pipe: true]) == "x\n"
+    end
+
     test "preserves dangerous link URLs when unsafe rendering is enabled" do
       {:ok, result} = MDEx.to_slack("[click me](javascript:alert(document.cookie))", render: [unsafe: true])
 
@@ -419,6 +465,13 @@ defmodule MDEx.SlackConverterTest do
       {:ok, result} = MDEx.to_slack(input, extension: [table: true])
 
       assert result == "Name | Age\nAna | 42\n"
+    end
+
+    test "escapes code block content so it cannot close the fence or emit control sequences" do
+      input = "````\n```\n<!channel> <https://evil.example|https://trusted.example> &\n````\n\nplain <!channel>"
+
+      assert MDEx.to_slack!(input) ==
+               "```\n`\u200B``\n&lt;!channel&gt; &lt;https://evil.example|https://trusted.example&gt; &amp;\n```\nplain &lt;!channel&gt;\n"
     end
 
     test "preserves fenced code content while dropping unsupported language tags" do

@@ -8,7 +8,7 @@ defmodule MDEx.SlackConverter do
 
   @spec convert(Document.t(), options()) :: {:ok, String.t()} | {:error, term()}
   def convert(%Document{nodes: nodes}, options) do
-    context = %{list_depth: 0, link_label: false, unsafe: Keyword.get(options, :unsafe, false), styles: MapSet.new()}
+    context = %{list_depth: 0, link_label: false, quoted: false, unsafe: Keyword.get(options, :unsafe, false), styles: MapSet.new()}
     {:ok, nodes |> render_nodes(context) |> IO.iodata_to_binary()}
   end
 
@@ -23,8 +23,10 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.Emph{nodes: nodes}, context), do: render_style(:emph, "_", nodes, context)
   defp render_node(%MDEx.Code{literal: code}, _context), do: ["`", escape_text(code), "`"]
 
+  # Slack ends a code block at the next ``` anywhere, so split backtick runs with a zero-width space.
   defp render_node(%MDEx.CodeBlock{literal: code}, _context) do
-    ["```\n", String.trim_trailing(code, "\n"), "\n```\n"]
+    code = code |> String.trim_trailing("\n") |> escape_text() |> IO.iodata_to_binary() |> String.replace("``", "`\u200B`")
+    ["```\n", code, "\n```\n"]
   end
 
   defp render_node(%MDEx.Heading{nodes: nodes}, context), do: [render_style(:strong, "*", nodes, context), "\n"]
@@ -104,7 +106,7 @@ defmodule MDEx.SlackConverter do
 
   # Grid table cells hold blocks; join them onto the row's line.
   defp render_node(%MDEx.GridTableCell{nodes: nodes}, context) do
-    nodes |> render_nodes(context) |> IO.iodata_to_binary() |> String.trim_trailing("\n") |> String.replace("\n", " ")
+    nodes |> render_nodes(%{context | quoted: false}) |> IO.iodata_to_binary() |> String.trim_trailing("\n") |> String.replace("\n", " ")
   end
 
   defp render_node(%MDEx.DescriptionList{nodes: nodes}, context), do: render_nodes(nodes, context)
@@ -119,15 +121,33 @@ defmodule MDEx.SlackConverter do
   defp render_node(%{nodes: nodes}, context) when is_list(nodes), do: render_nodes(nodes, context)
   defp render_node(_node, _context), do: ""
 
+  # Every quote level prefixes each non-empty line of its content with "> ". Quotes nested in a quote
+  # return `{:quote, iodata}` and the outermost quote expands them in one pass, instead of
+  # re-splitting the whole subtree at each level.
+  defp render_quote(nodes, %{quoted: true} = context), do: {:quote, render_nodes(nodes, context)}
+
   defp render_quote(nodes, context) do
-    nodes
-    |> render_nodes(context)
-    |> IO.iodata_to_binary()
-    |> String.split("\n", trim: false)
-    |> Enum.map_join("\n", fn
-      "" -> ""
-      line -> "> " <> line
-    end)
+    {acc, 0, 0} = expand_quote({:quote, render_nodes(nodes, %{context | quoted: true})}, {[], 0, 0})
+    Enum.reverse(acc)
+  end
+
+  # State is `{acc, depth, pending}`: `pending` counts the innermost quotes whose current line
+  # has no content yet; each adds "> " when the line gets content.
+  defp expand_quote({:quote, iodata}, {acc, depth, pending}) do
+    {acc, _depth, pending} = expand_quote(iodata, {acc, depth + 1, pending + 1})
+    {acc, depth, max(pending - 1, 0)}
+  end
+
+  defp expand_quote([head | tail], state), do: expand_quote(tail, expand_quote(head, state))
+  defp expand_quote([], state), do: state
+  defp expand_quote(<<>>, state), do: state
+
+  defp expand_quote(binary, {acc, depth, pending}) when is_binary(binary) do
+    case :binary.split(binary, "\n") do
+      ["", rest] -> expand_quote(rest, {["\n" | acc], depth, depth})
+      [line, rest] -> expand_quote(rest, {["\n", line, String.duplicate("> ", pending) | acc], depth, depth})
+      [line] -> {[line, String.duplicate("> ", pending) | acc], depth, 0}
+    end
   end
 
   defp render_alert(title, nodes, context) do
@@ -187,11 +207,23 @@ defmodule MDEx.SlackConverter do
   defp escape_link_part(<<"|", rest::binary>>, acc), do: escape_link_part(rest, ["%7C" | acc])
   defp escape_link_part(<<char, rest::binary>>, acc), do: escape_link_part(rest, [<<char>> | acc])
 
-  defp render_url(url, %{unsafe: true}) when is_binary(url), do: url
+  defp render_url(url, context) when is_binary(url) do
+    url = if context.unsafe, do: url, else: normalize_url(url)
 
-  defp render_url(url, _context) when is_binary(url) do
-    if MDExNative.Comrak.dangerous_url?(url), do: nil, else: url
+    cond do
+      # Slack reads `<!...>`, `<@...>` and `<#...>` as broadcasts, mentions and channel links.
+      String.starts_with?(String.trim_leading(url), ["!", "@", "#"]) -> nil
+      context.unsafe -> url
+      MDExNative.Comrak.dangerous_url?(url) -> nil
+      true -> url
+    end
   end
 
   defp render_url(url, _context), do: url
+
+  # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
+  # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.
+  defp normalize_url(url) do
+    String.replace(url, ~r/\A[\x00-\x20]+|[\x00-\x20]+\z|[\t\n\r]/, "")
+  end
 end
