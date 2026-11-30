@@ -1349,7 +1349,7 @@ defmodule MDEx.FragmentParser do
   end
 
   defp unquote_definition_line(line) do
-    {prefix, rest} = expand_quote_prefix(line, 0)
+    {prefix, rest} = expand_quote_prefix(line, 0, [])
     prefix_size = match_at(@block_quote_prefix, prefix, 0) || 0
 
     if prefix_size == 0 do
@@ -1364,14 +1364,13 @@ defmodule MDEx.FragmentParser do
 
   # Tabs advance to four-column stops. A tab after `>` can leave indentation
   # behind, which must still count when distinguishing definitions from code.
-  defp expand_quote_prefix(<<char, rest::binary>>, column) when char in [?\s, ?\t, ?>] do
+  defp expand_quote_prefix(<<char, rest::binary>>, column, acc) when char in [?\s, ?\t, ?>] do
     size = if char == ?\t, do: 4 - rem(column, 4), else: 1
     expanded = if char == ?>, do: ">", else: String.duplicate(" ", size)
-    {prefix, rest} = expand_quote_prefix(rest, column + size)
-    {expanded <> prefix, rest}
+    expand_quote_prefix(rest, column + size, [acc | expanded])
   end
 
-  defp expand_quote_prefix(rest, _column), do: {"", rest}
+  defp expand_quote_prefix(rest, _column, acc), do: {IO.iodata_to_binary(acc), rest}
 
   defp definition_source_offset([{line, offset} | rest], index) do
     if index <= byte_size(line) do

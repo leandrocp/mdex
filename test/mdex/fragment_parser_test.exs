@@ -767,6 +767,15 @@ defmodule MDEx.FragmentParserTest do
 
   defp html_stack(stack, "<" <> tag), do: [tag | stack]
 
+  describe "block quote prefixes" do
+    test "are expanded in linear time" do
+      quotes = &String.duplicate(">", &1)
+      tabs = &("a\n>" <> String.duplicate("\t", &1) <> "x")
+      assert reduction_growth(quotes, 50_000, &complete/1) < 8
+      assert reduction_growth(tabs, 20_000, &complete/1) < 8
+    end
+  end
+
   # Reductions are deterministic, unlike wall-clock time, and include `:re`
   # work. Input built outside the measured process is shared, not copied.
   defp reductions(fun) do
