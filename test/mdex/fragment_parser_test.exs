@@ -776,6 +776,16 @@ defmodule MDEx.FragmentParserTest do
     end
   end
 
+  describe "text policy labels" do
+    test "are escaped in linear time" do
+      options = [auto_close: [links: :text]]
+      long_line = &("[a\n" <> String.duplicate("x", &1) <> "\nb](htt")
+      tildes = &("[~~~ " <> String.duplicate("~", &1) <> "x](htt")
+      assert reduction_growth(long_line, 2_000, &complete(&1, options)) < 8
+      assert reduction_growth(tildes, 2_000, &complete(&1, options)) < 8
+    end
+  end
+
   # Reductions are deterministic, unlike wall-clock time, and include `:re`
   # work. Input built outside the measured process is shared, not copied.
   defp reductions(fun) do

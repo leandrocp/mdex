@@ -1609,14 +1609,29 @@ defmodule MDEx.FragmentParser do
     # their normal block interpretation inside the original Markdown.
     delimiter = ~r/\A(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,}|\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?)\z/
 
+    escape_delimiter = fn line ->
+      if Regex.match?(delimiter, String.trim(line)), do: escape_punctuation(line), else: line
+    end
+
+    # Split with `:binary` rather than regexes ending in `\z`, which retry
+    # from every offset and turn a long line quadratic.
     label =
-      Regex.replace(~r/\A[^\n]+|[^\n]+\z/, label, fn line ->
-        if Regex.match?(delimiter, String.trim(line)), do: escape_punctuation(line), else: line
-      end)
+      case :binary.match(label, "\n") do
+        :nomatch ->
+          escape_delimiter.(label)
+
+        {first_end, 1} ->
+          last = last_line(label)
+          middle = binary_part(label, first_end, byte_size(label) - first_end - byte_size(last))
+          escape_delimiter.(binary_part(label, 0, first_end)) <> middle <> escape_delimiter.(last)
+      end
+
+    tildes = trailing_byte_run(label, ?~)
 
     label =
-      if Regex.match?(~r/\A[ \t]*~{3,}/, label) do
-        Regex.replace(~r/~{3,}\z/, label, &escape_punctuation/1)
+      if tildes >= 3 and Regex.match?(~r/\A[ \t]*~{3,}/, label) do
+        text_size = byte_size(label) - tildes
+        binary_part(label, 0, text_size) <> escape_punctuation(binary_part(label, text_size, tildes))
       else
         label
       end
