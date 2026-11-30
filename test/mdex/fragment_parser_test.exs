@@ -737,6 +737,36 @@ defmodule MDEx.FragmentParserTest do
     end
   end
 
+  describe "HTML tag context" do
+    test "skips unmatched closers in linear time" do
+      input = &%MDEx.HtmlBlock{literal: String.duplicate("<div>", &1) <> String.duplicate("</b>", &1)}
+      assert reduction_growth(input, 500, &continue_html_context([], &1)) < 8
+    end
+
+    property "is empty exactly when every opened tag was closed" do
+      check all(tags <- list_of(member_of(~w(<div> </div> <b> </b> <B> </B> <p> </p> <br>)), max_length: 30)) do
+        Enum.reduce(tags, {[], []}, fn tag, {context, stack} ->
+          context = continue_html_context(context, %MDEx.HtmlInline{literal: tag})
+          stack = html_stack(stack, String.downcase(tag))
+          assert Enum.empty?(context) == Enum.empty?(stack)
+          {context, stack}
+        end)
+      end
+    end
+  end
+
+  # Reference model: a closer pops up to its innermost matching opener, if any.
+  defp html_stack(stack, "<br>"), do: stack
+
+  defp html_stack(stack, "</" <> tag) do
+    case Enum.split_while(stack, &(&1 != tag)) do
+      {_nested, [_tag | rest]} -> rest
+      {_nested, []} -> stack
+    end
+  end
+
+  defp html_stack(stack, "<" <> tag), do: [tag | stack]
+
   # Reductions are deterministic, unlike wall-clock time, and include `:re`
   # work. Input built outside the measured process is shared, not copied.
   defp reductions(fun) do

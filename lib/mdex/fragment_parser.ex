@@ -1023,7 +1023,7 @@ defmodule MDEx.FragmentParser do
 
   defp scan_html("", context), do: context
 
-  defp scan_html(html, [tag | _rest] = context) when tag in @raw_text_html_tags do
+  defp scan_html(html, [{tag, _open_tags} | _rest] = context) when tag in @raw_text_html_tags do
     scan_raw_text_html(html, context, tag)
   end
 
@@ -1062,7 +1062,7 @@ defmodule MDEx.FragmentParser do
           if self_closing? or tag in @void_html_tags do
             context
           else
-            [tag | context]
+            [{tag, Map.put(open_html_tags(context), tag, true)} | context]
           end
 
         scan_html(rest, context)
@@ -1143,12 +1143,20 @@ defmodule MDEx.FragmentParser do
     take_html_tag_end(rest, nil, char)
   end
 
+  # Each context entry is `{tag, open_tags}`, where `open_tags` holds every tag
+  # open at or below it, so a closer without a matching opener is skipped
+  # without walking the whole stack.
   defp close_html_tag(context, tag) do
-    case Enum.split_while(context, &(&1 != tag)) do
-      {_nested, []} -> context
-      {_nested, [_tag | rest]} -> rest
+    if Map.has_key?(open_html_tags(context), tag) do
+      [_tag | rest] = Enum.drop_while(context, &(elem(&1, 0) != tag))
+      rest
+    else
+      context
     end
   end
+
+  defp open_html_tags([{_tag, open_tags} | _rest]), do: open_tags
+  defp open_html_tags([]), do: %{}
 
   defp inside_inline_code?(text, pos) do
     prefix = binary_part(text, 0, pos)
@@ -1308,7 +1316,7 @@ defmodule MDEx.FragmentParser do
   # A quoted blank line does not end a fenced code block or raw HTML block.
   defp quoted_definition_context?(prefix) do
     is_nil(unclosed_fence_info(prefix)) and
-      not Enum.any?(scan_html(prefix, []), &(&1 in ~w(script pre style textarea))) and
+      not Enum.any?(scan_html(prefix, []), &(elem(&1, 0) in ~w(script pre style textarea))) and
       not Enum.any?(@html_block_delimiters, fn {opening, closing} ->
         case :binary.matches(prefix, opening) |> List.last() do
           nil -> false
