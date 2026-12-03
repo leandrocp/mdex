@@ -4254,7 +4254,9 @@ defimpl String.Chars,
   defp extension(%MDEx.FootnoteReference{}), do: [footnotes: true]
   defp extension(%MDEx.Table{}), do: [table: true]
   defp extension(%MDEx.GridTable{}), do: [grid_table: true]
-  defp extension(%MDEx.Math{dollar_math: true}), do: [math_dollars: true]
+  # `\(...\)` parses to dollar math too; Comrak writes it back that way only
+  # when the literal cannot sit between dollars, such as `a$b`.
+  defp extension(%MDEx.Math{dollar_math: true}), do: [math_dollars: true, math_latex: true]
   defp extension(%MDEx.MathBlock{}), do: [math_dollars: true, math_dollars_block: true]
   defp extension(%MDEx.HeexBlock{}), do: [phoenix_heex: true]
   defp extension(%MDEx.HeexInline{}), do: [phoenix_heex: true]
