@@ -102,7 +102,7 @@ defmodule MDEx.ComrakConverterTest do
     assert MDEx.to_xml!(decoded) =~ ~s(fold="collapsed")
     assert MDEx.to_xml!(decoded) =~ ~s(embed="true")
     assert MDEx.to_markdown!(decoded) =~ "![[page|label]]"
-    assert to_string(callout) =~ "> [!custom|meta]- **Title**"
+    assert MDEx.to_markdown!(%MDEx.Document{nodes: [callout]}, options) =~ "> [!custom|meta]- **Title**"
 
     html = MDEx.to_html!(markdown, options)
     assert html =~ ~s(data-callout-fold="collapsed")

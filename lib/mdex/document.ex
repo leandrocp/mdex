@@ -375,6 +375,19 @@ defmodule MDEx.Document do
   "# Hello"
   ```
 
+  A fragment carries no options, so it's formatted with the default options, and a node
+  whose extension is off is written as plain Markdown, such as a callout as a block quote.
+  To keep its syntax, format it with `MDEx.to_markdown!/2` and the extension options:
+
+  ```elixir
+  iex> callout = %MDEx.Callout{
+  ...>   callout_type: "note",
+  ...>   nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Hi"}]}]
+  ...> }
+  iex> MDEx.to_markdown!(%MDEx.Document{nodes: [callout]}, extension: [ofm_callouts: true])
+  "> [!note]\\n> Hi"
+  ```
+
   ### Inspect
 
   The `Inspect` protocol provides two display formats for documents:
@@ -3166,7 +3179,7 @@ defmodule MDEx.Document do
         markdown =
           chunk
           |> MDEx.Document.wrap()
-          |> MDEx.to_markdown!()
+          |> MDEx.to_markdown!(extension: Keyword.get(doc.options, :extension, []))
 
         payload = if MDEx.Tree.block_node?(chunk), do: ["\n", markdown], else: markdown
         MDEx.Document.put_markdown(doc, payload)
