@@ -3175,49 +3175,56 @@ defmodule MDEx.Document do
 
   defimpl Collectable do
     def into(%MDEx.Document{} = document) do
-      append_block = fn doc, chunk ->
-        markdown =
-          chunk
-          |> MDEx.Document.wrap()
-          |> MDEx.to_markdown!(extension: Keyword.get(doc.options, :extension, []))
-
-        payload = if MDEx.Tree.block_node?(chunk), do: ["\n", markdown], else: markdown
-        MDEx.Document.put_markdown(doc, payload)
-      end
-
       collector = fn
-        {doc, mode}, {:cont, %MDEx.Document{}} ->
-          {doc, mode}
+        {doc, mode, chunks}, {:cont, %MDEx.Document{}} ->
+          {doc, mode, chunks}
 
-        {doc, _mode}, {:cont, chunk} when is_binary(chunk) or is_list(chunk) ->
-          {MDEx.Document.put_markdown(doc, chunk), :default}
+        {doc, _mode, chunks}, {:cont, chunk} when is_binary(chunk) or is_list(chunk) ->
+          {doc, :default, [chunk | chunks]}
 
-        {doc, :skip_inline}, {:cont, chunk} ->
+        {doc, :skip_inline, chunks}, {:cont, chunk} ->
           if MDEx.Tree.block_node?(chunk) do
-            {append_block.(doc, chunk), :skip_inline}
+            {doc, :skip_inline, [chunk | chunks]}
           else
-            {doc, :skip_inline}
+            {doc, :skip_inline, chunks}
           end
 
-        {doc, _mode}, {:cont, chunk} when is_struct(chunk, MDEx.Text) ->
-          {MDEx.Document.put_markdown(doc, chunk.literal), :default}
+        {doc, _mode, chunks}, {:cont, chunk} when is_struct(chunk, MDEx.Text) ->
+          {doc, :default, [chunk.literal | chunks]}
 
-        {doc, _mode}, {:cont, chunk} when is_struct(chunk) ->
+        {doc, _mode, chunks}, {:cont, chunk} when is_struct(chunk) ->
           mode = if MDEx.Tree.block_node?(chunk), do: :skip_inline, else: :default
-          {append_block.(doc, chunk), mode}
+          {doc, mode, [chunk | chunks]}
 
-        {doc, _mode}, :done ->
-          doc
+        {doc, _mode, chunks}, :done ->
+          chunks = Enum.reverse(chunks)
+          definitions = for %{__struct__: MDEx.FootnoteDefinition} = definition <- chunks, do: definition
+
+          Enum.reduce(chunks, doc, fn
+            chunk, doc when is_struct(chunk) -> append_block(doc, chunk, definitions)
+            chunk, doc -> MDEx.Document.put_markdown(doc, chunk)
+          end)
 
         _acc, :halt ->
           :ok
       end
 
-      {{document, :default},
-       fn
-         {doc, mode}, {:cont, chunk} -> collector.({doc, mode}, {:cont, chunk})
-         {doc, mode}, other -> collector.({doc, mode}, other)
-       end}
+      {{document, :default, []}, collector}
+    end
+
+    defp append_block(doc, chunk, definitions) do
+      names = for %{__struct__: MDEx.FootnoteReference, name: name} <- chunk, uniq: true, do: name
+      definitions = Enum.filter(definitions, &(&1.name in names))
+      root = if definitions == [] or MDEx.Tree.block_node?(chunk), do: chunk, else: struct(MDEx.Paragraph, nodes: [chunk])
+
+      markdown =
+        [root | definitions]
+        |> MDEx.Document.wrap()
+        |> MDEx.to_markdown!(extension: Keyword.get(doc.options, :extension, []))
+
+      payload = if MDEx.Tree.block_node?(chunk), do: ["\n", markdown], else: markdown
+      payload = if definitions == [], do: payload, else: [payload, "\n\n"]
+      MDEx.Document.put_markdown(doc, payload)
     end
   end
 end

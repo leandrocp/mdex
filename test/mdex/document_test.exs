@@ -1356,6 +1356,23 @@ defmodule MDEx.DocumentTest do
              } = Enum.into(nodes, MDEx.new(extension: [ofm_callouts: true])) |> Document.run()
     end
 
+    test "collect footnote references and their definition as separate chunks" do
+      reference = %MDEx.FootnoteReference{name: "a", ref_num: 1, ix: 1, texts: [{"a", 1}]}
+
+      nodes = [
+        %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "One"}, reference]},
+        %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Two"}, reference]},
+        %MDEx.FootnoteDefinition{name: "a", total_references: 2, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "note"}]}]}
+      ]
+
+      document = Enum.into(nodes, MDEx.new(extension: [footnotes: true])) |> Document.run()
+
+      assert [%MDEx.FootnoteReference{name: "a"}, %MDEx.FootnoteReference{name: "a"}] = document[MDEx.FootnoteReference]
+
+      assert [%MDEx.FootnoteDefinition{name: "a", nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "note"}]}]}] =
+               document[MDEx.FootnoteDefinition]
+    end
+
     test "into document with empty collection" do
       initial_doc = %MDEx.Document{nodes: [%MDEx.Text{literal: "existing"}]}
       result = Enum.into([], initial_doc)
