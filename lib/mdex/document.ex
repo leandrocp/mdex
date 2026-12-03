@@ -3176,8 +3176,6 @@ defmodule MDEx.Document do
   defimpl Collectable do
     def into(%MDEx.Document{} = document) do
       append_block = fn doc, chunk ->
-        # Write the chunk with the extensions `doc` parses it back with, or
-        # Comrak writes a node whose extension is off in plain Markdown.
         markdown =
           chunk
           |> MDEx.Document.wrap()
