@@ -962,6 +962,7 @@ defmodule MDEx.DocumentTest do
 
       assert to_string(%MDEx.BlockQuote{nodes: [table]}) =~ "> | a |\n> | --- |"
       assert to_string(%MDEx.FrontMatter{literal: "+++\ntitle = 1\n+++\n"}) == "+++\ntitle = 1\n+++"
+      assert to_string(%MDEx.FootnoteReference{name: "n", ref_num: 1, ix: 1, texts: [{"n", 1}]}) == "[^n]"
     end
   end
 

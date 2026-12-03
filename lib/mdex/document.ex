@@ -2964,7 +2964,14 @@ defmodule MDEx.Document do
         do: for(%{__struct__: MDEx.FootnoteReference, name: name} <- node, uniq: true, do: struct(MDEx.FootnoteDefinition, name: name)),
         else: []
 
-    markdown = MDEx.to_markdown!(wrap([node | placeholders]), options)
+    # An inline node with placeholders sits in a paragraph so a blank line
+    # separates it from them, as between any two blocks.
+    root =
+      if placeholders == [] or MDEx.Tree.block_node?(node),
+        do: node,
+        else: struct(MDEx.Paragraph, nodes: [node])
+
+    markdown = MDEx.to_markdown!(wrap([root | placeholders]), options)
 
     with [_ | _] <- placeholders,
          suffix = "\n\n" <> MDEx.to_markdown!(wrap(placeholders), options),
