@@ -3163,10 +3163,13 @@ defmodule MDEx.Document do
   defimpl Collectable do
     def into(%MDEx.Document{} = document) do
       append_block = fn doc, chunk ->
+        # Write the chunk with the extensions `doc` parses it back with: Comrak
+        # writes a node whose extension is off as plain Markdown, such as a
+        # callout as a block quote.
         markdown =
           chunk
           |> MDEx.Document.wrap()
-          |> MDEx.to_markdown!()
+          |> MDEx.to_markdown!(extension: Keyword.get(doc.options, :extension, []))
 
         payload = if MDEx.Tree.block_node?(chunk), do: ["\n", markdown], else: markdown
         MDEx.Document.put_markdown(doc, payload)
@@ -4198,9 +4201,30 @@ defimpl String.Chars,
     MDEx.HeexBlock,
     MDEx.HeexInline
   ] do
+  # A node has no options of its own, so turn on the extensions its tree needs.
+  # Comrak writes a node whose extension is off as plain Markdown, such as a
+  # callout as a block quote or a table's cells as paragraphs.
   def to_string(node) do
-    MDEx.to_markdown!(%MDEx.Document{nodes: [node]})
+    extension = node |> Enum.flat_map(&extension/1) |> Enum.uniq()
+    MDEx.to_markdown!(%MDEx.Document{nodes: [node]}, extension: extension)
   end
+
+  defp extension(%MDEx.Alert{}), do: [alerts: true]
+  defp extension(%MDEx.Callout{}), do: [ofm_callouts: true]
+  defp extension(%MDEx.BlockDirective{}), do: [block_directive: true]
+  defp extension(%MDEx.BlockId{}), do: [ofm_block_ids: true]
+  defp extension(%MDEx.CommentInline{}), do: [ofm_comments: true]
+  defp extension(%MDEx.MultilineComment{}), do: [ofm_comments: true]
+  defp extension(%MDEx.FootnoteDefinition{}), do: [footnotes: true]
+  defp extension(%MDEx.FootnoteReference{}), do: [footnotes: true]
+  defp extension(%MDEx.Table{}), do: [table: true]
+  defp extension(%MDEx.GridTable{}), do: [grid_table: true]
+  defp extension(%MDEx.Math{dollar_math: true}), do: [math_dollars: true]
+  defp extension(%MDEx.MathBlock{}), do: [math_dollars: true, math_dollars_block: true]
+  defp extension(%MDEx.HeexBlock{}), do: [phoenix_heex: true]
+  defp extension(%MDEx.HeexInline{}), do: [phoenix_heex: true]
+  defp extension(%MDEx.ShortCode{}), do: [shortcodes: true]
+  defp extension(_node), do: []
 end
 
 defimpl String.Chars, for: MDEx.Sourcepos do

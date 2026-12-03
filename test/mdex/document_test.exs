@@ -955,6 +955,13 @@ defmodule MDEx.DocumentTest do
     test "to_string formats fragment to commonmark" do
       assert to_string(%MDEx.Text{literal: "Hello"}) == "Hello"
     end
+
+    test "to_string writes nested extension nodes in their own syntax" do
+      cell = %MDEx.TableCell{nodes: [%MDEx.Text{literal: "a"}]}
+      table = %MDEx.Table{alignments: [:none], num_columns: 1, num_rows: 1, nodes: [%MDEx.TableRow{header: true, nodes: [cell]}]}
+
+      assert to_string(%MDEx.BlockQuote{nodes: [table]}) =~ "> | a |\n> | --- |"
+    end
   end
 
   describe "Enumerable protocol" do
