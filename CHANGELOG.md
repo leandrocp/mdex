@@ -2,8 +2,7 @@
 
 ### Compatibility
 
-- With Comrak 1.3 through mdex_native, `to_string/1` on a single node writes extension nodes in plain Markdown, such as a callout as a block quote, because a node carries no options. Use `MDEx.to_markdown!/2` with the extension options to keep their syntax.
-- With Comrak 1.3, a footnote reference collected into a document with `Enum.into/2` separately from its definition is written as literal text.
+- With Comrak 1.3, collecting a footnote reference and its definition into a document as separate chunks with `Enum.into/2` loses the footnote: the reference becomes literal text and the definition is dropped.
 
 ## [0.15.0](https://github.com/leandrocp/mdex/compare/v0.14.9...v0.15.0) (2026-11-30)
 
