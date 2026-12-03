@@ -1,9 +1,5 @@
 # Changelog
 
-### Compatibility
-
-- With Comrak 1.3, collecting a footnote reference and its definition into a document as separate chunks with `Enum.into/2` loses the footnote: the reference becomes literal text and the definition is dropped.
-
 ## [0.15.0](https://github.com/leandrocp/mdex/compare/v0.14.9...v0.15.0) (2026-11-30)
 
 ### Features
