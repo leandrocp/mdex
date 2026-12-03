@@ -961,6 +961,7 @@ defmodule MDEx.DocumentTest do
       table = %MDEx.Table{alignments: [:none], num_columns: 1, num_rows: 1, nodes: [%MDEx.TableRow{header: true, nodes: [cell]}]}
 
       assert to_string(%MDEx.BlockQuote{nodes: [table]}) =~ "> | a |\n> | --- |"
+      assert to_string(%MDEx.FrontMatter{literal: "+++\ntitle = 1\n+++\n"}) == "+++\ntitle = 1\n+++"
     end
   end
 
@@ -1361,6 +1362,22 @@ defmodule MDEx.DocumentTest do
                  %MDEx.Callout{callout_type: "warning", nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "body"}]}]}
                ]
              } = Enum.into(nodes, MDEx.new(extension: [ofm_callouts: true])) |> Document.run()
+    end
+
+    test "collect footnote reference before its definition" do
+      reference = %MDEx.FootnoteReference{name: "n", ref_num: 1, ix: 1, texts: [{"n", 1}]}
+
+      nodes = [
+        %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Text"}, reference, %MDEx.Text{literal: "."}]},
+        %MDEx.FootnoteDefinition{name: "n", total_references: 1, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Note"}]}]}
+      ]
+
+      assert %MDEx.Document{
+               nodes: [
+                 %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Text"}, %MDEx.FootnoteReference{name: "n"}, %MDEx.Text{literal: "."}]},
+                 %MDEx.FootnoteDefinition{name: "n", nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Note"}]}]}
+               ]
+             } = Enum.into(nodes, MDEx.new(extension: [footnotes: true])) |> Document.run()
     end
 
     test "into document with empty collection" do

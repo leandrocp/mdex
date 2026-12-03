@@ -2949,6 +2949,33 @@ defmodule MDEx.Document do
     %{MDEx.new() | nodes: List.wrap(nodes)}
   end
 
+  # Writes a node on its own, for `Collectable` and `String.Chars`. Comrak
+  # writes a footnote reference as `[^name]` only when its definition is in the
+  # same tree, which a lone node usually lacks. So write the node with a
+  # placeholder definition for each reference, letting Comrak still decide
+  # which labels it can write, then drop the placeholders. The node structs are
+  # defined after this module, so they are matched and built without literals.
+  @doc false
+  def node_to_markdown(node, extension) do
+    options = [extension: extension]
+
+    placeholders =
+      if Keyword.get(extension, :footnotes, false),
+        do: for(%{__struct__: MDEx.FootnoteReference, name: name} <- node, uniq: true, do: struct(MDEx.FootnoteDefinition, name: name)),
+        else: []
+
+    markdown = MDEx.to_markdown!(wrap([node | placeholders]), options)
+
+    with [_ | _] <- placeholders,
+         suffix = "\n\n" <> MDEx.to_markdown!(wrap(placeholders), options),
+         true <- String.ends_with?(markdown, suffix) do
+      binary_part(markdown, 0, byte_size(markdown) - byte_size(suffix))
+    else
+      [] -> markdown
+      false -> MDEx.to_markdown!(wrap(node), options)
+    end
+  end
+
   @doc false
   @spec rust_options!(Keyword.t()) :: map()
   def rust_options!(options) do
@@ -3166,10 +3193,7 @@ defmodule MDEx.Document do
         # Write the chunk with the extensions `doc` parses it back with: Comrak
         # writes a node whose extension is off as plain Markdown, such as a
         # callout as a block quote.
-        markdown =
-          chunk
-          |> MDEx.Document.wrap()
-          |> MDEx.to_markdown!(extension: Keyword.get(doc.options, :extension, []))
+        markdown = MDEx.Document.node_to_markdown(chunk, Keyword.get(doc.options, :extension, []))
 
         payload = if MDEx.Tree.block_node?(chunk), do: ["\n", markdown], else: markdown
         MDEx.Document.put_markdown(doc, payload)
@@ -4206,8 +4230,12 @@ defimpl String.Chars,
   # callout as a block quote or a table's cells as paragraphs.
   def to_string(node) do
     extension = node |> Enum.flat_map(&extension/1) |> Enum.uniq()
-    MDEx.to_markdown!(%MDEx.Document{nodes: [node]}, extension: extension)
+    MDEx.Document.node_to_markdown(node, extension)
   end
+
+  # Comrak writes front matter only under a delimiter that matches it.
+  defp extension(%MDEx.FrontMatter{literal: literal}),
+    do: [front_matter_delimiter: literal |> String.split(["\r\n", "\n"], parts: 2) |> hd()]
 
   defp extension(%MDEx.Alert{}), do: [alerts: true]
   defp extension(%MDEx.Callout{}), do: [ofm_callouts: true]
