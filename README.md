@@ -301,6 +301,7 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 |Code Block Decorators|✅|❌|❌|❌|❌|❌|
 |Streaming (fragments)|✅|❌|❌|❌|❌|❌|
 |Phoenix HEEx components|✅|❌|❌|❌|❌|❌|
+|CLI|✅|❌|✅|✅|❌|❌|
 |MDX (JS)|❌|❌|❌|❌|❌|✅|
 |Kramdown attributes|❌|❌|✅⁸|❌|❌|❌|
 |EEx support|✅|❌|✅|❌|❌|❌|
