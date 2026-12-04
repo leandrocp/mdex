@@ -51,6 +51,7 @@
 - [Code Block Decorators](https://hexdocs.pm/mdex/code_block_decorators-2.html)
 - HTML sanitization
 - [~MD Sigil](https://hexdocs.pm/mdex/MDEx.Sigil.html) for Markdown, HTML, HEEx, JSON, XML, and Quill Delta
+- [`mdex` CLI](https://github.com/leandrocp/mdex_cli) to render Markdown in the terminal or convert it from the shell
 
 ## Plugins
 
@@ -208,6 +209,21 @@ npx skills add leandrocp/mdex --skill mdex-write-plugin
 ```
 
 The same rules ship in the Hex package as `usage-rules.md` for [usage_rules](https://hex.pm/packages/usage_rules).
+
+## CLI
+
+The [`mdex`](https://github.com/leandrocp/mdex_cli) CLI renders Markdown in the terminal, or converts it to HTML, XML, JSON, CommonMark, Quill Delta or Slack mrkdwn. It is a single binary for macOS and Linux and does not need Elixir:
+
+```sh
+curl -fsSL https://mdelixir.dev/install-cli.sh | sh
+```
+
+```sh
+mdex README.md
+mdex --to html --unsafe README.md -o README.html
+```
+
+![mdex rendering a Markdown file in the terminal](https://raw.githubusercontent.com/leandrocp/mdex_cli/main/assets/demo.gif)
 
 ## Foundation
 
