@@ -217,6 +217,38 @@ defmodule MDEx.HTMLFormatTest do
     )
   end
 
+  test "a Lumis header wraps each code block but not inline code" do
+    header = %{open_tag: ~s(<div class="snippet"><button>Copy</button>), close_tag: "</div>"}
+
+    opts = [
+      extension: [math_code: true],
+      syntax_highlight: [formatter: {:html_linked, header: header}]
+    ]
+
+    document = """
+    ```
+    a
+    ```
+
+    `b{:elixir}`
+
+    ```math
+    c
+    ```
+    """
+
+    fence =
+      ~s(<div class="snippet"><button>Copy</button><pre class="lumis"><code class="language-plaintext" translate="no" tabindex="0"><span class="l-line" data-line="1">a</span></code></pre>\n</div>\n)
+
+    expected =
+      fence <>
+        ~s(<p><code class="lumis"><span class="l-variable">b</span></code></p>\n) <>
+        ~s(<pre><code class="language-math" data-math-style="display">c\n</code></pre>)
+
+    assert MDEx.to_html!(document, opts) == expected
+    assert document |> MDEx.parse_document!(opts) |> MDEx.to_html!(opts) == expected
+  end
+
   test "html block" do
     assert_format(
       """
