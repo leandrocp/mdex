@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-04)
+
+### Documentation
+
+- Add the mdex CLI to the README
+- Add CLI to the README comparison table
+
 ## [0.15.1](https://github.com/leandrocp/mdex/compare/v0.15.0...v0.15.1) (2026-12-04)
 
 ### Features
