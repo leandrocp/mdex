@@ -172,8 +172,9 @@ interface User {
 Lumis reads decorators the same way in every runtime. See [Code fence options](https://docs.lumis.sh/reference/code-fence-meta) for the full rules.
 
 - Quote a value that contains spaces, with `"..."` or `'...'`. Inside double quotes, `\"` is a quote and `\\` is a backslash; every other backslash is kept.
+- Markdown applies its own backslash escapes to the info string first, removing a backslash before punctuation. Double each backslash Lumis should see: `pre_class="one \\\"two three\\\""` sets the class `one "two three"`.
 - A quote that is never closed is ordinary text, so `title=Don't theme=dracula` still applies `theme`.
-- When a decorator appears twice, the last one wins. An empty value, such as `theme=`, is ignored.
+- When a decorator appears twice, the last one wins. An empty value, such as `theme=`, counts as unset, so `theme=dracula theme=` falls back to the formatter's theme.
 - A malformed part of `highlight_lines` is skipped on its own: `highlight_lines="1, oops, 3-5"` highlights lines 1 and 3 to 5. If no part is valid, the formatter's own `highlight_lines` applies.
 - `include_highlights=false` turns off the formatter's `include_highlights`.
 - Words that are not decorators, such as `title="app.ex"` or `{1,3}`, are ignored.
