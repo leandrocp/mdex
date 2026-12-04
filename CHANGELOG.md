@@ -4,30 +4,22 @@
 
 ### Features
 
-- The Lumis HTML formatters' `:header` option now wraps each code block, as `Lumis.highlight!/2` does, so the Lumis recipe [Filename Title and Copy Button](https://docs.lumis.sh/recipes/file-title-copy) works. Inline code is not wrapped. Previously the header was dropped without an error ([\#497](https://github.com/leandrocp/mdex/issues/497)).
-
-### Compatibility
-
-- Requires mdex_native 0.3.6, which upgrades Comrak to 1.3 and Lumis to lumis-core 6.5.0:
-  - Comrak 1.3 fixes [GHSA-4ph3-gfgp-5p93](https://github.com/kivikakk/comrak/security/advisories/GHSA-4ph3-gfgp-5p93) (CommonMark output that reads back as a different document) and [GHSA-3cq8-vvcj-gq29](https://github.com/kivikakk/comrak/security/advisories/GHSA-3cq8-vvcj-gq29) (quadratic time on unmatched HEEx inline openers). Spoilers no longer need flanking, block directive info strings may contain `:`, and a bare `1.` at the end of the input starts an empty ordered list. See the [Comrak changelog](https://github.com/kivikakk/comrak/blob/main/CHANGELOG.md).
-  - Code block decorators are parsed by lumis-core. A malformed decorator drops only itself instead of every decorator on the fence, `#` and `\` are kept as written, and `include_highlights=false` turns highlights off even when the formatter enables them.
-
-### Features
-
-- Render the Lumis code block header in [\#498](https://github.com/leandrocp/mdex/pull/498)
+- Render the Lumis `:header` option around each code block, as `Lumis.highlight!/2` does, in [\#498](https://github.com/leandrocp/mdex/pull/498)
 
 ### Bug Fixes
 
 - Write collected nodes with the document's extensions in [\#503](https://github.com/leandrocp/mdex/pull/503)
 - Keep footnotes collected separately from their definitions in [\#504](https://github.com/leandrocp/mdex/pull/504)
 
+### Compatibility
+
+- Requires mdex_native 0.3.6 (Comrak 1.3, lumis-core 6.5.0) in [\#506](https://github.com/leandrocp/mdex/pull/506):
+  - Comrak 1.3 fixes [GHSA-4ph3-gfgp-5p93](https://github.com/kivikakk/comrak/security/advisories/GHSA-4ph3-gfgp-5p93) and [GHSA-3cq8-vvcj-gq29](https://github.com/kivikakk/comrak/security/advisories/GHSA-3cq8-vvcj-gq29). See the [Comrak changelog](https://github.com/kivikakk/comrak/blob/main/CHANGELOG.md).
+  - lumis-core parses code block decorators; a malformed decorator now drops only itself.
+
 ### Documentation
 
 - Describe how code block decorators are read in [\#485](https://github.com/leandrocp/mdex/pull/485)
-
-### Dependencies
-
-- Update mdex_native 0.3.6 in [\#506](https://github.com/leandrocp/mdex/pull/506)
 
 ## [0.15.0](https://github.com/leandrocp/mdex/compare/v0.14.9...v0.15.0) (2026-11-30)
 
