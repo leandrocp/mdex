@@ -1,5 +1,9 @@
 # Changelog
 
+### Features
+
+- The Lumis HTML formatters' `:header` option now wraps each code block, as `Lumis.highlight!/2` does, so the Lumis recipe [Filename Title and Copy Button](https://docs.lumis.sh/recipes/file-title-copy) works. Inline code is not wrapped. Previously the header was dropped without an error ([\#497](https://github.com/leandrocp/mdex/issues/497)).
+
 ### Compatibility
 
 - Requires mdex_native 0.3.6, which upgrades Comrak to 1.3 and Lumis to lumis-core 6.5.0:
