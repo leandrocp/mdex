@@ -1,5 +1,11 @@
 # Changelog
 
+### Compatibility
+
+- Requires mdex_native 0.3.6, which upgrades Comrak to 1.3 and Lumis to lumis-core 6.5.0:
+  - Comrak 1.3 fixes [GHSA-4ph3-gfgp-5p93](https://github.com/kivikakk/comrak/security/advisories/GHSA-4ph3-gfgp-5p93) (CommonMark output that reads back as a different document) and [GHSA-3cq8-vvcj-gq29](https://github.com/kivikakk/comrak/security/advisories/GHSA-3cq8-vvcj-gq29) (quadratic time on unmatched HEEx inline openers). Spoilers no longer need flanking, block directive info strings may contain `:`, and a bare `1.` at the end of the input starts an empty ordered list. See the [Comrak changelog](https://github.com/kivikakk/comrak/blob/main/CHANGELOG.md).
+  - Code block decorators are parsed by lumis-core. A malformed decorator drops only itself instead of every decorator on the fence, `#` and `\` are kept as written, and `include_highlights=false` turns highlights off even when the formatter enables them.
+
 ## [0.15.0](https://github.com/leandrocp/mdex/compare/v0.14.9...v0.15.0) (2026-11-30)
 
 ### Features
