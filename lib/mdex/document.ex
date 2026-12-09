@@ -2446,6 +2446,8 @@ defmodule MDEx.Document do
     |> do_run()
   end
 
+  defp do_run(%MDEx.Document{halted: true} = document), do: document
+
   defp do_run(%{current_steps: [step | rest]} = document) do
     step = Keyword.fetch!(document.steps, step)
 
