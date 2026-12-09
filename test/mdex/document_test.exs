@@ -2145,6 +2145,20 @@ defmodule MDEx.DocumentTest do
                |> Document.run()
     end
 
+    test "runs no steps when the document is already halted" do
+      document =
+        MDEx.new()
+        |> Document.halt()
+        |> Document.append_steps(
+          first: fn doc -> Document.put_private(doc, :first, true) end,
+          second: fn doc -> Document.put_private(doc, :second, true) end
+        )
+        |> Document.run()
+
+      assert document.halted
+      assert document.private == %{}
+    end
+
     test "halts with exception" do
       assert {%MDEx.Document{halted: true}, %RuntimeError{message: "error"}} =
                MDEx.new()
