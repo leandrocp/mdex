@@ -13,6 +13,29 @@ defmodule MDEx.DeltaConverterTest do
     assert Enum.map_join(body, &Map.fetch!(&1, "insert")) == "\nbefore  after\n"
   end
 
+  test "link reference definitions are hidden" do
+    assert MDEx.to_delta!("[a]: /u\n\n[a]\n", parse: [leave_link_reference_definitions: true]) == [
+             %{"insert" => "a", "attributes" => %{"link" => "/u"}},
+             %{"insert" => "\n"}
+           ]
+
+    markdown = "one\n\n[a]: /u\n\ntwo\n"
+    assert MDEx.to_delta!(markdown, parse: [leave_link_reference_definitions: true]) == MDEx.to_delta!(markdown)
+
+    assert MDEx.to_delta!(markdown,
+             parse: [leave_link_reference_definitions: true],
+             custom_converters: %{
+               MDEx.LinkReferenceDefinition => fn node, _options ->
+                 send(self(), {:converted, node.label})
+                 :skip
+               end
+             }
+           ) == MDEx.to_delta!(markdown)
+
+    assert_received {:converted, "a"}
+    refute_received {:converted, _}
+  end
+
   test "math blocks become display math and block IDs are hidden" do
     markdown = "$$\nx^2\n$$\n\nPara ^blk\n"
 

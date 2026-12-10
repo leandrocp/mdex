@@ -46,20 +46,24 @@ defmodule MDEx.DeltaConverter do
   # A single child needs no `++`, which would walk its ops again at every nesting level
   defp convert_nodes([node], current_attrs, options), do: convert_node(node, current_attrs, options)
 
-  defp convert_nodes([node | rest], current_attrs, options) do
-    node_ops = convert_node(node, current_attrs, options)
-    rest_ops = convert_nodes(rest, current_attrs, options)
+  defp convert_nodes(nodes, current_attrs, options) do
+    nodes
+    |> Enum.map(&{&1, convert_node(&1, current_attrs, options)})
+    |> join_converted(options)
+  end
 
-    # Add extra newline between consecutive paragraphs only
-    case {node, rest} do
-      {%MDEx.Paragraph{}, [%MDEx.Paragraph{} | _]} ->
-        # Paragraph followed by another paragraph - add extra newline for visual separation
-        node_ops ++ block_format([%{"insert" => "\n"}], options) ++ rest_ops
+  defp join_converted([{_node, ops}], _options), do: ops
 
-      _ ->
-        node_ops ++ rest_ops
+  # Add extra newline between consecutive paragraphs only. Link reference
+  # definitions that convert to nothing don't separate them.
+  defp join_converted([{%MDEx.Paragraph{}, ops} | rest], options) do
+    case Enum.drop_while(rest, fn {node, node_ops} -> is_struct(node, MDEx.LinkReferenceDefinition) and node_ops == [] end) do
+      [{%MDEx.Paragraph{}, _} | _] -> ops ++ block_format([%{"insert" => "\n"}], options) ++ join_converted(rest, options)
+      _ -> ops ++ join_converted(rest, options)
     end
   end
+
+  defp join_converted([{_node, ops} | rest], options), do: ops ++ join_converted(rest, options)
 
   # Convert individual nodes to delta operations
   @spec convert_node(term(), [map()], options()) :: [delta_op()]
@@ -319,6 +323,9 @@ defmodule MDEx.DeltaConverter do
 
   # Block IDs label their block in HTML (`id="^name"`) and are not text.
   defp default_convert_node(%MDEx.BlockId{}, _current_attrs, _options), do: []
+
+  # Links already hold the definition's url and title, so the definition adds no text.
+  defp default_convert_node(%MDEx.LinkReferenceDefinition{}, _current_attrs, _options), do: []
 
   # Alerts - custom attributes for type and styling
   defp default_convert_node(%MDEx.Alert{alert_type: type, title: title, nodes: children}, current_attrs, options) do
