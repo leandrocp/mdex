@@ -104,6 +104,7 @@ defmodule MDEx.Fuzz.Options do
     add_url_schemes: :url_schemes,
     allowed_classes: :allowed_classes,
     clean_content_tags: :clean_content_tags,
+    filter_style_properties: :filter_style_properties,
     generic_attribute_prefixes: :attribute_prefixes,
     generic_attributes: :attributes,
     id_prefix: :optional_string,
@@ -209,6 +210,10 @@ defmodule MDEx.Fuzz.Options do
   defp sanitize_value(:attributes), do: list_of(member_of(@sanitize_generic_attributes), max_length: 3)
   defp sanitize_value(:attribute_prefixes), do: list_of(member_of(@attribute_prefixes), max_length: 3)
   defp sanitize_value(:url_schemes), do: list_of(member_of(@sanitize_schemes), max_length: 4)
+
+  defp sanitize_value(:filter_style_properties),
+    do: one_of([constant(nil), list_of(member_of(~w(color background-color display width)), max_length: 4)])
+
   defp sanitize_value(:optional_string), do: one_of([constant(nil), option_string()])
   defp sanitize_value(:boolean), do: boolean()
 

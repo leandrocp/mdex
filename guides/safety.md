@@ -36,7 +36,7 @@ iex> MDEx.to_html!("<a href=https://elixir-lang.org>Elixir</a>", render: [unsafe
 Note that you must pass the `unsafe: true` option to first generate the raw HTML in order to sanitize it.
 
 It does clean HTML with a [conservative set of defaults](https://docs.rs/ammonia/latest/ammonia/fn.clean.html)
-that works for most cases, but you can overwrite those rules for further customization.
+that works for most cases, allowing `style` attributes on `code`, `div`, `pre`, and `span` for inline syntax highlighting while restricting CSS properties via [`:filter_style_properties`](MDEx.Document.html#default_sanitize_options/0). You can overwrite those rules for further customization.
 
 For example, let's modify the [link rel](https://docs.rs/ammonia/latest/ammonia/struct.Builder.html#method.link_rel) attribute
 to add `"nofollow"` into the `rel` attribute:

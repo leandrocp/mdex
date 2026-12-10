@@ -1149,6 +1149,22 @@ defmodule MDEx.Document do
     ]
   ]
 
+  @default_filter_style_properties ~w(
+    -webkit-user-select
+    background-color
+    color
+    display
+    font-style
+    font-weight
+    min-height
+    min-width
+    overflow-wrap
+    text-decoration
+    user-select
+    vertical-align
+    width
+  )
+
   @sanitize_options_schema [
     tags: [
       type: {:list, :string},
@@ -1323,6 +1339,20 @@ defmodule MDEx.Document do
       type: :boolean,
       default: true,
       doc: "Configures the handling of HTML comments."
+    ],
+    filter_style_properties: [
+      type: {:or, [{:list, :string}, nil]},
+      default: @default_filter_style_properties,
+      doc: """
+      Sets the CSS property names allowed in `style` attributes. Matching is
+      case-sensitive.
+
+      Defaults to the properties needed for inline syntax highlighting and text
+      styling (plus the generated CSS custom properties when
+      `:html_multi_themes` is configured), blocking positioning, overlay, and
+      URL-fetching properties such as `position`, `z-index`, `background`, and
+      `background-image`. Set to `nil` to allow any CSS property.
+      """
     ],
     id_prefix: [
       type: {:or, [:string, nil]},
@@ -2979,7 +3009,7 @@ defmodule MDEx.Document do
       parse: parse_map(parse),
       render: render_map(render),
       syntax_highlight: syntax_highlight_options(options[:syntax_highlight]),
-      sanitize: adapt_sanitize_options(options[:sanitize]),
+      sanitize: adapt_sanitize_options(options[:sanitize], options[:syntax_highlight]),
       budget: options[:budget]
     }
   end
@@ -3059,26 +3089,41 @@ defmodule MDEx.Document do
   end
 
   @doc false
-  def adapt_sanitize_options(nil = _options), do: nil
+  def adapt_sanitize_options(options, syntax_highlight \\ nil)
+
+  def adapt_sanitize_options(nil = _options, _syntax_highlight), do: nil
 
   # The default allowlists are the common case and always adapt to the same map.
-  def adapt_sanitize_options(options) when options === @default_sanitize_options do
-    case :persistent_term.get({__MODULE__, :default_sanitize}, nil) do
-      nil ->
-        adapted = adapt_custom_sanitize_options(options)
-        :persistent_term.put({__MODULE__, :default_sanitize}, adapted)
+  def adapt_sanitize_options(options, syntax_highlight) when options === @default_sanitize_options do
+    adapted =
+      case :persistent_term.get({__MODULE__, :default_sanitize}, nil) do
+        {:custom, %{filter_style_properties: _}} = adapted ->
+          adapted
+
+        _ ->
+          adapted = adapt_custom_sanitize_options(options, nil)
+          :persistent_term.put({__MODULE__, :default_sanitize}, adapted)
+          adapted
+      end
+
+    case multi_theme_style_properties(syntax_highlight) do
+      [] ->
         adapted
 
-      adapted ->
-        adapted
+      extra ->
+        {:custom, custom} = adapted
+        {:custom, Map.update!(custom, :filter_style_properties, &(&1 ++ extra))}
     end
   end
 
-  def adapt_sanitize_options(options), do: adapt_custom_sanitize_options(options)
+  def adapt_sanitize_options(options, syntax_highlight),
+    do: adapt_custom_sanitize_options(options, syntax_highlight)
 
-  defp adapt_custom_sanitize_options(options) do
+  defp adapt_custom_sanitize_options(options, syntax_highlight) do
     defaults = sanitize_defaults(options)
+    filter_override = Keyword.fetch(options, :filter_style_properties)
     options = if options === defaults, do: options, else: Keyword.merge(defaults, options)
+    filter_style_properties = resolve_filter_style_properties(filter_override, options, syntax_highlight)
 
     {:custom,
      %{
@@ -3130,9 +3175,84 @@ defmodule MDEx.Document do
          rm: options[:rm_allowed_classes]
        },
        strip_comments: options[:strip_comments],
+       filter_style_properties: filter_style_properties,
        id_prefix: options[:id_prefix]
      }}
   end
+
+  defp resolve_filter_style_properties({:ok, nil}, _options, _syntax_highlight), do: nil
+
+  defp resolve_filter_style_properties({:ok, value}, options, syntax_highlight)
+       when value === @default_filter_style_properties do
+    resolve_filter_style_properties(:error, options, syntax_highlight)
+  end
+
+  defp resolve_filter_style_properties({:ok, value}, options, _syntax_highlight) when is_list(value) do
+    if style_tag_allowed?(options) do
+      raise ArgumentError,
+            ~s(cannot set :filter_style_properties while allowing the "style" tag; set filter_style_properties: nil)
+    end
+
+    value
+  end
+
+  defp resolve_filter_style_properties(:error, options, syntax_highlight) do
+    if style_tag_allowed?(options) do
+      # Ammonia panics when <style> tags are kept while filter_style_properties is active.
+      nil
+    else
+      options[:filter_style_properties] ++ multi_theme_style_properties(syntax_highlight)
+    end
+  end
+
+  defp style_tag_allowed?(options) do
+    tags = (options[:tags] || []) ++ (options[:add_tags] || [])
+    rm_tags = options[:rm_tags] || []
+    "style" in tags and "style" not in rm_tags
+  end
+
+  defp multi_theme_style_properties(syntax_highlight) do
+    formatter = fetch_opt(syntax_highlight, :formatter) || fetch_opt(fetch_opt(syntax_highlight, :opts), :formatter)
+
+    with {:html_multi_themes, opts} when is_list(opts) or is_map(opts) <- formatter,
+         prefix when is_binary(prefix) <- multi_theme_css_prefix(opts) do
+      opts
+      |> fetch_opt(:themes)
+      |> multi_theme_names()
+      |> Enum.flat_map(&theme_style_properties(prefix, &1))
+    else
+      _ -> []
+    end
+  end
+
+  defp multi_theme_css_prefix(opts) do
+    case fetch_opt(opts, :css_variable_prefix) do
+      nil -> "--lumis"
+      "--" <> _ = custom_prefix -> custom_prefix
+      _non_custom_property_prefix -> nil
+    end
+  end
+
+  defp multi_theme_names(themes) when is_map(themes), do: Map.keys(themes)
+  defp multi_theme_names(themes) when is_list(themes), do: Keyword.keys(themes)
+  defp multi_theme_names(_), do: []
+
+  defp theme_style_properties(prefix, theme) do
+    normalized = Regex.replace(~r/[^\p{L}\p{N}_-]/u, to_string(theme), "-")
+    base = "#{prefix}-#{normalized}"
+
+    [
+      base,
+      "#{base}-bg",
+      "#{base}-font-style",
+      "#{base}-font-weight",
+      "#{base}-text-decoration"
+    ]
+  end
+
+  defp fetch_opt(opts, key) when is_map(opts), do: Map.get(opts, key)
+  defp fetch_opt(opts, key) when is_list(opts), do: Keyword.get(opts, key)
+  defp fetch_opt(_opts, _key), do: nil
 
   # ammonia panics when a tag in `allowed_classes` also allows `class`. Unlike
   # ammonia's own defaults, ours allow `class` on a few tags, so drop it from
