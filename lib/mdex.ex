@@ -746,7 +746,9 @@ defmodule MDEx do
 
   defp maybe_auto_close(markdown, document) do
     if Document.get_private(document, :auto_close, false) do
-      MDEx.FragmentParser.complete(markdown, Keyword.take(document.options, [:extension, :parse, :auto_close]))
+      # Hold back a trailing `<` as the other renderers do, since it may start a tag.
+      options = [preserve_pending_html: true] ++ Keyword.take(document.options, [:extension, :parse, :auto_close])
+      MDEx.FragmentParser.complete(markdown, options)
     else
       markdown
     end

@@ -1602,6 +1602,14 @@ defmodule MDEx.StreamTest do
     refute MDEx.to_xml!(source) =~ "<link"
   end
 
+  test "auto_close holds back a trailing < in every renderer" do
+    source = "1 <"
+
+    assert MDEx.to_html!(source, auto_close: true) == MDEx.to_html!("1")
+    assert MDEx.to_xml!(source, auto_close: true) == MDEx.to_xml!("1")
+    assert MDEx.to_xml!(source, auto_close: true) == MDEx.new(markdown: source, auto_close: true) |> MDEx.to_xml!()
+  end
+
   test "returns a native lazy Stream" do
     parent = self()
 
