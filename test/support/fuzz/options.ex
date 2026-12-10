@@ -82,6 +82,7 @@ defmodule MDEx.Fuzz.Options do
     full_info_string: :boolean,
     gfm_quirks: :boolean,
     github_pre_lang: :boolean,
+    grid_table_width_unit: {:member_of, [:percent, :ch]},
     grid_table_widths: :boolean,
     hardbreaks: :boolean,
     ignore_empty_links: :boolean,

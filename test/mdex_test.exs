@@ -142,6 +142,13 @@ defmodule MDExTest do
                  "<p>Something of note</p>\n" <>
                  "</aside>"
     end
+
+    test "grid table column widths in ch" do
+      assert MDEx.to_html!("+---+------+\n| a | b    |\n+---+------+\n",
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :ch]
+             ) =~ ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+    end
   end
 
   describe "to_html" do

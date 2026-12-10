@@ -1123,6 +1123,14 @@ defmodule MDEx.Document do
       type: :boolean,
       default: false,
       doc: "Render a `<colgroup>` in grid tables with each column's share of the total width."
+    ],
+    grid_table_width_unit: [
+      type: {:in, [:percent, :ch]},
+      default: :percent,
+      doc: """
+      The unit of the widths written by `grid_table_widths`: `:percent` writes each column's share of the total width,
+      and `:ch` writes each column's width in the source, in `ch`.
+      """
     ]
   ]
 
@@ -3528,7 +3536,8 @@ defmodule MDEx.GridTable do
 
   Its children are `MDEx.GridTableRow`s. `columns` holds one `MDEx.GridTableColumn`
   per column. `render: [grid_table_widths: true]` writes a `<colgroup>` with each
-  column's share of the total width.
+  column's share of the total width, as a percentage. `render: [grid_table_width_unit: :ch]`
+  writes each column's source width in `ch` instead.
 
   Spec: https://comrak.ee/extensions/grid-table.html
   """
