@@ -281,6 +281,10 @@ defmodule MDEx do
       {:error, error} ->
         {:error, %DecodeError{error: error}}
     end
+  rescue
+    # Valid JSON in the wrong shape: unknown keys or node types, a missing `node_type`, or fields of the wrong type.
+    error in [ArgumentError, BadMapError, FunctionClauseError, KeyError, Protocol.UndefinedError, UndefinedFunctionError] ->
+      {:error, %DecodeError{error: error}}
   end
 
   defp json_to_node(json) do
