@@ -1708,6 +1708,21 @@ defmodule MDExTest do
       end
     end
 
+    test "every entry point returns an error for invalid UTF-8" do
+      for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
+          options <- [[], [auto_close: true]] do
+        assert {:error, %MDEx.InvalidInputError{found: <<255, ?a>>}} = apply(MDEx, fun, [<<255, ?a>>, options]),
+               "#{fun} #{inspect(options)}"
+      end
+    end
+
+    test "invalid options still raise" do
+      for fun <- [:parse_document, :to_html, :to_xml],
+          options <- [[rendr: []], [syntax_highlight: [engine: :syntect, formatter: :html_inline]]] do
+        assert_raise ArgumentError, fn -> apply(MDEx, fun, ["`a`", options]) end
+      end
+    end
+
     test "raises on invalid json with bang version" do
       assert_raise MDEx.DecodeError, fn ->
         MDEx.parse_document!({:json, "invalid"})

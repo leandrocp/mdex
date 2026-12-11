@@ -727,10 +727,15 @@ defmodule MDEx do
     markdown = document || markdown
     document = Document.put_options(MDEx.new(), options)
 
-    markdown
-    |> maybe_auto_close(document)
-    |> Comrak.markdown_to_xml(__rust_options__(document.options))
-    |> maybe_trim()
+    # The NIF raises on invalid UTF-8, so it is rejected before the call.
+    if String.valid?(markdown) do
+      markdown
+      |> maybe_auto_close(document)
+      |> Comrak.markdown_to_xml(__rust_options__(document.options))
+      |> maybe_trim()
+    else
+      {:error, %InvalidInputError{found: markdown}}
+    end
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
