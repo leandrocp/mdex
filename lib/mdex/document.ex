@@ -1352,6 +1352,12 @@ defmodule MDEx.Document do
       `:html_multi_themes` is configured), blocking positioning, overlay, and
       URL-fetching properties such as `position`, `z-index`, `background`, and
       `background-image`. Set to `nil` to allow any CSS property.
+
+      Allowing the `style` tag, as in `add_tags: ["style"]`, turns the filter
+      off and lets any CSS property through, because Ammonia can't filter
+      properties while it keeps `<style>` elements, which can set any CSS
+      anyway. Passing a list other than the default together with the `style`
+      tag raises `ArgumentError`.
       """
     ],
     id_prefix: [
