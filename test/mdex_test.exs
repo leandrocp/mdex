@@ -1276,6 +1276,10 @@ defmodule MDExTest do
     test "keeps the indentation of a leading indented code block" do
       assert MDEx.to_markdown!(MDEx.parse_document!("    a\n    b\n")) == "    a\n    b"
     end
+
+    test "keeps trailing Unicode whitespace" do
+      assert MDEx.to_markdown!(MDEx.parse_document!("a\u00A0")) == "a\u00A0"
+    end
   end
 
   describe "url rewriter" do

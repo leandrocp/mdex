@@ -1211,16 +1211,23 @@ defmodule MDEx do
   defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
   defp maybe_trim(error), do: error
 
-  # Rendered HTML almost always ends in ">\n"; strip that newline without scanning
-  # for Unicode whitespace. Anything else goes through `String.trim_trailing/1`.
+  # Rendered HTML almost always ends in ">\n"; strip that newline without scanning.
+  # Anything else loses its trailing ASCII whitespace only: Unicode whitespace such
+  # as U+00A0 is content that comrak rendered, not formatting.
   defp trim_trailing(result) do
     size = byte_size(result) - 2
 
     case result do
       <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> String.trim_trailing(result)
+      _ -> binary_part(result, 0, untrimmed_size(result, byte_size(result)))
     end
   end
+
+  defp untrimmed_size(result, size) when size > 0 do
+    if :binary.at(result, size - 1) in ~c" \t\n\v\f\r", do: untrimmed_size(result, size - 1), else: size
+  end
+
+  defp untrimmed_size(_result, size), do: size
 
   defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
     {document_opt, options} = pop_deprecated_document_option(options)
