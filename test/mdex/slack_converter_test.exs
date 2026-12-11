@@ -19,6 +19,10 @@ defmodule MDEx.SlackConverterTest do
     assert MDEx.to_slack!(markdown, options) == "a _b_ | c\nx^2\nPara \n"
   end
 
+  test "link reference definitions are hidden" do
+    assert MDEx.to_slack!("[a]: https://x.com\n\n[a]\n", parse: [leave_link_reference_definitions: true]) == "<https://x.com|a>\n"
+  end
+
   test "nested quote cost does not grow with depth times lines" do
     # The output is Θ(depth * lines) bytes, but each line's "> > ..." prefix is now built with one
     # String.duplicate call, so reductions are O(depth + lines): 8x the depth over the same 200

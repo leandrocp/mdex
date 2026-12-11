@@ -99,6 +99,7 @@ defmodule MDEx.MixProject do
         "Document Nodes": [
           MDEx.Alert,
           MDEx.BlockId,
+          MDEx.LinkReferenceDefinition,
           MDEx.BlockQuote,
           MDEx.Callout,
           MDEx.CalloutTitle,

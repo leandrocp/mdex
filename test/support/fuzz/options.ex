@@ -63,6 +63,7 @@ defmodule MDEx.Fuzz.Options do
     escaped_char_spans: :boolean,
     ignore_setext: :boolean,
     leave_footnote_definitions: :boolean,
+    leave_link_reference_definitions: :boolean,
     relaxed_autolinks: :boolean,
     relaxed_tasklist_matching: :boolean,
     smart: :boolean,
