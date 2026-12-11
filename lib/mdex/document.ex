@@ -2520,7 +2520,16 @@ defmodule MDEx.Document do
 
   defp process_buffer(document), do: document
 
+  # The NIF raises on invalid UTF-8, so it is rejected before parsing.
   defp flush_buffer(document, buffer) do
+    if String.valid?(buffer) do
+      parse_buffer(document, buffer)
+    else
+      halt(document, %MDEx.InvalidInputError{found: buffer})
+    end
+  end
+
+  defp parse_buffer(document, buffer) do
     {buffer, document} =
       if Document.get_private(document, :auto_close, false) do
         state = Document.get_private(document, :fragment_state)
@@ -2548,10 +2557,13 @@ defmodule MDEx.Document do
 
   @doc false
   def unparsed_markdown(%MDEx.Document{nodes: [], buffer: [_ | _] = buffer, current_steps: [], halted: false} = document) do
-    if get_private(document, :auto_close, false) do
+    markdown = buffer_to_binary(buffer)
+
+    # Invalid UTF-8 goes through `run/1`, which returns the error.
+    if get_private(document, :auto_close, false) || not String.valid?(markdown) do
       :error
     else
-      {:ok, buffer_to_binary(buffer)}
+      {:ok, markdown}
     end
   end
 
