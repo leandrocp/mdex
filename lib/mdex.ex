@@ -281,6 +281,10 @@ defmodule MDEx do
       {:error, error} ->
         {:error, %DecodeError{error: error}}
     end
+  rescue
+    # Valid JSON in the wrong shape: unknown keys or node types, a missing `node_type`, or fields of the wrong type.
+    error in [ArgumentError, BadMapError, FunctionClauseError, KeyError, Protocol.UndefinedError, UndefinedFunctionError] ->
+      {:error, %DecodeError{error: error}}
   end
 
   defp json_to_node(json) do
@@ -746,7 +750,9 @@ defmodule MDEx do
 
   defp maybe_auto_close(markdown, document) do
     if Document.get_private(document, :auto_close, false) do
-      MDEx.FragmentParser.complete(markdown, Keyword.take(document.options, [:extension, :parse, :auto_close]))
+      # Hold back a trailing `<` as the other renderers do, since it may start a tag.
+      options = [preserve_pending_html: true] ++ Keyword.take(document.options, [:extension, :parse, :auto_close])
+      MDEx.FragmentParser.complete(markdown, options)
     else
       markdown
     end

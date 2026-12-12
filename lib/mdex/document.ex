@@ -992,6 +992,12 @@ defmodule MDEx.Document do
       default: false,
       doc: "Leave footnote definitions inline instead of moving them to the end of the document."
     ],
+    leave_link_reference_definitions: [
+      type: :boolean,
+      default: false,
+      doc:
+        "Keep link reference definitions in the document as `MDEx.LinkReferenceDefinition` nodes instead of removing them while parsing. Links that use them still hold their own url and title."
+    ],
     escaped_char_spans: [
       type: :boolean,
       default: false,
@@ -1117,6 +1123,14 @@ defmodule MDEx.Document do
       type: :boolean,
       default: false,
       doc: "Render a `<colgroup>` in grid tables with each column's share of the total width."
+    ],
+    grid_table_width_unit: [
+      type: {:in, [:percent, :ch]},
+      default: :percent,
+      doc: """
+      The unit of the widths written by `grid_table_widths`: `:percent` writes each column's share of the total width,
+      and `:ch` writes each column's width in the source, in `ch`.
+      """
     ]
   ]
 
@@ -1656,6 +1670,7 @@ defmodule MDEx.Document do
           | MDEx.CommentInline.t()
           | MDEx.MultilineComment.t()
           | MDEx.BlockId.t()
+          | MDEx.LinkReferenceDefinition.t()
           | MDEx.GridTable.t()
           | MDEx.GridTableRow.t()
           | MDEx.GridTableCell.t()
@@ -2966,6 +2981,7 @@ defmodule MDEx.Document do
       MDEx.CommentInline,
       MDEx.MultilineComment,
       MDEx.BlockId,
+      MDEx.LinkReferenceDefinition,
       MDEx.GridTable,
       MDEx.GridTableRow,
       MDEx.GridTableCell,
@@ -3647,7 +3663,8 @@ defmodule MDEx.GridTable do
 
   Its children are `MDEx.GridTableRow`s. `columns` holds one `MDEx.GridTableColumn`
   per column. `render: [grid_table_widths: true]` writes a `<colgroup>` with each
-  column's share of the total width.
+  column's share of the total width, as a percentage. `render: [grid_table_width_unit: :ch]`
+  writes each column's source width in `ch` instead.
 
   Spec: https://comrak.ee/extensions/grid-table.html
   """
@@ -4116,6 +4133,25 @@ defmodule MDEx.BlockId do
   defstruct name: "", sourcepos: %MDEx.Sourcepos{}
 end
 
+defmodule MDEx.LinkReferenceDefinition do
+  @moduledoc """
+  A link reference definition, `[label]: url "title"`, kept in the document with
+  `parse: [leave_link_reference_definitions: true]`.
+
+  It is a block with no children. `label` is written as in the source, with
+  whitespace collapsed and backslash escapes kept; `url` and `title` are unescaped.
+
+  Links that use it are resolved when parsing: each `MDEx.Link` gets its own `url`
+  and `title`, and Markdown output writes them inline. Editing a definition does not
+  change its links. HTML, Slack, and Delta render nothing for it.
+
+  Spec: https://spec.commonmark.org/0.31.2/#link-reference-definitions
+  """
+
+  @type t :: %__MODULE__{label: String.t(), url: String.t(), title: String.t(), sourcepos: MDEx.Sourcepos.t()}
+  defstruct label: "", url: "", title: "", sourcepos: %MDEx.Sourcepos{}
+end
+
 defmodule MDEx.BlockDirective do
   @moduledoc """
   Container block directive.
@@ -4273,6 +4309,7 @@ defimpl Enumerable,
     MDEx.CommentInline,
     MDEx.MultilineComment,
     MDEx.BlockId,
+    MDEx.LinkReferenceDefinition,
     MDEx.HeexInline
   ] do
   def count(_), do: {:error, __MODULE__}
@@ -4339,6 +4376,7 @@ defimpl String.Chars,
     MDEx.CommentInline,
     MDEx.MultilineComment,
     MDEx.BlockId,
+    MDEx.LinkReferenceDefinition,
     MDEx.GridTable,
     MDEx.GridTableRow,
     MDEx.GridTableCell,
@@ -4446,6 +4484,7 @@ defimpl Jason.Encoder,
     MDEx.CommentInline,
     MDEx.MultilineComment,
     MDEx.BlockId,
+    MDEx.LinkReferenceDefinition,
     MDEx.GridTable,
     MDEx.GridTableRow,
     MDEx.GridTableCell,

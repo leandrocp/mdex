@@ -142,6 +142,13 @@ defmodule MDExTest do
                  "<p>Something of note</p>\n" <>
                  "</aside>"
     end
+
+    test "grid table column widths in ch" do
+      assert MDEx.to_html!("+---+------+\n| a | b    |\n+---+------+\n",
+               extension: [grid_table: true],
+               render: [grid_table_widths: true, grid_table_width_unit: :ch]
+             ) =~ ~s(<colgroup>\n<col style="width:3ch" />\n<col style="width:6ch" />\n</colgroup>)
+    end
   end
 
   describe "to_html" do
@@ -1691,6 +1698,20 @@ defmodule MDExTest do
   describe "parse_document error handling" do
     test "returns error on invalid json" do
       assert {:error, %MDEx.DecodeError{}} = MDEx.parse_document({:json, "invalid"})
+    end
+
+    test "returns error on valid json that is not a document" do
+      for json <- [
+            ~s({"nodes":[],"node_type":"MDEx.Document","not_an_mdex_key":1}),
+            ~s({"nodes":[]}),
+            ~s([]),
+            ~s({"nodes":1,"node_type":"MDEx.Document"}),
+            ~s({"nodes":[],"node_type":"String"}),
+            ~s({"nodes":[],"node_type":1}),
+            ~s({"nodes":[{"nodes":[],"list_type":"zzz","node_type":"MDEx.List"}],"node_type":"MDEx.Document"})
+          ] do
+        assert {:error, %MDEx.DecodeError{error: %_{}}} = MDEx.parse_document({:json, json}), json
+      end
     end
 
     test "raises on invalid json with bang version" do

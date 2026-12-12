@@ -52,6 +52,7 @@ defmodule MDEx.ComrakConverterTest do
     CommentInline,
     MultilineComment,
     BlockId,
+    LinkReferenceDefinition,
     GridTable,
     GridTableRow,
     GridTableCell,
@@ -224,6 +225,29 @@ defmodule MDEx.ComrakConverterTest do
     assert html =~ ~s(<p id="^blk">Para </p>)
     assert MDEx.to_html!(document) == html
     assert MDEx.to_html!(decoded) == html
+  end
+
+  test "link reference definitions survive parsing, JSON, native conversion, and rendering" do
+    markdown = "[Foo  Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar] [a\\]b]\n"
+    options = [parse: [leave_link_reference_definitions: true]]
+    document = MDEx.parse_document!(markdown, options)
+
+    assert [
+             %MDEx.LinkReferenceDefinition{label: "Foo Bar", url: "/u", title: "T"},
+             %MDEx.BlockQuote{nodes: [%MDEx.LinkReferenceDefinition{label: "a\\]b", url: "/v", title: ""}]},
+             %MDEx.Paragraph{nodes: [%MDEx.Link{url: "/u", title: "T"}, _, %MDEx.Link{url: "/v", title: ""}]}
+           ] = document.nodes
+
+    assert [%MDEx.BlockQuote{nodes: []}, %MDEx.Paragraph{}] = MDEx.parse_document!(markdown).nodes
+
+    native = MDEx.ComrakConverter.from_mdex(document)
+    assert MDEx.ComrakConverter.to_mdex(native).nodes == document.nodes
+
+    decoded = MDEx.parse_document!({:json, MDEx.to_json!(document)}, options)
+    assert decoded.nodes == document.nodes
+    assert MDEx.to_xml!(decoded) =~ ~s(<link_reference_definition label="Foo Bar" destination="/u" title="T" />)
+    assert MDEx.to_markdown!(decoded) == "[Foo Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar](/u \"T\") [a\\]b](/v)"
+    assert MDEx.to_html!(document) == MDEx.to_html!(markdown)
   end
 
   test "render: [attributes: true] renders parsed attributes on headings and code blocks" do

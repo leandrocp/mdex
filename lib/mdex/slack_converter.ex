@@ -92,6 +92,7 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.Math{literal: math}, _context), do: escape_text(math)
   defp render_node(%MDEx.MathBlock{literal: math}, _context), do: [escape_text(String.trim_trailing(math, "\n")), "\n"]
   defp render_node(%MDEx.BlockId{}, _context), do: ""
+  defp render_node(%MDEx.LinkReferenceDefinition{}, _context), do: ""
   defp render_node(%MDEx.CommentInline{}, _context), do: ""
   defp render_node(%MDEx.MultilineComment{}, _context), do: ""
   defp render_node(%MDEx.FrontMatter{}, _context), do: ""

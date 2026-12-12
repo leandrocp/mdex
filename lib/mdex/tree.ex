@@ -22,6 +22,7 @@ defmodule MDEx.Tree do
   def block_node?(%MDEx.GridTableRow{}), do: true
   def block_node?(%MDEx.GridTableCell{}), do: true
   def block_node?(%MDEx.MathBlock{}), do: true
+  def block_node?(%MDEx.LinkReferenceDefinition{}), do: true
   def block_node?(%MDEx.TaskItem{}), do: true
   def block_node?(%MDEx.MultilineBlockQuote{}), do: true
   def block_node?(%MDEx.Alert{}), do: true
