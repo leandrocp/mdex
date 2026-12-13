@@ -1163,6 +1163,31 @@ defmodule MDEx.Document do
     ]
   ]
 
+  # Properties that only style their own box in normal flow. Left out: those
+  # that position or paint outside the box (position, inset, z-index, transform,
+  # margin, text-indent, box-shadow, text-shadow, outline) and those that accept
+  # url() (background, background-image, border-image, list-style, cursor, mask,
+  # filter, clip-path, content).
+  @default_filter_style_properties ~w(
+    -webkit-user-select user-select
+    color background-color
+    display float clear overflow overflow-x overflow-y overflow-wrap vertical-align
+    width min-width max-width height min-height max-height
+    padding padding-top padding-right padding-bottom padding-left
+    border border-top border-right border-bottom border-left border-color border-style border-width
+    border-top-color border-right-color border-bottom-color border-left-color
+    border-top-style border-right-style border-bottom-style border-left-style
+    border-top-width border-right-width border-bottom-width border-left-width
+    border-radius border-collapse border-spacing
+    font font-family font-size font-style font-variant font-weight
+    letter-spacing line-height text-align text-transform white-space word-break word-spacing
+    text-overflow direction unicode-bidi tab-size hyphens
+    text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness
+    align-content align-items align-self justify-content justify-items justify-self
+    flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap order gap row-gap column-gap
+    table-layout caption-side empty-cells list-style-type
+  )
+
   @sanitize_options_schema [
     tags: [
       type: {:list, :string},
@@ -1340,28 +1365,12 @@ defmodule MDEx.Document do
     ],
     filter_style_properties: [
       type: {:or, [{:list, :string}, nil]},
-      default: nil,
+      default: @default_filter_style_properties,
       doc: """
-      Sets the CSS property names allowed in `style` attributes. Defaults to
-      `nil`, which allows any CSS property. Matching is case-sensitive, and the
-      kept declarations are rewritten without spaces, as in `color:red`.
-
-      These properties cover inline syntax highlighting and text styling, and
-      block positioning, overlay, and URL-fetching properties such as
-      `position`, `z-index`, `background`, and `background-image`:
-
-          filter_style_properties: ~w(
-            -webkit-user-select background-color color display font-style
-            font-weight min-height min-width overflow-wrap text-decoration
-            user-select vertical-align width
-          )
-
-      With the `:html_multi_themes` formatter, the CSS variables it writes are
-      allowed as well.
-
-      Has no effect when the `style` tag is allowed, as in
-      `add_tags: ["style"], rm_clean_content_tags: ["style"]`, because a
-      `<style>` element can set any CSS anyway.
+      Sets the CSS property names allowed in `style` attributes. Defaults to a
+      list that leaves out properties such as `position` and `background-image`.
+      Add or remove properties from `default_sanitize_options()[:filter_style_properties]`,
+      or set to `nil` to allow every CSS property.
       """
     ],
     id_prefix: [
