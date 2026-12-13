@@ -69,7 +69,7 @@ defmodule MDEx.OptionsFuzzTest do
         markdown
         |> NativeComrak.parse_document!(native_options)
         |> NativeComrak.document_to_commonmark!(native_options)
-        |> String.trim_trailing()
+        |> String.trim_trailing("\n")
 
       document = MDEx.parse_document!(markdown, options)
 
