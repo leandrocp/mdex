@@ -1286,6 +1286,13 @@ defmodule MDExTest do
     test "keeps trailing Unicode whitespace" do
       assert MDEx.to_markdown!(MDEx.parse_document!("a\u00A0")) == "a\u00A0"
     end
+
+    test "keeps an empty block quote with greentext" do
+      opts = [extension: [greentext: true]]
+      markdown = "> " |> MDEx.parse_document!(opts) |> MDEx.to_markdown!(opts)
+
+      assert MDEx.to_html!(markdown, opts) == "<blockquote>\n</blockquote>"
+    end
   end
 
   describe "url rewriter" do
