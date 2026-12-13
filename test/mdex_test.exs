@@ -1723,7 +1723,8 @@ defmodule MDExTest do
     test "every native renderer returns a decode error for a document it cannot decode" do
       document = %Document{nodes: [%Heading{level: -1, nodes: [%Text{literal: "x"}]}]}
 
-      for fun <- [:to_html, :to_xml, :to_markdown] do
+      for fun <- [:to_html, :to_xml, :to_markdown],
+          document <- [document, Document.put_markdown(document, "more")] do
         assert {:error, %MDEx.DecodeError{}} = apply(MDEx, fun, [document, []]), "#{fun}"
       end
     end
