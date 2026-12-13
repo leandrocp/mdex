@@ -471,9 +471,6 @@ defmodule MDEx do
 
   def to_html(%Document{} = document, options) when is_list(options) do
     run_pipeline(document, options, &Comrak.document_to_html/2, &Comrak.markdown_to_html/2)
-  rescue
-    ErlangError ->
-      {:error, %DecodeError{document: document}}
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -735,9 +732,6 @@ defmodule MDEx do
 
   def to_xml(%Document{} = document, options) when is_list(options) do
     run_pipeline(document, options, &Comrak.document_to_xml/2)
-  rescue
-    ErlangError ->
-      {:error, %DecodeError{document: document}}
   end
 
   def to_xml(source, options) do
@@ -1247,10 +1241,13 @@ defmodule MDEx do
           |> apply_codefence_renderers_to_document(document.options[:codefence_renderers])
           |> ComrakConverter.from_mdex()
           |> converter.(__rust_options__(document.options))
-          |> maybe_trim()
+          |> document_result(document)
         end
     end
   end
+
+  defp document_result({:error, %MDExNative.InvalidInputError{}}, document), do: {:error, %DecodeError{document: document}}
+  defp document_result(result, _document), do: maybe_trim(result)
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
