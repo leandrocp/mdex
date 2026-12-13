@@ -1,11 +1,7 @@
 # Changelog
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
-
-### Bug Fixes
-
-- Filter `style` properties by default when sanitizing in [\#516](https://github.com/leandrocp/mdex/pull/516). Pass `filter_style_properties: nil` for the previous behavior.
-
+ 
 ### Features
 
 - Add parse leave_link_reference_definitions option in [\#509](https://github.com/leandrocp/mdex/pull/509)
@@ -18,7 +14,7 @@
 - Hold back a trailing \< in to_xml with auto_close in [\#512](https://github.com/leandrocp/mdex/pull/512)
 - Keep trailing Unicode whitespace in rendered output in [\#513](https://github.com/leandrocp/mdex/pull/513)
 - Return errors for invalid input in [\#514](https://github.com/leandrocp/mdex/pull/514)
-- Expose and default :filter_style_properties in sanitize options by @rubas in [\#516](https://github.com/leandrocp/mdex/pull/516)
+- Expose and default :filter_style_properties in sanitize options by @rubas in [\#516](https://github.com/leandrocp/mdex/pull/516). Pass `filter_style_properties: nil` for the previous behavior.
 
 ### Documentation
 
