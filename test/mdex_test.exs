@@ -1712,6 +1712,23 @@ defmodule MDExTest do
       end
     end
 
+    test "every entry point returns an error for invalid UTF-8" do
+      for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
+          options <- [[], [auto_close: true]] do
+        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} = apply(MDEx, fun, [<<255, ?a>>, options]),
+               "#{fun} #{inspect(options)}"
+      end
+    end
+
+    test "every native renderer returns a decode error for a document it cannot decode" do
+      document = %Document{nodes: [%Heading{level: -1, nodes: [%Text{literal: "x"}]}]}
+
+      for fun <- [:to_html, :to_xml, :to_markdown],
+          document <- [document, Document.put_markdown(document, "more")] do
+        assert {:error, %MDEx.DecodeError{document: ^document}} = apply(MDEx, fun, [document, []]), "#{fun}"
+      end
+    end
+
     test "raises on invalid json with bang version" do
       assert_raise MDEx.DecodeError, fn ->
         MDEx.parse_document!({:json, "invalid"})
