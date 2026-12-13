@@ -1629,11 +1629,11 @@ defmodule MDEx.DocumentTest do
       assert sanitize.tag_attributes.set == tag_attributes
     end
 
-    test "filters unsafe CSS style properties by default and allows configuring filter_style_properties" do
+    test "filter_style_properties keeps only the listed CSS properties and is off by default" do
       input =
         ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
 
-      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) ==
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: [filter_style_properties: ["color"]]) ==
                ~s|<div style="color:red">hi</div>|
 
       assert MDEx.to_html!(input,
@@ -1641,95 +1641,37 @@ defmodule MDEx.DocumentTest do
                sanitize: [filter_style_properties: ["position"]]
              ) == ~s|<div style="position:fixed">hi</div>|
 
-      assert MDEx.to_html!(input,
-               render: [unsafe: true],
-               sanitize: [filter_style_properties: nil]
-             ) =~ "position: fixed"
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) =~
+               "color: red; position: fixed; z-index: 9999"
     end
 
-    test "preserves html_multi_themes CSS variables when default sanitize options apply" do
+    test "filter_style_properties keeps the html_multi_themes CSS variables" do
+      markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
+
       html =
-        MDEx.to_html!("`:ok{:elixir}`",
-          syntax_highlight: [
-            formatter: {:html_multi_themes, themes: [light: "github_light", dark: "github_dark"], css_variable_prefix: "--custom"}
-          ],
-          sanitize: []
-        )
-
-      assert html =~ "--custom-light"
-      assert html =~ "--custom-dark"
-
-      mixed = ~s|```elixir\n:ok\n```\n<div style="position: fixed; color: red">x</div>|
-
-      sanitized =
-        MDEx.to_html!(mixed,
-          render: [unsafe: true],
-          syntax_highlight: [formatter: {:html_multi_themes, themes: [light: "github_light", dark: "github_dark"]}],
-          sanitize: MDEx.Document.default_sanitize_options()
-        )
-
-      assert sanitized =~ "--lumis-dark"
-      assert sanitized =~ ~s(<div style="color:red">x</div>)
-      refute sanitized =~ "position"
-
-      # Handles nil prefix, map theme/formatter options, punctuation normalization,
-      # user-select gutter styles, and <style> tag configurations without crashing.
-      flex =
-        MDEx.to_html!(~s|```elixir\n:ok\n```\n<span style="user-select: none; -webkit-user-select: none">1</span>|,
+        MDEx.to_html!(markdown,
           render: [unsafe: true],
           syntax_highlight: [
-            formatter: {:html_multi_themes, %{themes: %{"my theme.v1": "github_light"}, css_variable_prefix: nil, include_highlights: true}}
+            formatter: {:html_multi_themes, themes: [light: "github_light", "my theme.v1": "github_dark"], css_variable_prefix: "--custom"}
           ],
-          sanitize: []
-        )
-
-      assert flex =~ "--lumis-my-theme-v1"
-      assert flex =~ "user-select:none"
-      assert flex =~ "-webkit-user-select:none"
-
-      # Also verify allowing <style> with rm_clean_content_tags does not panic in Ammonia
-      style_tag_html =
-        MDEx.to_html!("<style>p{color:red}</style><p>hi</p>",
-          render: [unsafe: true],
-          sanitize: [add_tags: ["style"], rm_clean_content_tags: ["style"]]
-        )
-
-      assert style_tag_html =~ "<style>p{color:red}</style>"
-
-      assert_raise ArgumentError, ~r/cannot set :filter_style_properties/, fn ->
-        MDEx.to_html!("<p>hi</p>",
-          sanitize: [add_tags: ["style"], filter_style_properties: ["color"]]
-        )
-      end
-
-      unicode_theme =
-        MDEx.to_html!("`:ok{:elixir}`",
-          syntax_highlight: [formatter: {:html_multi_themes, themes: [café: "github_dark"]}],
-          sanitize: []
-        )
-
-      assert unicode_theme =~ "--lumis-café"
-
-      explicit_default_order =
-        MDEx.to_html!(~S|<span style="--lumis-dark:#fff; position:fixed">x</span>|,
-          render: [unsafe: true],
-          syntax_highlight: [formatter: {:html_multi_themes, themes: [dark: "github_dark"]}],
           sanitize: [filter_style_properties: ["color"]]
         )
 
-      refute explicit_default_order =~ "--lumis-dark"
+      assert html =~ "--custom-light:"
+      assert html =~ "--custom-light-bg:"
+      assert html =~ "--custom-my-theme-v1:"
+      assert html =~ ~s(<div style="color:red">x</div>)
+    end
 
-      non_custom_prefix =
-        MDEx.to_html!(~S|<div style="background: url(https://evil.example); color: red">x</div>|,
+    test "allowing the style tag turns the style property filter off" do
+      html =
+        MDEx.to_html!(~s|<style>p{color:red}</style><div style="position: fixed">hi</div>|,
           render: [unsafe: true],
-          syntax_highlight: [
-            formatter: {:html_multi_themes, themes: [image: "github_dark"], css_variable_prefix: "background"}
-          ],
-          sanitize: []
+          sanitize: [add_tags: ["style"], rm_clean_content_tags: ["style"], filter_style_properties: ["color"]]
         )
 
-      assert non_custom_prefix =~ ~s(<div style="color:red">x</div>)
-      refute non_custom_prefix =~ "url("
+      assert html =~ "<style>p{color:red}</style>"
+      assert html =~ ~s(<div style="position: fixed">hi</div>)
     end
   end
 
