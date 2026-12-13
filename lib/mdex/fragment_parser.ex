@@ -949,8 +949,13 @@ defmodule MDEx.FragmentParser do
     end
   end
 
+  defp count_emphasis_underscore(<<_byte, rest::binary>>, _prev_type, acc) do
+    count_emphasis_underscore(rest, :boundary, acc)
+  end
+
   defp next_char_type(<<>>), do: :boundary
   defp next_char_type(<<char::utf8, _rest::binary>>), do: char_type(char)
+  defp next_char_type(_invalid_utf8), do: :boundary
 
   defp char_type(char) when char in ?0..?9, do: :word
   defp char_type(char) when char in ?A..?Z, do: :word
