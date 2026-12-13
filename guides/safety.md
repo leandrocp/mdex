@@ -61,6 +61,9 @@ MDEx.to_html!(markdown, sanitize: [filter_style_properties: properties -- ["widt
 
 Set it to `nil` to allow every CSS property.
 
+With the Lumis `:html_multi_themes` formatter, the theme color variables it writes, such as `--lumis-dark`
+and `--lumis-dark-bg`, are also kept so highlighted code keeps its colors.
+
 ### Unsafe
 
 If those rules are too strict and you really trust the input, or you really need to render raw HTML,

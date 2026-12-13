@@ -1163,11 +1163,8 @@ defmodule MDEx.Document do
     ]
   ]
 
-  # Properties that only style their own box in normal flow. Left out: those
-  # that position or paint outside the box (position, inset, z-index, transform,
-  # margin, text-indent, box-shadow, text-shadow, outline) and those that accept
-  # url() (background, background-image, border-image, list-style, cursor, mask,
-  # filter, clip-path, content).
+  # Security: drops properties that can overlay the page or load url()s.
+  # Same approach as Mozilla Bleach: https://github.com/mozilla/bleach/blob/main/bleach/css_sanitizer.py
   @default_filter_style_properties ~w(
     -webkit-user-select user-select
     color background-color
@@ -1367,10 +1364,11 @@ defmodule MDEx.Document do
       type: {:or, [{:list, :string}, nil]},
       default: @default_filter_style_properties,
       doc: """
-      Sets the CSS property names allowed in `style` attributes. Defaults to a
-      list that leaves out properties such as `position` and `background-image`.
+      Sets the CSS property names allowed in `style` attributes. For security, the
+      default list leaves out properties such as `position` and `background-image`.
       Add or remove properties from `default_sanitize_options()[:filter_style_properties]`,
-      or set to `nil` to allow every CSS property.
+      or set to `nil` to allow every CSS property. The Lumis `:html_multi_themes`
+      theme variables, such as `--lumis-dark`, are always kept.
       """
     ],
     id_prefix: [
