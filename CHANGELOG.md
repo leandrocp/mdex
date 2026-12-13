@@ -1,5 +1,9 @@
 # Changelog
 
+### Bug Fixes
+
+- Filter `style` properties by default when sanitizing in [\#516](https://github.com/leandrocp/mdex/pull/516). Pass `filter_style_properties: nil` for the previous behavior.
+
 ## [0.15.1](https://github.com/leandrocp/mdex/compare/v0.15.0...v0.15.1) (2026-12-04)
 
 ### Features

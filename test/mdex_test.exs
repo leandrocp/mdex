@@ -1098,7 +1098,7 @@ defmodule MDExTest do
 
       assert html == MDEx.to_html!(input, options ++ [sanitize: Keyword.put(defaults, :rm_tags, ["em"])])
       assert html =~ ~s(<a href="https://elixir-lang.org" rel="noopener noreferrer">link</a> em)
-      assert html =~ ~s(<div class="note" style="color: red">note</div>)
+      assert html =~ ~s(<div class="note" style="color:red">note</div>)
       assert html =~ ~s(<code class="language-elixir" translate="no" tabindex="0">)
 
       assert MDEx.to_html!(input, options ++ [sanitize: []]) == MDEx.to_html!(input, options ++ [sanitize: defaults])
@@ -1118,8 +1118,14 @@ defmodule MDExTest do
 
       html = MDEx.to_html!(input, options ++ [sanitize: []])
 
-      assert html == MDEx.to_html!(input, options)
-      assert html =~ ~s(<code class="language-elixir" translate="no" tabindex="0" style="display: block;)
+      assert MDEx.to_html!(input, options ++ [sanitize: [filter_style_properties: nil]]) ==
+               MDEx.to_html!(input, options)
+
+      assert html =~
+               ~s(<code class="language-elixir" translate="no" tabindex="0" style="display:block;width:fit-content;min-width:100%;overflow-wrap:anywhere">)
+
+      assert html =~
+               ~s(<span class="l-line" style="display:inline-block;width:100%;min-height:1lh;vertical-align:top;background-color:#3b4252" data-line="1">)
     end
 
     test "explicit nil sanitize option overrides the default" do
