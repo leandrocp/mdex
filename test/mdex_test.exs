@@ -1725,7 +1725,7 @@ defmodule MDExTest do
 
       for fun <- [:to_html, :to_xml, :to_markdown],
           document <- [document, Document.put_markdown(document, "more")] do
-        assert {:error, %MDEx.DecodeError{}} = apply(MDEx, fun, [document, []]), "#{fun}"
+        assert {:error, %MDEx.DecodeError{document: ^document}} = apply(MDEx, fun, [document, []]), "#{fun}"
       end
     end
 

@@ -2538,12 +2538,12 @@ defmodule MDEx.Document do
   end
 
   defp render_existing_nodes(document) do
-    document = %{document | buffer: [], current_steps: [], steps: []}
+    nodes_only = %{document | buffer: [], current_steps: [], steps: []}
 
-    case Comrak.document_to_commonmark(ComrakConverter.from_mdex(document), MDEx.__rust_options__(document.options)) do
+    case Comrak.document_to_commonmark(ComrakConverter.from_mdex(nodes_only), MDEx.__rust_options__(document.options)) do
       {:ok, markdown} -> {:ok, markdown}
-      {:error, %MDExNative.InvalidInputError{}} -> {:error, halt(document, %MDEx.DecodeError{document: document})}
-      {:error, error} -> {:error, halt(document, error)}
+      {:error, %MDExNative.InvalidInputError{}} -> {:error, halt(nodes_only, %MDEx.DecodeError{document: document})}
+      {:error, error} -> {:error, halt(nodes_only, error)}
     end
   end
 
