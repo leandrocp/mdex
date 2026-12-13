@@ -38,9 +38,10 @@ defmodule MDEx do
   alias MDEx.Document
   alias MDEx.InvalidInputError
   alias MDEx.SlackConverter
-  alias MDExNative.Comrak
 
   import MDEx.Document, only: [fragment?: 1]
+
+  @parser MDEx.Parser.adapter()
 
   @doc """
   Sets up MDEx in the calling module.
@@ -470,7 +471,7 @@ defmodule MDEx do
   end
 
   def to_html(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, &Comrak.document_to_html/2, &Comrak.markdown_to_html/2)
+    run_pipeline(document, options, &@parser.document_to_html/2, &@parser.markdown_to_html/2)
   rescue
     ErlangError ->
       {:error, %DecodeError{document: document}}
@@ -729,12 +730,12 @@ defmodule MDEx do
 
     markdown
     |> maybe_auto_close(document)
-    |> Comrak.markdown_to_xml(__rust_options__(document.options))
+    |> @parser.markdown_to_xml(__rust_options__(document.options))
     |> maybe_trim()
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, &Comrak.document_to_xml/2)
+    run_pipeline(document, options, &@parser.document_to_xml/2)
   rescue
     ErlangError ->
       {:error, %DecodeError{document: document}}
@@ -1106,7 +1107,7 @@ defmodule MDEx do
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
   def to_markdown(%Document{} = document, options \\ []) do
-    run_pipeline(document, options, &Comrak.document_to_commonmark/2)
+    run_pipeline(document, options, &@parser.document_to_commonmark/2)
   end
 
   @doc """
@@ -1279,8 +1280,17 @@ defmodule MDEx do
     update_codefence_nodes(document, renderers)
   end
 
+  # The first word of a fence's info string is its language, the rest its metadata.
+  defp split_code_fence_info(info) do
+    case String.split(info || "", ~r/\s+/, parts: 2, trim: true) do
+      [language, metadata] -> {language, metadata}
+      [language] -> {language, ""}
+      [] -> {"", ""}
+    end
+  end
+
   defp update_codefence_nodes(%MDEx.CodeBlock{info: info, literal: code, nodes: nodes, sourcepos: sourcepos} = node, renderers) do
-    %{language: lang, metadata: meta} = MDExNative.Comrak.parse_code_fence_info(info)
+    {lang, meta} = split_code_fence_info(info)
 
     case Map.get(renderers, lang) do
       nil -> %{node | nodes: update_codefence_nodes(nodes, renderers)}
@@ -1356,7 +1366,7 @@ defmodule MDEx do
     escape_content = opt(options, [:escape, :content], true)
     escape_curly_braces_in_code = opt(options, [:escape, :curly_braces_in_code], true)
 
-    MDExNative.Ammonia.safe_html(
+    @parser.safe_html(
       unsafe_html,
       sanitize: sanitize,
       escape_content: escape_content,
@@ -1656,7 +1666,7 @@ defmodule MDEx do
   end
 
   defp stream_parse_nodes!(source, rust_options) do
-    case Comrak.parse_document(source, rust_options) do
+    case @parser.parse_document(source, rust_options) do
       {:ok, %{nodes: native_nodes}} -> ComrakConverter.to_mdex(native_nodes)
       {:error, error} -> raise error
     end
@@ -1827,7 +1837,7 @@ defmodule MDEx do
       "你好世界"
   """
   @spec anchorize(String.t()) :: String.t()
-  def anchorize(text), do: Comrak.anchorize(text)
+  def anchorize(text), do: @parser.anchorize(text)
 
   # TODO: remove in v1.0
   defp pop_deprecated_document_option(options) do

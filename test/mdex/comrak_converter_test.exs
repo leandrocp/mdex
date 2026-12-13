@@ -125,21 +125,21 @@ defmodule MDEx.ComrakConverterTest do
     document = MDEx.new([markdown: @slow_markdown] ++ budget)
 
     for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
                apply(MDEx, function, [@slow_markdown, budget])
 
-      assert_raise MDExNative.ParseTimeExceededError, fn ->
+      assert_raise MDEx.ParseTimeExceededError, fn ->
         apply(MDEx, :"#{function}!", [@slow_markdown, budget])
       end
     end
 
     for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDExNative.ParseTimeExceededError{}} = apply(MDEx, function, [document])
+      assert {:error, %MDEx.ParseTimeExceededError{}} = apply(MDEx, function, [document])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDExNative.ParseTimeExceededError{}} = MDEx.Document.run(document)
+    assert {%MDEx.Document{halted: true}, %MDEx.ParseTimeExceededError{}} = MDEx.Document.run(document)
 
-    assert_raise MDExNative.ParseTimeExceededError, fn ->
+    assert_raise MDEx.ParseTimeExceededError, fn ->
       [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
     end
   end
@@ -157,21 +157,21 @@ defmodule MDEx.ComrakConverterTest do
     document = MDEx.new([markdown: @slow_markdown] ++ budget)
 
     for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
                apply(MDEx, function, [@slow_markdown, budget])
 
-      assert_raise MDExNative.ParseMemoryExceededError, fn ->
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
         apply(MDEx, :"#{function}!", [@slow_markdown, budget])
       end
     end
 
     for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDExNative.ParseMemoryExceededError{}} = apply(MDEx, function, [document])
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = apply(MDEx, function, [document])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDExNative.ParseMemoryExceededError{}} = MDEx.Document.run(document)
+    assert {%MDEx.Document{halted: true}, %MDEx.ParseMemoryExceededError{}} = MDEx.Document.run(document)
 
-    assert_raise MDExNative.ParseMemoryExceededError, fn ->
+    assert_raise MDEx.ParseMemoryExceededError, fn ->
       [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
     end
   end
@@ -341,6 +341,17 @@ defmodule MDEx.ComrakConverterTest do
              :nodes,
              :sourcepos
            ]
+  end
+
+  test "a highlighter the parser package was built without returns MDEx.SyntaxHighlightError" do
+    markdown = "```elixir\n1\n```"
+    options = [syntax_highlight: [engine: :syntect]]
+
+    assert {:error, %MDEx.SyntaxHighlightError{message: "Syntect is not enabled." <> _}} = MDEx.to_html(markdown, options)
+
+    assert_raise MDEx.SyntaxHighlightError, fn ->
+      MDEx.to_html!(markdown, options)
+    end
   end
 
   test "raises on non-convertible structs" do

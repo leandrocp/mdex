@@ -198,7 +198,13 @@ defmodule MDEx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
       {:stream_data, "~> 1.0", only: :test}
-    ]
+    ] ++ mdex_pure_dep()
+  end
+
+  # mdex_pure is not on Hex yet. `MDEX_PURE_PATH` points at a checkout of it,
+  # and `MDEX_PARSER=pure` (see config/config.exs) makes MDEx use it.
+  defp mdex_pure_dep do
+    if path = System.get_env("MDEX_PURE_PATH"), do: [{:mdex_pure, path: path, optional: true}], else: []
   end
 
   defp mdex_native_dep do

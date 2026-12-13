@@ -11,6 +11,9 @@ defmodule MDEx.ComrakConverter do
     TaskItem Text ThematicBreak Underline WikiLink
   )a
 
+  # Where the parser package defines its structs, such as `MDExNative.Comrak`.
+  @namespace MDEx.Parser.adapter().node_namespace()
+
   # Fields that hold other convertible values.
   @nested [:nodes, :sourcepos, :attrs, :columns]
 
@@ -21,13 +24,13 @@ defmodule MDEx.ComrakConverter do
 
   # One clause per node type and direction. When the node has exactly the
   # fields of a target struct with the same fields, which is the case for every
-  # node built by a matching mdex_native, it is converted by swapping its
+  # node built by a matching parser package, it is converted by swapping its
   # `__struct__` and the nested fields in a single map update. Otherwise
   # `struct/2` keeps only the fields the target knows about and defaults the rest.
   for name <- @nodes,
       {source, target, direction} <- [
-        {Module.concat(MDExNative.Comrak, name), Module.concat(MDEx, name), :to_mdex},
-        {Module.concat(MDEx, name), Module.concat(MDExNative.Comrak, name), :from_mdex}
+        {Module.concat(@namespace, name), Module.concat(MDEx, name), :to_mdex},
+        {Module.concat(MDEx, name), Module.concat(@namespace, name), :from_mdex}
       ] do
     source_keys = source |> struct() |> Map.keys() |> Enum.sort()
     target_keys = target |> struct() |> Map.keys() |> Enum.sort()

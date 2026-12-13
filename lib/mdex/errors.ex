@@ -21,7 +21,6 @@ defmodule MDEx.InvalidInputError do
   end
 end
 
-# credo:disable-for-next-line Credo.Check.Consistency.ExceptionNames
 defmodule MDEx.DecodeError do
   @moduledoc """
   Failed to decode a Document.
@@ -60,6 +59,7 @@ defmodule MDEx.DecodeError do
   end
 end
 
+# credo:disable-for-next-line Credo.Check.Consistency.ExceptionNames
 defmodule MDEx.InvalidSelector do
   @moduledoc """
   Invalid Access key selector.
@@ -78,5 +78,66 @@ defmodule MDEx.InvalidSelector do
       #{inspect(selector)}
 
     """
+  end
+end
+
+defmodule MDEx.ParseTimeExceededError do
+  @moduledoc """
+  Markdown parsing ran past the `budget: [parse_time: milliseconds]` option.
+
+  `:parse_time` is the limit that was exceeded, in milliseconds.
+  """
+
+  defexception [:parse_time]
+
+  @type t() :: %__MODULE__{parse_time: pos_integer()}
+
+  @impl true
+  def message(%__MODULE__{parse_time: parse_time}) do
+    "Markdown parsing exceeded its #{parse_time} ms time limit"
+  end
+end
+
+defmodule MDEx.ParseMemoryExceededError do
+  @moduledoc """
+  Markdown parsing held more memory than the `budget: [parse_memory: bytes]` option allows.
+
+  `:parse_memory` is the limit that was exceeded, in bytes.
+  """
+
+  defexception [:parse_memory]
+
+  @type t() :: %__MODULE__{parse_memory: pos_integer()}
+
+  @impl true
+  def message(%__MODULE__{parse_memory: parse_memory}) do
+    "Markdown parsing exceeded its #{parse_memory} byte memory limit"
+  end
+end
+
+defmodule MDEx.SyntaxHighlightError do
+  @moduledoc """
+  Syntax highlighting failed, or the requested highlighter is not available.
+  """
+
+  defexception [:message]
+
+  @type t() :: %__MODULE__{message: String.t()}
+end
+
+defmodule MDEx.UnsupportedOptionError do
+  @moduledoc """
+  The package set in `config :mdex, parser: module` does not support an option yet.
+
+  `:option` is the option, such as `:budget`, and `:parser` is the package's module.
+  """
+
+  defexception [:option, :parser]
+
+  @type t() :: %__MODULE__{option: atom(), parser: module()}
+
+  @impl true
+  def message(%__MODULE__{option: option, parser: parser}) do
+    "#{inspect(parser)} does not support the #{inspect(option)} option yet"
   end
 end
