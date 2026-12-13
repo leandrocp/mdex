@@ -1217,14 +1217,13 @@ defmodule MDEx do
   defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
   defp maybe_trim(error), do: error
 
-  # Rendered HTML almost always ends in ">\n"; strip that newline without scanning
-  # for Unicode whitespace. Anything else goes through `String.trim_trailing/1`.
+  # Trims ASCII whitespace only; "\r\n" is one grapheme to :string.
   defp trim_trailing(result) do
     size = byte_size(result) - 2
 
     case result do
       <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> String.trim_trailing(result)
+      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c" \t\n\v\f\r"])
     end
   end
 
