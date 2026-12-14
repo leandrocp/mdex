@@ -14,6 +14,10 @@ env:
   MIX_ENV: test
   MINUTES: ${{ inputs.minutes || 30 }}
 
+defaults:
+  run:
+    working-directory: fuzz
+
 jobs:
   fuzz:
     name: ${{ matrix.name }}
@@ -23,13 +27,13 @@ jobs:
       matrix:
         include:
           - name: entry-points
-            test: "test/mdex/ex_fuzz_test.exs:fuzz every entry point returns ok or a declared error"
+            test: "test/mdex_fuzz_test.exs:fuzz every entry point returns ok or a declared error"
           - name: json
-            test: "test/mdex/ex_fuzz_test.exs:fuzz parse_document({:json, _}) returns ok or a declared error"
+            test: "test/mdex_fuzz_test.exs:fuzz parse_document({:json, _}) returns ok or a declared error"
           - name: auto-close
-            test: "test/mdex/ex_fuzz_test.exs:fuzz auto_close matches explicit fragment completion"
+            test: "test/mdex_fuzz_test.exs:fuzz auto_close matches explicit fragment completion"
           - name: stream
-            test: "test/mdex/ex_fuzz_test.exs:fuzz streaming converges to the one-shot AST"
+            test: "test/mdex_fuzz_test.exs:fuzz streaming converges to the one-shot AST"
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -44,7 +48,7 @@ jobs:
       - name: Restore corpus
         uses: actions/cache/restore@v6.1.0
         with:
-          path: _build/ex_fuzz/corpus
+          path: fuzz/_build/ex_fuzz/corpus
           key: fuzz-${{ matrix.name }}-${{ github.run_id }}
           restore-keys: fuzz-${{ matrix.name }}-
 
@@ -57,6 +61,6 @@ jobs:
         if: always()
         uses: actions/cache/save@v6.1.0
         with:
-          path: _build/ex_fuzz/corpus
+          path: fuzz/_build/ex_fuzz/corpus
           key: fuzz-${{ matrix.name }}-${{ github.run_id }}
 

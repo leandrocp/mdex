@@ -1,7 +1,7 @@
-defmodule MDEx.ExFuzzTest do
+defmodule MDExFuzzTest do
   # Coverage-guided fuzz targets run nightly by .github/workflows/fuzz.yml.
-  # `mix test` replays their seeds and saved failures in test/fixtures/fuzz.
-  # To fuzz one locally: MIX_ENV=test mix fuzz test/mdex/ex_fuzz_test.exs:<line> --max-time 60000
+  # `mix test` in this directory replays their seeds and saved failures in test/fixtures/fuzz.
+  # To fuzz one locally: MIX_ENV=test mix fuzz test/mdex_fuzz_test.exs:<line> --max-time 60000
   use ExUnit.Case, async: true
   use ExFuzz
 
@@ -70,7 +70,9 @@ defmodule MDEx.ExFuzzTest do
        seeds: [{"# a\n\nb *c*\n\n- d\n- e\n", 3}, {"```\nx\n```\n\n> q", 1}] do
     actual =
       source
-      |> MDEx.Fuzz.binary_chunks(chunk_size)
+      |> :binary.bin_to_list()
+      |> Enum.chunk_every(chunk_size)
+      |> Enum.map(&:binary.list_to_bin/1)
       |> MDEx.stream()
       |> Map.new()
       |> Enum.sort()
