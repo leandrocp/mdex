@@ -1211,13 +1211,14 @@ defmodule MDEx do
   defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
   defp maybe_trim(error), do: error
 
-  # Trims ASCII whitespace only; "\r\n" is one grapheme to :string.
+  # Trims line endings only, since trailing spaces can carry meaning, such as
+  # the "> " of an empty block quote with greentext; "\r\n" is one grapheme to :string.
   defp trim_trailing(result) do
     size = byte_size(result) - 2
 
     case result do
       <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c" \t\n\v\f\r"])
+      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c"\n\r"])
     end
   end
 
