@@ -198,7 +198,7 @@ defmodule MDEx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
       {:stream_data, "~> 1.0", only: :test},
-      {:ex_fuzz, "~> 0.2.2", only: :test}
+      {:ex_fuzz, "~> 0.2", only: :test}
     ]
   end
 
