@@ -1,8 +1,6 @@
 name: Fuzz
 
 on:
-  push:
-    branches: [test/ex-fuzz]
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
