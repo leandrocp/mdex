@@ -64,3 +64,9 @@ jobs:
           path: fuzz/_build/ex_fuzz/corpus
           key: fuzz-${{ matrix.name }}-${{ github.run_id }}
 
+      - name: Upload failing input
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fuzz-${{ matrix.name }}
+          path: fuzz/test/fixtures/fuzz
