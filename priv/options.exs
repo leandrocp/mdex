@@ -440,6 +440,8 @@
     {[nope: 1], {:error, [], [:nope]}},
     {[extension: "x"], {:error, [], :extension}},
     {%{"extension" => %{}}, {:error, [], nil}},
+    {nil, {:error, [], nil}},
+    {:x, {:error, [], nil}},
     {[extension: [{:table, true} | :x]], {:error, [], :extension}},
     {[extension: [{:table, true} | nil]], {:error, [], :extension}},
     {[{:extension, []} | %{parse: []}], {:error, [], nil}},
