@@ -1530,7 +1530,8 @@ defmodule MDEx.DocumentTest do
 
       error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_extension_options(document, foo: 1) end
 
-      for key <- Keyword.keys(Document.default_extension_options()) do
+      # The deprecated :header_ids is MDEx's, so the parser package does not list it.
+      for key <- Keyword.keys(Document.default_extension_options()) -- [:header_ids] do
         assert error.message =~ "#{inspect(key)}," or error.message =~ "#{inspect(key)}]"
       end
     end
@@ -1733,41 +1734,39 @@ defmodule MDEx.DocumentTest do
     test "converts legacy formatter options to lumis opts" do
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, theme: "github_light"}])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}])
     end
 
     test "preserves the MDEx theme for legacy html_inline formatter defaults" do
       options = Document.rust_options!(syntax_highlight: [formatter: :html_inline])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}])
 
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, pre_class: "code"}])
 
-      assert options.syntax_highlight == [
-               engine: :lumis,
-               opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}]
-             ]
+      assert options.syntax_highlight ==
+               parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}])
     end
 
     test "allows theme-less html_inline output through explicit Lumis opts" do
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: [formatter: :html_inline]])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: :html_inline]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: :html_inline])
     end
 
-    test "passes lumis opts to mdex_native unconverted" do
+    test "passes lumis opts to the parser package unconverted" do
       opts = [formatter: {:html_inline, theme: "github_light", pre_class: "code-block-example"}]
 
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: opts])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: opts]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: opts)
     end
 
-    test "passes syntect opts to mdex_native unconverted" do
+    test "passes syntect opts to the parser package unconverted" do
       options =
         Document.rust_options!(syntax_highlight: [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]])
 
-      assert options.syntax_highlight == [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :syntect, opts: [theme: "Catppuccin Macchiato"])
     end
 
     test "does not support legacy formatter syntax with syntect" do
@@ -2371,4 +2370,7 @@ defmodule MDEx.DocumentTest do
       refute options[:extension][:strikethrough]
     end
   end
+
+  # What the parser package keeps of the `:syntax_highlight` that MDEx sends it.
+  defp parser_syntax_highlight(options), do: MDEx.Parser.adapter().options_module().validate!(syntax_highlight: options).syntax_highlight
 end

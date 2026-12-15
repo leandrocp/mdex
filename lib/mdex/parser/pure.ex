@@ -39,6 +39,9 @@ if Code.ensure_loaded?(MDExPure) do
     @impl true
     def node_namespace, do: MDExPure
 
+    @impl true
+    def options_module, do: MDExPure.Options
+
     defp markdown_result({:error, %MDExPure.InvalidInputError{reason: :invalid_utf8}}, markdown),
       do: {:error, %MDEx.InvalidInputError{found: markdown}}
 

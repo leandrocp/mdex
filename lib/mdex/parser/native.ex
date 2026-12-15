@@ -38,6 +38,9 @@ defmodule MDEx.Parser.Native do
   @impl true
   def node_namespace, do: Comrak
 
+  @impl true
+  def options_module, do: MDExNative.Options
+
   # Every parser package reports these failures with the same `MDEx` exceptions.
   defp result({:error, %MDExNative.ParseTimeExceededError{parse_time: parse_time}}),
     do: {:error, %MDEx.ParseTimeExceededError{parse_time: parse_time}}
