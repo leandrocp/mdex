@@ -202,17 +202,24 @@ defmodule MDEx.MixProject do
     ] ++ mdex_pure_dep()
   end
 
-  # mdex_pure is not on Hex yet. `MDEX_PURE_PATH` points at a checkout of it,
-  # and `MDEX_PARSER=pure` (see config/config.exs) makes MDEx use it.
+  # mdex_pure is not on Hex yet. `MDEX_PARSER=pure` (see config/config.exs)
+  # makes MDEx use it, from `MDEX_PURE_PATH` or else from its private repository.
   defp mdex_pure_dep do
-    if path = System.get_env("MDEX_PURE_PATH"), do: [{:mdex_pure, path: path, optional: true}], else: []
+    cond do
+      path = System.get_env("MDEX_PURE_PATH") -> [{:mdex_pure, path: path, optional: true}]
+      System.get_env("MDEX_PARSER") == "pure" -> [{:mdex_pure, github: "leandrocp/mdex_pure", branch: "main", optional: true}]
+      true -> []
+    end
   end
 
+  # Until the options contract is released, MDEx is tested against unreleased
+  # mdex_native. A git checkout has no precompiled NIF, so build it with
+  # `MDEX_NATIVE_BUILD=1`. Back to a Hex version before releasing MDEx.
   defp mdex_native_dep do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, ">= 0.3.8"}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "options-contract"}
     end
   end
 
