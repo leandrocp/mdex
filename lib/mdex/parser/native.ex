@@ -15,16 +15,16 @@ defmodule MDEx.Parser.Native do
   def markdown_to_html(markdown, options), do: markdown |> Comrak.markdown_to_html(options) |> result()
 
   @impl true
-  def document_to_html(document, options), do: document |> Comrak.document_to_html(options) |> result()
+  def document_to_html(document, options), do: document |> Comrak.document_to_html(options) |> decoded()
 
   @impl true
   def markdown_to_xml(markdown, options), do: markdown |> Comrak.markdown_to_xml(options) |> result()
 
   @impl true
-  def document_to_xml(document, options), do: document |> Comrak.document_to_xml(options) |> result()
+  def document_to_xml(document, options), do: document |> Comrak.document_to_xml(options) |> decoded()
 
   @impl true
-  def document_to_commonmark(document, options), do: document |> Comrak.document_to_commonmark(options) |> result()
+  def document_to_commonmark(document, options), do: document |> Comrak.document_to_commonmark(options) |> decoded()
 
   @impl true
   defdelegate anchorize(text), to: Comrak
@@ -49,4 +49,8 @@ defmodule MDEx.Parser.Native do
     do: {:error, %MDEx.SyntaxHighlightError{message: message}}
 
   defp result(result), do: result
+
+  # MDEx fills in the document it could not decode.
+  defp decoded({:error, %MDExNative.InvalidInputError{}}), do: {:error, %MDEx.DecodeError{}}
+  defp decoded(result), do: result(result)
 end

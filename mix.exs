@@ -2,7 +2,7 @@ defmodule MDEx.MixProject do
   use Mix.Project
 
   @source_url "https://github.com/leandrocp/mdex"
-  @version "0.15.1"
+  @version "0.15.2"
 
   def project do
     [
@@ -211,7 +211,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, ">= 0.3.7"}
+      {:mdex_native, ">= 0.3.8"}
     end
   end
 

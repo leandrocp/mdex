@@ -1098,7 +1098,7 @@ defmodule MDExTest do
 
       assert html == MDEx.to_html!(input, options ++ [sanitize: Keyword.put(defaults, :rm_tags, ["em"])])
       assert html =~ ~s(<a href="https://elixir-lang.org" rel="noopener noreferrer">link</a> em)
-      assert html =~ ~s(<div class="note" style="color: red">note</div>)
+      assert html =~ ~s(<div class="note" style="color:red">note</div>)
       assert html =~ ~s(<code class="language-elixir" translate="no" tabindex="0">)
 
       assert MDEx.to_html!(input, options ++ [sanitize: []]) == MDEx.to_html!(input, options ++ [sanitize: defaults])
@@ -1118,8 +1118,14 @@ defmodule MDExTest do
 
       html = MDEx.to_html!(input, options ++ [sanitize: []])
 
-      assert html == MDEx.to_html!(input, options)
-      assert html =~ ~s(<code class="language-elixir" translate="no" tabindex="0" style="display: block;)
+      assert MDEx.to_html!(input, options ++ [sanitize: [filter_style_properties: nil]]) ==
+               MDEx.to_html!(input, options)
+
+      assert html =~
+               ~s(<code class="language-elixir" translate="no" tabindex="0" style="display:block;width:fit-content;min-width:100%;overflow-wrap:anywhere">)
+
+      assert html =~
+               ~s(<span class="l-line" style="display:inline-block;width:100%;min-height:1lh;vertical-align:top;background-color:#3b4252" data-line="1">)
     end
 
     test "explicit nil sanitize option overrides the default" do
@@ -1279,6 +1285,13 @@ defmodule MDExTest do
 
     test "keeps trailing Unicode whitespace" do
       assert MDEx.to_markdown!(MDEx.parse_document!("a\u00A0")) == "a\u00A0"
+    end
+
+    test "keeps an empty block quote with greentext" do
+      opts = [extension: [greentext: true]]
+      markdown = "> " |> MDEx.parse_document!(opts) |> MDEx.to_markdown!(opts)
+
+      assert MDEx.to_html!(markdown, opts) == "<blockquote>\n</blockquote>"
     end
   end
 
@@ -1709,6 +1722,23 @@ defmodule MDExTest do
             ~s({"nodes":[{"nodes":[],"list_type":"zzz","node_type":"MDEx.List"}],"node_type":"MDEx.Document"})
           ] do
         assert {:error, %MDEx.DecodeError{error: %_{}}} = MDEx.parse_document({:json, json}), json
+      end
+    end
+
+    test "every entry point returns an error for invalid UTF-8" do
+      for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
+          options <- [[], [auto_close: true]] do
+        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} = apply(MDEx, fun, [<<255, ?a>>, options]),
+               "#{fun} #{inspect(options)}"
+      end
+    end
+
+    test "every native renderer returns a decode error for a document it cannot decode" do
+      document = %Document{nodes: [%Heading{level: -1, nodes: [%Text{literal: "x"}]}]}
+
+      for fun <- [:to_html, :to_xml, :to_markdown],
+          document <- [document, Document.put_markdown(document, "more")] do
+        assert {:error, %MDEx.DecodeError{document: ^document}} = apply(MDEx, fun, [document, []]), "#{fun}"
       end
     end
 

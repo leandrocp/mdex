@@ -36,7 +36,7 @@ iex> MDEx.to_html!("<a href=https://elixir-lang.org>Elixir</a>", render: [unsafe
 Note that you must pass the `unsafe: true` option to first generate the raw HTML in order to sanitize it.
 
 It does clean HTML with a [conservative set of defaults](https://docs.rs/ammonia/latest/ammonia/fn.clean.html)
-that works for most cases, but you can overwrite those rules for further customization.
+that works for most cases, allowing `style` attributes on `code`, `div`, `pre`, and `span` for inline syntax highlighting while restricting CSS properties via [`:filter_style_properties`](MDEx.Document.html#default_sanitize_options/0). You can overwrite those rules for further customization.
 
 For example, let's modify the [link rel](https://docs.rs/ammonia/latest/ammonia/struct.Builder.html#method.link_rel) attribute
 to add `"nofollow"` into the `rel` attribute:
@@ -47,6 +47,22 @@ iex> MDEx.to_html!("<a href=https://someexternallink.com>External</a>", render: 
 ```
 
 In this case the default rule set is still applied but the `link_rel` rule is overwritten.
+
+### Style attributes
+
+`style` attributes keep only the CSS properties in the default `:filter_style_properties` list,
+which leaves out properties such as `position` and `background-image`. To add or remove properties, change that list:
+
+```elixir
+properties = MDEx.Document.default_sanitize_options()[:filter_style_properties]
+MDEx.to_html!(markdown, sanitize: [filter_style_properties: properties ++ ["margin"]])
+MDEx.to_html!(markdown, sanitize: [filter_style_properties: properties -- ["width"]])
+```
+
+Set it to `nil` to allow every CSS property.
+
+With the Lumis `:html_multi_themes` formatter, the theme color variables it writes, such as `--lumis-dark`
+and `--lumis-dark-bg`, are also kept so highlighted code keeps its colors.
 
 ### Unsafe
 

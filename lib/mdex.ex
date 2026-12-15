@@ -472,9 +472,6 @@ defmodule MDEx do
 
   def to_html(%Document{} = document, options) when is_list(options) do
     run_pipeline(document, options, &@parser.document_to_html/2, &@parser.markdown_to_html/2)
-  rescue
-    ErlangError ->
-      {:error, %DecodeError{document: document}}
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -736,9 +733,6 @@ defmodule MDEx do
 
   def to_xml(%Document{} = document, options) when is_list(options) do
     run_pipeline(document, options, &@parser.document_to_xml/2)
-  rescue
-    ErlangError ->
-      {:error, %DecodeError{document: document}}
   end
 
   def to_xml(source, options) do
@@ -1218,13 +1212,14 @@ defmodule MDEx do
   defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
   defp maybe_trim(error), do: error
 
-  # Trims ASCII whitespace only; "\r\n" is one grapheme to :string.
+  # Trims line endings only, since trailing spaces can carry meaning, such as
+  # the "> " of an empty block quote with greentext; "\r\n" is one grapheme to :string.
   defp trim_trailing(result) do
     size = byte_size(result) - 2
 
     case result do
       <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c" \t\n\v\f\r"])
+      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c"\n\r"])
     end
   end
 
@@ -1248,10 +1243,13 @@ defmodule MDEx do
           |> apply_codefence_renderers_to_document(document.options[:codefence_renderers])
           |> ComrakConverter.from_mdex()
           |> converter.(__rust_options__(document.options))
-          |> maybe_trim()
+          |> document_result(document)
         end
     end
   end
+
+  defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
+  defp document_result(result, _document), do: maybe_trim(result)
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.

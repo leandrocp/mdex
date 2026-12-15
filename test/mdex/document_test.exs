@@ -1628,6 +1628,60 @@ defmodule MDEx.DocumentTest do
 
       assert sanitize.tag_attributes.set == tag_attributes
     end
+
+    test "filters CSS style properties by default and allows configuring filter_style_properties" do
+      input =
+        ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
+
+      styled =
+        ~S|<div style="text-align: center; font-size: 2em; margin: -999px 0; padding: 4px; border: 1px solid #ccc; cursor: url(https://evil.example/c.png), auto">hi</div>|
+
+      assert MDEx.to_html!(styled, render: [unsafe: true], sanitize: []) ==
+               ~s|<div style="text-align:center;font-size:2em;padding:4px;border:1px solid #ccc">hi</div>|
+
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: [filter_style_properties: ["color"]]) ==
+               ~s|<div style="color:red">hi</div>|
+
+      assert MDEx.to_html!(input,
+               render: [unsafe: true],
+               sanitize: [filter_style_properties: ["position"]]
+             ) == ~s|<div style="position:fixed">hi</div>|
+
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) ==
+               ~s|<div style="color:red">hi</div>|
+
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: [filter_style_properties: nil]) =~
+               "color: red; position: fixed; z-index: 9999"
+    end
+
+    test "the default filter keeps the html_multi_themes CSS variables" do
+      markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
+
+      html =
+        MDEx.to_html!(markdown,
+          render: [unsafe: true],
+          syntax_highlight: [
+            formatter: {:html_multi_themes, themes: [light: "github_light", "my theme.v1": "github_dark"], css_variable_prefix: "--custom"}
+          ],
+          sanitize: []
+        )
+
+      assert html =~ "--custom-light:"
+      assert html =~ "--custom-light-bg:"
+      assert html =~ "--custom-my-theme-v1:"
+      assert html =~ ~s(<div style="color:red">x</div>)
+    end
+
+    test "allowing the style tag turns the style property filter off" do
+      html =
+        MDEx.to_html!(~s|<style>p{color:red}</style><div style="position: fixed">hi</div>|,
+          render: [unsafe: true],
+          sanitize: [add_tags: ["style"], rm_clean_content_tags: ["style"], filter_style_properties: ["color"]]
+        )
+
+      assert html =~ "<style>p{color:red}</style>"
+      assert html =~ ~s(<div style="position: fixed">hi</div>)
+    end
   end
 
   describe "put_syntax_highlight_options" do

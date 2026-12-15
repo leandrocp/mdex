@@ -1164,6 +1164,28 @@ defmodule MDEx.Document do
     ]
   ]
 
+  # Security: drops properties that can overlay the page or load url()s.
+  # Same approach as Mozilla Bleach: https://github.com/mozilla/bleach/blob/main/bleach/css_sanitizer.py
+  @default_filter_style_properties ~w(
+    -webkit-user-select user-select
+    color background-color
+    display float clear overflow overflow-x overflow-y overflow-wrap vertical-align
+    width min-width max-width height min-height max-height
+    padding padding-top padding-right padding-bottom padding-left
+    border border-top border-right border-bottom border-left border-color border-style border-width
+    border-top-color border-right-color border-bottom-color border-left-color
+    border-top-style border-right-style border-bottom-style border-left-style
+    border-top-width border-right-width border-bottom-width border-left-width
+    border-radius border-collapse border-spacing
+    font font-family font-size font-style font-variant font-weight
+    letter-spacing line-height text-align text-transform white-space word-break word-spacing
+    text-overflow direction unicode-bidi tab-size hyphens
+    text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness
+    align-content align-items align-self justify-content justify-items justify-self
+    flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap order gap row-gap column-gap
+    table-layout caption-side empty-cells list-style-type
+  )
+
   @sanitize_options_schema [
     tags: [
       type: {:list, :string},
@@ -1338,6 +1360,17 @@ defmodule MDEx.Document do
       type: :boolean,
       default: true,
       doc: "Configures the handling of HTML comments."
+    ],
+    filter_style_properties: [
+      type: {:or, [{:list, :string}, nil]},
+      default: @default_filter_style_properties,
+      doc: """
+      Sets the CSS property names allowed in `style` attributes. For security, the
+      default list leaves out properties such as `position` and `background-image`.
+      Add or remove properties from `default_sanitize_options()[:filter_style_properties]`,
+      or set to `nil` to allow every CSS property. The Lumis `:html_multi_themes`
+      theme variables, such as `--lumis-dark`, are always kept.
+      """
     ],
     id_prefix: [
       type: {:or, [:string, nil]},
@@ -2539,11 +2572,12 @@ defmodule MDEx.Document do
   end
 
   defp render_existing_nodes(document) do
-    document = %{document | buffer: [], current_steps: [], steps: []}
+    nodes_only = %{document | buffer: [], current_steps: [], steps: []}
 
-    case @parser.document_to_commonmark(ComrakConverter.from_mdex(document), MDEx.__rust_options__(document.options)) do
+    case @parser.document_to_commonmark(ComrakConverter.from_mdex(nodes_only), MDEx.__rust_options__(document.options)) do
       {:ok, markdown} -> {:ok, markdown}
-      {:error, error} -> {:error, halt(document, error)}
+      {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
+      {:error, error} -> {:error, halt(nodes_only, error)}
     end
   end
 
@@ -3147,6 +3181,7 @@ defmodule MDEx.Document do
          rm: options[:rm_allowed_classes]
        },
        strip_comments: options[:strip_comments],
+       filter_style_properties: options[:filter_style_properties],
        id_prefix: options[:id_prefix]
      }}
   end

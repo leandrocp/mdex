@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
+ 
+### Features
+
+- Add parse leave_link_reference_definitions option in [\#509](https://github.com/leandrocp/mdex/pull/509)
+- Add render grid_table_width_unit option in [\#518](https://github.com/leandrocp/mdex/pull/518)
+
+### Bug Fixes
+
+- Run no steps on an already halted document in [\#508](https://github.com/leandrocp/mdex/pull/508)
+- Return an error for valid JSON that is not a document in [\#511](https://github.com/leandrocp/mdex/pull/511)
+- Hold back a trailing \< in to_xml with auto_close in [\#512](https://github.com/leandrocp/mdex/pull/512)
+- Keep trailing Unicode whitespace in rendered output in [\#513](https://github.com/leandrocp/mdex/pull/513)
+- Return errors for invalid input in [\#514](https://github.com/leandrocp/mdex/pull/514)
+- Expose and default :filter_style_properties in sanitize options by @rubas in [\#516](https://github.com/leandrocp/mdex/pull/516). Pass `filter_style_properties: nil` for the previous behavior.
+
+### Documentation
+
+- Add the mdex CLI to the README
+- Add CLI to the README comparison table
+- Add AGENTS.md rule to prefer stdlib and OTP functions in [\#519](https://github.com/leandrocp/mdex/pull/519)
+
+### Dependencies
+
+- Update mdex_native to 0.3.8 in [\#521](https://github.com/leandrocp/mdex/pull/521)
+
 ## [0.15.1](https://github.com/leandrocp/mdex/compare/v0.15.0...v0.15.1) (2026-12-04)
 
 ### Features
