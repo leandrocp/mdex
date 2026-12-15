@@ -2,7 +2,8 @@ defmodule MDEx.InvalidInputError do
   @moduledoc """
   Given input is invalid.
 
-  Usually this means that the input is not a string or a MDEx.Document struct.
+  Usually this means that the input is not a string or a MDEx.Document struct,
+  or that the Markdown is not valid UTF-8.
   """
 
   defexception [:found]
@@ -11,7 +12,7 @@ defmodule MDEx.InvalidInputError do
 
   def message(%__MODULE__{found: found}) do
     """
-    expected either a Markdown string or a MDEx.Document struct
+    #{reason(found)}
 
     Got:
 
@@ -19,6 +20,12 @@ defmodule MDEx.InvalidInputError do
 
     """
   end
+
+  defp reason(found) when is_binary(found) do
+    if String.valid?(found), do: reason(nil), else: "Markdown is not valid UTF-8"
+  end
+
+  defp reason(_found), do: "expected either a Markdown string or a MDEx.Document struct"
 end
 
 defmodule MDEx.DecodeError do
