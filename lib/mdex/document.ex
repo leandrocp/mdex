@@ -730,7 +730,7 @@ defmodule MDEx.Document do
   @extension_options_schema before_header_ids ++
                               [
                                 header_ids: [
-                                  type: {:or, [:string, nil]},
+                                  type: {:or, [nil, {:custom, __MODULE__, :validate_utf8, []}]},
                                   default: nil,
                                   doc: "Deprecated: use `:header_id_prefix` instead."
                                 ]
@@ -1168,6 +1168,8 @@ defmodule MDEx.Document do
   # fails does the full schema run, to raise the same error it always did.
   @validation_schemas (for {name, schema} <- [
                              extension: @extension_options_schema,
+                             parse: @parse_options_schema,
+                             render: @render_options_schema,
                              syntax_highlight: @syntax_highlight_options_schema,
                              sanitize: @sanitize_options_schema
                            ],
@@ -1389,6 +1391,7 @@ defmodule MDEx.Document do
   # which raises the same errors as MDEx's schema. Only the deprecated
   # `:header_ids` is MDEx's.
   defp validate_options!(options, :extension) do
+    refute_repeated_keys!(options, :extension)
     {header_ids, extension} = Enum.split_with(options, &match?({:header_ids, _value}, &1))
     validate_by_key!(header_ids, :extension)
     validate_group!(extension, :extension)
@@ -1396,11 +1399,25 @@ defmodule MDEx.Document do
   end
 
   defp validate_options!(options, group) when group in [:parse, :render] do
+    refute_repeated_keys!(options, group)
     validate_group!(options, group)
     options
   end
 
   defp validate_options!(options, name), do: validate_by_key!(options, name)
+
+  # The parser package takes the last of a repeated key, but MDEx stores the
+  # options as given and reads the first, so MDEx's schema refuses it.
+  defp refute_repeated_keys!(options, group) do
+    keys = Keyword.keys(options)
+
+    if length(keys) != length(Enum.uniq(keys)) do
+      {schema, _key_schemas} = Map.fetch!(@validation_schemas, group)
+      NimbleOptions.validate!(options, schema)
+    end
+
+    :ok
+  end
 
   defp validate_group!(options, group) do
     case @options.validate([{group, options}]) do

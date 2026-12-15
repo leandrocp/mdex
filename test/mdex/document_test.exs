@@ -870,7 +870,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, 2} =
+              },
+              2} =
                MDEx.traverse_and_update(document, 0, fn
                  %MDEx.Code{literal: "elixir"} = node, acc ->
                    node = %{node | literal: "ex"}
@@ -921,7 +922,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, :halted} =
+              },
+              :halted} =
                MDEx.traverse_and_update(document, :cont, fn
                  node, :halted ->
                    {node, :halted}
@@ -1533,6 +1535,22 @@ defmodule MDEx.DocumentTest do
       # The deprecated :header_ids is MDEx's, so the parser package does not list it.
       for key <- Keyword.keys(Document.default_extension_options()) -- [:header_ids] do
         assert error.message =~ "#{inspect(key)}," or error.message =~ "#{inspect(key)}]"
+      end
+    end
+
+    test "refuses a key given twice in any group, since MDEx reads the first and the parser package the last" do
+      for options <- [
+            [extension: [table: true, table: false]],
+            [parse: [smart: true, smart: false]],
+            [render: [unsafe: true, unsafe: false]]
+          ] do
+        assert_raise NimbleOptions.ValidationError, ~r/unknown options/, fn -> MDEx.new(options) end
+      end
+    end
+
+    test "refuses a header_ids that is not UTF-8", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, ~r/:header_ids option/, fn ->
+        Document.put_extension_options(document, header_ids: <<255>>)
       end
     end
 
