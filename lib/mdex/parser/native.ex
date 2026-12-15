@@ -9,16 +9,16 @@ defmodule MDEx.Parser.Native do
   alias MDExNative.Comrak
 
   @impl true
-  def parse_document(markdown, options), do: markdown |> Comrak.parse_document(options) |> result()
+  def parse_document(markdown, options), do: markdown |> Comrak.parse_document(options) |> markdown_result(markdown)
 
   @impl true
-  def markdown_to_html(markdown, options), do: markdown |> Comrak.markdown_to_html(options) |> result()
+  def markdown_to_html(markdown, options), do: markdown |> Comrak.markdown_to_html(options) |> markdown_result(markdown)
 
   @impl true
   def document_to_html(document, options), do: document |> Comrak.document_to_html(options) |> decoded()
 
   @impl true
-  def markdown_to_xml(markdown, options), do: markdown |> Comrak.markdown_to_xml(options) |> result()
+  def markdown_to_xml(markdown, options), do: markdown |> Comrak.markdown_to_xml(options) |> markdown_result(markdown)
 
   @impl true
   def document_to_xml(document, options), do: document |> Comrak.document_to_xml(options) |> decoded()
@@ -49,6 +49,11 @@ defmodule MDEx.Parser.Native do
     do: {:error, %MDEx.SyntaxHighlightError{message: message}}
 
   defp result(result), do: result
+
+  defp markdown_result({:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}}, markdown),
+    do: {:error, %MDEx.InvalidInputError{found: markdown}}
+
+  defp markdown_result(result, _markdown), do: result(result)
 
   # MDEx fills in the document it could not decode.
   defp decoded({:error, %MDExNative.InvalidInputError{}}), do: {:error, %MDEx.DecodeError{}}

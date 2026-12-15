@@ -7,13 +7,16 @@ if Code.ensure_loaded?(MDExPure) do
     @behaviour MDEx.Parser
 
     @impl true
-    def parse_document(markdown, options), do: with(:ok <- supported(options), do: MDExPure.parse_document(markdown, options))
+    def parse_document(markdown, options),
+      do: with(:ok <- supported(options), do: markdown |> MDExPure.parse_document(options) |> markdown_result(markdown))
 
     @impl true
-    def markdown_to_html(markdown, options), do: with(:ok <- supported(options), do: MDExPure.markdown_to_html(markdown, options))
+    def markdown_to_html(markdown, options),
+      do: with(:ok <- supported(options), do: markdown |> MDExPure.markdown_to_html(options) |> markdown_result(markdown))
 
     @impl true
-    def markdown_to_xml(markdown, options), do: with(:ok <- supported(options), do: MDExPure.markdown_to_xml(markdown, options))
+    def markdown_to_xml(markdown, options),
+      do: with(:ok <- supported(options), do: markdown |> MDExPure.markdown_to_xml(options) |> markdown_result(markdown))
 
     @impl true
     defdelegate document_to_html(document, options), to: MDExPure
@@ -35,6 +38,11 @@ if Code.ensure_loaded?(MDExPure) do
 
     @impl true
     def node_namespace, do: MDExPure
+
+    defp markdown_result({:error, %MDExPure.InvalidInputError{reason: :invalid_utf8}}, markdown),
+      do: {:error, %MDEx.InvalidInputError{found: markdown}}
+
+    defp markdown_result(result, _markdown), do: result
 
     # mdex_pure cannot limit a parse yet. A caller who sets a budget to bound
     # untrusted input gets an error, never a parse without the limit.
