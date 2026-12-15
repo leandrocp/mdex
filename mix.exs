@@ -54,6 +54,7 @@ defmodule MDEx.MixProject do
       files: ~w[
         lib/mdex.ex
         lib/mdex
+        priv/options.exs
         examples
         guides
         mix.exs
