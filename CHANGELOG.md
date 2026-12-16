@@ -7,6 +7,10 @@
 - A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
 
+### Dependencies
+
+- Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
+
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
 ### Features
