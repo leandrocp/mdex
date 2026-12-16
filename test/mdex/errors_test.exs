@@ -8,6 +8,21 @@ defmodule MDEx.ErrorsTest do
       assert Exception.message(error) =~ "expected either a Markdown string or a MDEx.Document struct"
       assert Exception.message(error) =~ ":invalid"
     end
+
+    test "says Markdown that is not valid UTF-8 is not valid UTF-8" do
+      message = Exception.message(%MDEx.InvalidInputError{found: <<97, 255, 98>>})
+
+      assert message =~ "Markdown is not valid UTF-8"
+      assert message =~ "<<97, 255, 98>>"
+      refute message =~ "expected either"
+    end
+
+    test "keeps the message for a valid string" do
+      message = Exception.message(%MDEx.InvalidInputError{found: "a\n\nb"})
+
+      assert message =~ "expected either a Markdown string or a MDEx.Document struct"
+      refute message =~ "UTF-8"
+    end
   end
 
   describe "InvalidSelector" do

@@ -1248,7 +1248,7 @@ defmodule MDEx do
     end
   end
 
-  defp document_result({:error, %MDExNative.InvalidInputError{}}, document), do: {:error, %DecodeError{document: document}}
+  defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
   defp document_result(result, _document), do: maybe_trim(result)
 
   # `Document.run/1` returns `{document, exception}` when a step or a native

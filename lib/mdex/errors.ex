@@ -2,7 +2,8 @@ defmodule MDEx.InvalidInputError do
   @moduledoc """
   Given input is invalid.
 
-  Usually this means that the input is not a string or a MDEx.Document struct.
+  Usually this means that the input is not a string or a MDEx.Document struct,
+  or that the Markdown is not valid UTF-8.
   """
 
   defexception [:found]
@@ -11,7 +12,7 @@ defmodule MDEx.InvalidInputError do
 
   def message(%__MODULE__{found: found}) do
     """
-    expected either a Markdown string or a MDEx.Document struct
+    #{reason(found)}
 
     Got:
 
@@ -19,9 +20,14 @@ defmodule MDEx.InvalidInputError do
 
     """
   end
+
+  defp reason(found) when is_binary(found) do
+    if String.valid?(found), do: reason(nil), else: "Markdown is not valid UTF-8"
+  end
+
+  defp reason(_found), do: "expected either a Markdown string or a MDEx.Document struct"
 end
 
-# credo:disable-for-next-line Credo.Check.Consistency.ExceptionNames
 defmodule MDEx.DecodeError do
   @moduledoc """
   Failed to decode a Document.
@@ -60,6 +66,7 @@ defmodule MDEx.DecodeError do
   end
 end
 
+# credo:disable-for-next-line Credo.Check.Consistency.ExceptionNames
 defmodule MDEx.InvalidSelector do
   @moduledoc """
   Invalid Access key selector.
@@ -79,4 +86,48 @@ defmodule MDEx.InvalidSelector do
 
     """
   end
+end
+
+defmodule MDEx.ParseTimeExceededError do
+  @moduledoc """
+  Markdown parsing ran past the `budget: [parse_time: milliseconds]` option.
+
+  `:parse_time` is the limit that was exceeded, in milliseconds.
+  """
+
+  defexception [:parse_time]
+
+  @type t() :: %__MODULE__{parse_time: pos_integer()}
+
+  @impl true
+  def message(%__MODULE__{parse_time: parse_time}) do
+    "Markdown parsing exceeded its #{parse_time} ms time limit"
+  end
+end
+
+defmodule MDEx.ParseMemoryExceededError do
+  @moduledoc """
+  Markdown parsing held more memory than the `budget: [parse_memory: bytes]` option allows.
+
+  `:parse_memory` is the limit that was exceeded, in bytes.
+  """
+
+  defexception [:parse_memory]
+
+  @type t() :: %__MODULE__{parse_memory: pos_integer()}
+
+  @impl true
+  def message(%__MODULE__{parse_memory: parse_memory}) do
+    "Markdown parsing exceeded its #{parse_memory} byte memory limit"
+  end
+end
+
+defmodule MDEx.SyntaxHighlightError do
+  @moduledoc """
+  Syntax highlighting failed, or the requested highlighter is not available.
+  """
+
+  defexception [:message]
+
+  @type t() :: %__MODULE__{message: String.t()}
 end

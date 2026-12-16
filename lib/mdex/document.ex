@@ -2575,7 +2575,7 @@ defmodule MDEx.Document do
 
     case @parser.document_to_commonmark(ComrakConverter.from_mdex(nodes_only), MDEx.__rust_options__(document.options)) do
       {:ok, markdown} -> {:ok, markdown}
-      {:error, %MDExNative.InvalidInputError{}} -> {:error, halt(nodes_only, %MDEx.DecodeError{document: document})}
+      {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
     end
   end
