@@ -11,28 +11,28 @@ defmodule MDEx.ParserTest do
 
     @impl true
     @spec parse_document(String.t(), %__MODULE__{}) :: {:ok, MDEx.Parser.document()}
-    def parse_document(markdown, _options),
+    def parse_document(markdown, %__MODULE__{}),
       do: {:ok, %{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "stub " <> markdown}]}], sourcepos: %MDEx.Sourcepos{}}}
 
     @impl true
     @spec markdown_to_html(String.t(), %__MODULE__{}) :: {:ok, String.t()}
-    def markdown_to_html(markdown, _options), do: {:ok, "<stub>" <> markdown <> "</stub>"}
+    def markdown_to_html(markdown, %__MODULE__{}), do: {:ok, "<stub>" <> markdown <> "</stub>"}
 
     @impl true
     @spec markdown_to_xml(String.t(), %__MODULE__{}) :: {:ok, String.t()}
-    def markdown_to_xml(markdown, _options), do: {:ok, "<stub>" <> markdown <> "</stub>"}
+    def markdown_to_xml(markdown, %__MODULE__{}), do: {:ok, "<stub>" <> markdown <> "</stub>"}
 
     @impl true
     @spec document_to_html(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
-    def document_to_html(document, _options), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
+    def document_to_html(document, %__MODULE__{}), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
 
     @impl true
     @spec document_to_xml(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
-    def document_to_xml(document, _options), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
+    def document_to_xml(document, %__MODULE__{}), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
 
     @impl true
     @spec document_to_commonmark(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
-    def document_to_commonmark(document, _options), do: {:ok, text(document)}
+    def document_to_commonmark(document, %__MODULE__{}), do: {:ok, text(document)}
 
     @impl true
     @spec anchorize(String.t()) :: String.t()
@@ -59,6 +59,11 @@ defmodule MDEx.ParserTest do
     def help, do: ~MD[# Help]HTML
   end
 
+  defmodule DefaultParserModule do
+    parser = Application.compile_env(:mdex, :parser, MDExNative)
+    use MDEx, parser: parser
+  end
+
   @tag :tmp_dir
   test "MDEx compiles with no parser installed and none configured", %{tmp_dir: tmp_dir} do
     script = """
@@ -80,7 +85,12 @@ defmodule MDEx.ParserTest do
     ]
 
     for {name, setup, {expected_status, expected_output, warned}} <- cases do
-      script = Enum.join(setup ++ ["IO.puts(MDEx.to_html!(\"x\"))", "IO.puts(MDEx.to_html!(\"x\"))"], "\n")
+      calls = [
+        "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)",
+        "IO.puts(MDEx.to_html!(\"x\"))"
+      ]
+
+      script = Enum.join(setup ++ calls, "\n")
       {output, status} = System.cmd("elixir", code_path_without_parsers(nil) ++ ["-e", script], stderr_to_stdout: true)
 
       assert status == expected_status, "#{name}: #{output}"
@@ -104,9 +114,10 @@ defmodule MDEx.ParserTest do
   end
 
   test "use MDEx, parser: renders the module's sigils and documents with that parser" do
+    assert MDEx.to_html!("x") == "<p>x</p>"
     assert StubModule.help() == "<stub># Help</stub>"
     assert StubModule.to_html!("x") == "<stub>x</stub>"
-    assert StubModule.to_markdown!("x") == "stub x"
+    assert StubModule.to_markdown!(StubModule.parse_document!("x")) == "stub x"
     assert {:ok, %MDEx.Text{literal: "stub x"}} = StubModule.parse_fragment("x")
 
     document = StubModule.new(markdown: "x") |> MDEx.Document.put_options(extension: [strikethrough: true])
@@ -116,7 +127,96 @@ defmodule MDEx.ParserTest do
     assert MDEx.to_html!(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "y"}]}) == "<p>y</p>"
     assert StubModule.to_html!(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "y"}]}) == "<stub>y</stub>"
     assert MDEx.to_html!("x") == "<p>x</p>"
+    assert [{0, %MDEx.Document{parser: StubParser}}] = Enum.to_list(StubModule.stream(["x"]))
+
+    for function <- [:to_html!, :to_xml!, :to_json!, :to_markdown!, :to_slack!, :to_delta!] do
+      assert inspect(apply(StubModule, function, [MDEx.new(markdown: "x")])) =~ "stub", "#{function}"
+    end
   end
+
+  test "use MDEx, parser: needs no installed or configured parser" do
+    script = ~S'''
+    defmodule Third do
+      defstruct []
+      def validate_options(_), do: {:ok, %Third{}}
+      def parse_document(markdown, %Third{}), do: {:ok, %{nodes: [%MDEx.Text{literal: markdown}], sourcepos: %MDEx.Sourcepos{}}}
+      def markdown_to_html(markdown, %Third{}), do: {:ok, "third " <> markdown}
+      def document_to_html(%{nodes: [%MDEx.Text{literal: text}]}, %Third{}), do: {:ok, "third " <> text}
+    end
+
+    defmodule Page do
+      use MDEx, parser: Third
+      def page, do: ~MD[# Page]HTML
+    end
+
+    IO.puts(Page.page())
+    IO.puts(Page.to_html!("x"))
+    IO.puts(Page.to_html!(Page.parse_document!("y")))
+    IO.puts(Page.to_html!(%MDEx.Text{literal: "z"}))
+    '''
+
+    {output, status} = System.cmd("elixir", code_path_without_parsers(nil) ++ ["-e", script], stderr_to_stdout: true)
+
+    assert {status, String.split(output, "\n", trim: true)} == {0, ["third # Page", "third x", "third y", "third z"]}
+  end
+
+  test "the functions of use MDEx, parser: return the same as MDEx's on the same parser" do
+    plugin = fn document -> MDEx.Document.append_steps(document, empty: fn document -> %{document | nodes: []} end) end
+
+    sources = [
+      "~~a~~ [x](javascript:x) <b>c</b>",
+      "# Hi\n\n- a\n- b",
+      MDEx.parse_document!("**b**"),
+      %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "y"}]},
+      123
+    ]
+
+    options = [
+      [],
+      [render: [unsafe: true]],
+      [extension: [strikethrough: false]],
+      [custom_converters: %{}],
+      [plugins: [plugin]],
+      [markdown: "z"],
+      [document: "z"]
+    ]
+
+    functions =
+      [:to_html, :to_html!, :to_xml, :to_xml!, :to_json, :to_json!, :to_markdown, :to_markdown!, :to_slack, :to_slack!] ++
+        [:to_delta, :to_delta!, :parse_document, :parse_document!, :parse_fragment, :parse_fragment!]
+
+    for function <- functions, source <- sources, option <- options do
+      assert call(DefaultParserModule, function, [source, option]) == call(MDEx, function, [source, option]),
+             "#{function}(#{inspect(source)}, #{inspect(option)})"
+    end
+
+    json = MDEx.to_json!("# Hi")
+    assert call(DefaultParserModule, :parse_document, [{:json, json}, []]) == call(MDEx, :parse_document, [{:json, json}, []])
+    assert call(DefaultParserModule, :new, [[markdown: "# Hi"]]) == call(MDEx, :new, [[markdown: "# Hi"]])
+    assert call(DefaultParserModule, :stream, [["# H", "i\n\nx"]]) == call(MDEx, :stream, [["# H", "i\n\nx"]])
+  end
+
+  @spec call(module(), atom(), [MDEx.source() | keyword() | [String.t()] | {:json, String.t()} | integer()]) ::
+          {:ok, MDEx.Document.t() | String.t() | list() | MDEx.Document.md_node()} | {:error, Exception.t()} | {:raised, module()} | nil
+  defp call(module, function, args) do
+    {result, _warnings} =
+      ExUnit.CaptureIO.with_io(:stderr, fn ->
+        try do
+          module |> apply(function, args) |> then(&if(match?(%Stream{}, &1), do: Enum.to_list(&1), else: &1)) |> normalize()
+        rescue
+          error -> {:raised, error.__struct__}
+        end
+      end)
+
+    result
+  end
+
+  @spec normalize(result) :: result when result: var
+  defp normalize(%MDEx.Document{} = document), do: %{document | parser: nil}
+  defp normalize(%{document: %MDEx.Document{} = document} = error), do: %{error | document: normalize(document)}
+  defp normalize(tuple) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> Enum.map(&normalize/1) |> List.to_tuple()
+  defp normalize(list) when is_list(list), do: Enum.map(list, &normalize/1)
+  defp normalize(other), do: other
 
   @spec code_path_without_parsers(Path.t() | nil) :: [String.t()]
   defp code_path_without_parsers(out_dir) do

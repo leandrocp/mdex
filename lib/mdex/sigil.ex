@@ -217,7 +217,9 @@ defmodule MDEx.Sigil do
   defmacro sigil_MD({:<<>>, _meta, [expr]}, modifiers) do
     expr = expr(expr, __CALLER__)
     user_opts = caller_mdex_opts(__CALLER__)
-    opts = MDEx.merge_options(@opts, user_opts) ++ [__parser__: caller_parser(__CALLER__)]
+    parser = caller_parser(__CALLER__)
+    if modifiers != ~c"MD" or not is_binary(expr), do: track_parser(__CALLER__, parser)
+    opts = MDEx.merge_options(@opts, user_opts) ++ [__parser__: parser]
 
     sigil_md_result(modifiers, expr, opts, __CALLER__)
   end
@@ -226,19 +228,12 @@ defmodule MDEx.Sigil do
           String.t() | [MDEx.DeltaConverter.delta_op()]
   defp render!(fun, expr, opts) do
     {parser, opts} = Keyword.pop(opts, :__parser__)
-    {source, opts} = MDEx.__source__(expr, opts, parser)
-    MDEx.__unwrap__(apply(MDEx, fun, [source, opts]))
+    MDEx.__unwrap__(apply(MDEx, :"__#{fun}__", [expr, opts, parser]))
   end
 
   defp sigil_md_result([], expr, opts, _caller) do
-    case Keyword.pop(opts, :__parser__) do
-      {nil, opts} ->
-        expr |> MDEx.parse_document!(opts) |> Macro.escape()
-
-      {parser, opts} ->
-        {document, []} = MDEx.__source__(expr, opts, parser)
-        document |> MDEx.__run__() |> MDEx.__unwrap__() |> Macro.escape()
-    end
+    {parser, opts} = Keyword.pop(opts, :__parser__)
+    expr |> MDEx.__parse_document__(opts, parser) |> MDEx.__unwrap__() |> Macro.escape()
   end
 
   defp sigil_md_result(~c"HTML", expr, opts, caller) do
@@ -299,6 +294,16 @@ defmodule MDEx.Sigil do
   @spec caller_parser(Macro.Env.t()) :: module() | nil
   defp caller_parser(%Macro.Env{module: nil}), do: nil
   defp caller_parser(%Macro.Env{module: module}), do: Module.get_attribute(module, :__mdex_parser__)
+
+  @spec track_parser(Macro.Env.t(), module() | nil) :: :ok
+  defp track_parser(%Macro.Env{module: nil}, _parser), do: :ok
+
+  defp track_parser(%Macro.Env{module: module}, parser) do
+    case :code.which(parser || MDEx.ParserChoice.parser()) do
+      path when is_list(path) -> Module.put_attribute(module, :external_resource, List.to_string(path))
+      _not_a_file -> :ok
+    end
+  end
 
   defp caller_mdex_opts(%Macro.Env{module: nil}), do: []
 

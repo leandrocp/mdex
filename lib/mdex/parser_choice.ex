@@ -14,6 +14,14 @@ defmodule MDEx.ParserChoice do
   @spec installed() :: module()
   defp installed do
     case :persistent_term.get(@installed_key, nil) do
+      nil -> :global.trans({@installed_key, self()}, &detect_once/0, [node()])
+      parser -> parser
+    end
+  end
+
+  @spec detect_once() :: module()
+  defp detect_once do
+    case :persistent_term.get(@installed_key, nil) do
       nil ->
         parser = detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure))
         :persistent_term.put(@installed_key, parser)
@@ -26,11 +34,16 @@ defmodule MDEx.ParserChoice do
 
   @spec detect(boolean(), boolean()) :: module()
   defp detect(true, true) do
-    IO.warn(
-      "mdex_native and mdex_pure are both dependencies, and MDEx uses mdex_native. " <>
-        "Set `config :mdex, parser: MDExNative` in config/config.exs to keep mdex_native without this warning, " <>
-        "or `config :mdex, parser: MDExPure` to use mdex_pure.",
-      []
+    IO.puts(
+      :stderr,
+      IO.ANSI.format([
+        :yellow,
+        "warning: ",
+        :reset,
+        "mdex_native and mdex_pure are both dependencies, and MDEx uses mdex_native. ",
+        "Set `config :mdex, parser: MDExNative` in config/config.exs to keep mdex_native without this warning, ",
+        "or `config :mdex, parser: MDExPure` to use mdex_pure."
+      ])
     )
 
     MDExNative
