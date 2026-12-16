@@ -1,5 +1,11 @@
 # Changelog
 
+### Breaking Changes
+
+- `extension`, `parse` and `render` options that are strings which are not valid UTF-8, or a negative `width` or `ol_width`, raise `NimbleOptions.ValidationError` from `MDEx.new/1` and the `put_*_options` functions. To migrate, pass valid UTF-8 and a width of `0` or more.
+- An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
+- `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
+
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
 ### Features
