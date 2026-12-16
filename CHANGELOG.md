@@ -5,6 +5,10 @@
 - Require mdex_native 0.4.0. When a conversion passes mdex_native an option it refuses, such as a negative `width` or a `header_ids` that is not valid UTF-8, the conversion function returns `{:error, %NimbleOptions.ValidationError{}}` and the bang function raises it, where both raised `ArgumentError`. A conversion that never calls mdex_native, such as `MDEx.to_delta("", render: [width: -1])`, still returns `{:ok, []}`. To migrate, pass valid options.
 - A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
 
+### Dependencies
+
+- Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
+
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
 ### Features
