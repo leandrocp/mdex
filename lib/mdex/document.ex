@@ -684,7 +684,7 @@ defmodule MDEx.Document do
   alias __MODULE__
   alias MDEx.ComrakConverter
   alias MDEx.Document.Traversal
-  alias MDExNative.Comrak
+  @parser MDEx.Parser.adapter()
 
   @built_in_options [
     :extension,
@@ -2564,7 +2564,7 @@ defmodule MDEx.Document do
         {buffer, document}
       end
 
-    case Comrak.parse_document(buffer, MDEx.__rust_options__(document.options)) do
+    case @parser.parse_document(buffer, MDEx.__rust_options__(document.options)) do
       {:ok, %{nodes: nodes}} -> %{document | nodes: ComrakConverter.to_mdex(nodes), buffer: []}
       {:error, error} -> halt(document, error)
     end
@@ -2573,7 +2573,7 @@ defmodule MDEx.Document do
   defp render_existing_nodes(document) do
     nodes_only = %{document | buffer: [], current_steps: [], steps: []}
 
-    case Comrak.document_to_commonmark(ComrakConverter.from_mdex(nodes_only), MDEx.__rust_options__(document.options)) do
+    case @parser.document_to_commonmark(ComrakConverter.from_mdex(nodes_only), MDEx.__rust_options__(document.options)) do
       {:ok, markdown} -> {:ok, markdown}
       {:error, %MDExNative.InvalidInputError{}} -> {:error, halt(nodes_only, %MDEx.DecodeError{document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
