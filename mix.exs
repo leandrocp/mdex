@@ -212,14 +212,11 @@ defmodule MDEx.MixProject do
     end
   end
 
-  # Until the options contract is released, MDEx is tested against unreleased
-  # mdex_native. A git checkout has no precompiled NIF, so build it with
-  # `MDEX_NATIVE_BUILD=1`. Back to a Hex version before releasing MDEx.
   defp mdex_native_dep do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}
+      {:mdex_native, ">= 0.4.0"}
     end
   end
 
