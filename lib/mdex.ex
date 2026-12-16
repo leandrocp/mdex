@@ -1278,14 +1278,30 @@ defmodule MDEx do
     update_codefence_nodes(document, renderers)
   end
 
-  # The first word of a fence's info string is its language, the rest its metadata.
-  defp split_code_fence_info(info) do
-    case String.split(info || "", ~r/\s+/, parts: 2, trim: true) do
-      [language, metadata] -> {language, metadata}
-      [language] -> {language, ""}
-      [] -> {"", ""}
+  defguardp is_fence_whitespace(byte) when byte in ~c" \t\n\v\f\r"
+
+  @spec split_code_fence_info(info :: String.t() | nil) :: {language :: String.t(), metadata :: String.t()}
+  defp split_code_fence_info(nil), do: {"", ""}
+  defp split_code_fence_info(info), do: info |> trim_fence_whitespace() |> split_fence_language(0)
+
+  @spec split_fence_language(info :: String.t(), language_size :: non_neg_integer()) ::
+          {language :: String.t(), metadata :: String.t()}
+  defp split_fence_language(info, size) do
+    case info do
+      <<language::binary-size(size), byte, metadata::binary>> when is_fence_whitespace(byte) ->
+        {language, trim_fence_whitespace(metadata)}
+
+      <<_language::binary-size(size), _byte, _rest::binary>> ->
+        split_fence_language(info, size + 1)
+
+      _ ->
+        {info, ""}
     end
   end
+
+  @spec trim_fence_whitespace(String.t()) :: String.t()
+  defp trim_fence_whitespace(<<byte, rest::binary>>) when is_fence_whitespace(byte), do: trim_fence_whitespace(rest)
+  defp trim_fence_whitespace(info), do: info
 
   defp update_codefence_nodes(%MDEx.CodeBlock{info: info, literal: code, nodes: nodes, sourcepos: sourcepos} = node, renderers) do
     {lang, meta} = split_code_fence_info(info)
