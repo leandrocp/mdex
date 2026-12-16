@@ -1390,27 +1390,39 @@ defmodule MDEx do
     end
   end
 
-  @document Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
-  @document_options @document.options
-
   # `MDEx.new(markdown: markdown)`, without its option handling.
-  defp new_document(markdown), do: Document.put_markdown(@document, markdown)
+  defp new_document(markdown), do: Document.put_markdown(default_document(), markdown)
 
-  @doc false
-  @spec __rust_options__(keyword()) :: MDEx.Parser.options()
-  def __rust_options__(options) when options === @document_options do
-    case :persistent_term.get({__MODULE__, :document_rust_options}, nil) do
+  @spec default_document() :: MDEx.Document.t()
+  defp default_document do
+    case :persistent_term.get({__MODULE__, :default_document}, nil) do
       nil ->
-        rust_options = Document.rust_options!(options)
-        :persistent_term.put({__MODULE__, :document_rust_options}, rust_options)
-        rust_options
+        document = Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
+        :persistent_term.put({__MODULE__, :default_document}, document)
+        document
 
-      rust_options ->
-        rust_options
+      document ->
+        document
     end
   end
 
-  def __rust_options__(options), do: Document.rust_options!(options)
+  @doc false
+  @spec __rust_options__(keyword()) :: MDEx.Parser.options()
+  def __rust_options__(options) do
+    if options === default_document().options do
+      case :persistent_term.get({__MODULE__, :document_rust_options}, nil) do
+        nil ->
+          rust_options = Document.rust_options!(options)
+          :persistent_term.put({__MODULE__, :document_rust_options}, rust_options)
+          rust_options
+
+        rust_options ->
+          rust_options
+      end
+    else
+      Document.rust_options!(options)
+    end
+  end
 
   @typedoc """
   A list of [plugins](`m:MDEx.Document#module-pipeline-and-plugins`) to attach to an `MDEx.Document` with `MDEx.new/1`.
@@ -1516,7 +1528,7 @@ defmodule MDEx do
       raise ArgumentError, ":markdown option must be a binary, got: #{inspect(markdown)}"
     end
 
-    @document
+    default_document()
     |> Document.put_markdown(markdown)
     |> Document.put_options(options)
   end

@@ -1,6 +1,20 @@
 defmodule MDEx.ParserTest do
   use ExUnit.Case
 
+  @tag :tmp_dir
+  test "MDEx compiles when the configured parser is not compiled yet", %{tmp_dir: tmp_dir} do
+    mdex_ebin = Path.join(Mix.Project.app_path(), "ebin")
+    paths = Enum.reject(:code.get_path(), &(List.to_string(&1) == mdex_ebin))
+
+    script = """
+    Application.put_env(:mdex, :parser, MDEx.NotCompiledParser)
+    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard("lib/**/*.ex"), #{inspect(tmp_dir)})
+    """
+
+    args = Enum.flat_map(paths, &["-pa", List.to_string(&1)]) ++ ["-e", script]
+    assert {_output, 0} = System.cmd("elixir", args, cd: File.cwd!(), stderr_to_stdout: true)
+  end
+
   test "Obsidian nodes survive parsing, JSON, traversal, and rendering" do
     markdown = "> [!Custom|meta]- **Title**\n> A %%hidden%% ![[page|label]]\n\n%%\nblock comment\n%%\n"
     options = [extension: [ofm_callouts: true, ofm_comments: true, wikilinks_title_after_pipe: true]]

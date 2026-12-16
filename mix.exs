@@ -203,7 +203,11 @@ defmodule MDEx.MixProject do
   end
 
   defp mdex_core_dep do
-    {:mdex_core, path: System.get_env("MDEX_CORE_PATH", Path.expand("mdex_core", __DIR__))}
+    if path = System.get_env("MDEX_CORE_PATH") do
+      {:mdex_core, path: path}
+    else
+      {:mdex_core, github: "leandrocp/mdex_core"}
+    end
   end
 
   defp parser_dep do
