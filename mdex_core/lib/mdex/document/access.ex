@@ -16,6 +16,11 @@ defmodule MDEx.Document.Access do
     end
   end
 
+  @typep tree :: MDEx.Parser.document() | MDEx.Parser.md_node()
+  @typep selector :: MDEx.Parser.md_node() | atom() | (MDEx.Parser.md_node() -> boolean()) | integer()
+  @typep updater :: (MDEx.Parser.md_node() -> {MDEx.Parser.md_node() | nil, MDEx.Parser.md_node() | :pop})
+
+  @spec fetch(tree(), selector()) :: {:ok, [MDEx.Parser.md_node()] | MDEx.Parser.md_node()} | :error
   def fetch(document, selector)
 
   def fetch(document, selector) when is_struct(selector) do
@@ -48,6 +53,7 @@ defmodule MDEx.Document.Access do
     end
   end
 
+  @spec get_and_update(tree(), selector(), updater()) :: {MDEx.Parser.md_node() | nil, tree()}
   def get_and_update(document, selector, fun) when is_struct(selector) do
     {document, {_, old}} =
       Traversal.traverse_and_update(document, {:cont, nil}, fn
@@ -118,6 +124,8 @@ defmodule MDEx.Document.Access do
     end
   end
 
+  @spec pop(tree(), MDEx.Parser.md_node() | atom() | integer(), MDEx.Parser.md_node() | nil) ::
+          {MDEx.Parser.md_node() | nil, tree()}
   def pop(document, key, default \\ nil)
 
   def pop(document, key, default) when is_struct(key) do
@@ -165,6 +173,7 @@ defmodule MDEx.Document.Access do
   end
 
   @doc false
+  @spec struct_match?(MDEx.Parser.md_node() | MDEx.Parser.document(), MDEx.Parser.md_node()) :: boolean()
   def struct_match?(%mod{} = node, %mod{} = selector) do
     defaults = struct(mod)
 
@@ -180,6 +189,7 @@ defmodule MDEx.Document.Access do
   def struct_match?(_, _), do: false
 
   @doc false
+  @spec modulefy!(atom() | String.t() | integer() | function()) :: module()
   def modulefy!(nil = _selector), do: raise(%MDEx.InvalidSelector{selector: nil})
 
   def modulefy!(selector) when is_atom(selector) do

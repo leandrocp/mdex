@@ -33,7 +33,6 @@ defmodule MDEx do
              |> Enum.fetch!(1)
              |> Kernel.<>(@inner_moduledoc)
 
-  alias MDEx.ComrakConverter
   alias MDEx.DecodeError
   alias MDEx.Document
   alias MDEx.InvalidInputError
@@ -41,7 +40,8 @@ defmodule MDEx do
 
   import MDEx.Document, only: [fragment?: 1]
 
-  @parser MDEx.Parser.adapter()
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+  @compile {:no_warn_undefined, @parser}
 
   @doc """
   Sets up MDEx in the calling module.
@@ -1241,7 +1241,6 @@ defmodule MDEx do
         with {:ok, document} <- run_result(document) do
           document
           |> apply_codefence_renderers_to_document(document.options[:codefence_renderers])
-          |> ComrakConverter.from_mdex()
           |> converter.(__rust_options__(document.options))
           |> document_result(document)
         end
@@ -1392,20 +1391,26 @@ defmodule MDEx do
   end
 
   @document Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
-  @document_rust_options Document.rust_options!(@document.options)
+  @document_options @document.options
 
   # `MDEx.new(markdown: markdown)`, without its option handling.
   defp new_document(markdown), do: Document.put_markdown(@document, markdown)
 
-  # Documents built by `MDEx.new/1` without options share the options term of the
-  # `@document` literal, so `===` is a pointer check for the common case and its
-  # NIF options are precomputed.
   @doc false
-  def __rust_options__(options) do
-    if options === @document.options,
-      do: @document_rust_options,
-      else: Document.rust_options!(options)
+  @spec __rust_options__(keyword()) :: MDEx.Parser.options()
+  def __rust_options__(options) when options === @document_options do
+    case :persistent_term.get({__MODULE__, :document_rust_options}, nil) do
+      nil ->
+        rust_options = Document.rust_options!(options)
+        :persistent_term.put({__MODULE__, :document_rust_options}, rust_options)
+        rust_options
+
+      rust_options ->
+        rust_options
+    end
   end
+
+  def __rust_options__(options), do: Document.rust_options!(options)
 
   @typedoc """
   A list of [plugins](`m:MDEx.Document#module-pipeline-and-plugins`) to attach to an `MDEx.Document` with `MDEx.new/1`.
@@ -1677,7 +1682,7 @@ defmodule MDEx do
 
   defp stream_parse_nodes!(source, rust_options) do
     case @parser.parse_document(source, rust_options) do
-      {:ok, %{nodes: native_nodes}} -> ComrakConverter.to_mdex(native_nodes)
+      {:ok, %{nodes: nodes}} -> nodes
       {:error, error} -> raise error
     end
   end

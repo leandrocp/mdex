@@ -3,7 +3,9 @@ defmodule MDEx.DocumentTest do
   import MDEx.Sigil
   alias MDEx.Document
 
-  doctest MDEx.Document, import: true, except: [:moduledoc]
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
+  doctest MDEx.Document, import: true, except: [:moduledoc, sanitize_options: 0]
 
   @document ~MD"""
   # Languages
@@ -870,7 +872,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, 2} =
+              },
+              2} =
                MDEx.traverse_and_update(document, 0, fn
                  %MDEx.Code{literal: "elixir"} = node, acc ->
                    node = %{node | literal: "ex"}
@@ -921,7 +924,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, :halted} =
+              },
+              :halted} =
                MDEx.traverse_and_update(document, :cont, fn
                  node, :halted ->
                    {node, :halted}
@@ -1646,6 +1650,7 @@ defmodule MDEx.DocumentTest do
       assert sanitize.tag_attributes.set == tag_attributes
     end
 
+    @tag :sanitize
     test "filters CSS style properties by default and allows configuring filter_style_properties" do
       input =
         ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
@@ -1671,6 +1676,7 @@ defmodule MDEx.DocumentTest do
                "color: red; position: fixed; z-index: 9999"
     end
 
+    @tag :sanitize
     test "the default filter keeps the html_multi_themes CSS variables" do
       markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
 
@@ -1689,6 +1695,7 @@ defmodule MDEx.DocumentTest do
       assert html =~ ~s(<div style="color:red">x</div>)
     end
 
+    @tag :sanitize
     test "allowing the style tag turns the style property filter off" do
       html =
         MDEx.to_html!(~s|<style>p{color:red}</style><div style="position: fixed">hi</div>|,
@@ -1796,7 +1803,7 @@ defmodule MDEx.DocumentTest do
 
   describe "fragment?" do
     test "accepts every node in the md_node type" do
-      assert {:ok, types} = Code.Typespec.fetch_types(Document)
+      assert {:ok, types} = Code.Typespec.fetch_types(MDEx.Parser)
 
       assert {:type, {:md_node, {:type, _, :union, node_types}, []}} =
                Enum.find(types, fn {_kind, {name, _, _}} -> name == :md_node end)
@@ -2388,5 +2395,16 @@ defmodule MDEx.DocumentTest do
   end
 
   # What the parser package keeps of the `:syntax_highlight` that MDEx sends it.
-  defp parser_syntax_highlight(options), do: MDEx.Parser.adapter().options_module().validate!(syntax_highlight: options).syntax_highlight
+  defp parser_syntax_highlight(options) do
+    {:ok, validated} = @parser.validate_options(syntax_highlight: options)
+    validated.syntax_highlight
+  end
+end
+
+defmodule MDEx.DocumentTest.SanitizeOptionsDoctest do
+  use ExUnit.Case, async: true
+
+  @moduletag :sanitize
+
+  doctest MDEx.Document, import: true, only: [sanitize_options: 0]
 end

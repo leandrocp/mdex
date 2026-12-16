@@ -54,7 +54,6 @@ defmodule MDEx.MixProject do
       files: ~w[
         lib/mdex.ex
         lib/mdex
-        priv/options.exs
         examples
         guides
         mix.exs
@@ -188,6 +187,7 @@ defmodule MDEx.MixProject do
 
   defp deps do
     [
+      mdex_core_dep(),
       mdex_native_dep(),
       {:nimble_options, "~> 1.0"},
       {:nimble_parsec, "~> 1.0"},
@@ -199,7 +199,22 @@ defmodule MDEx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
       {:stream_data, "~> 1.0", only: :test}
-    ]
+    ] ++ parser_dep()
+  end
+
+  defp mdex_core_dep do
+    {:mdex_core, path: System.get_env("MDEX_CORE_PATH", Path.expand("mdex_core", __DIR__))}
+  end
+
+  defp parser_dep do
+    case System.get_env("MDEX_PARSER_PATH") do
+      nil ->
+        []
+
+      spec ->
+        [name, path] = String.split(spec, ":", parts: 2)
+        [{String.to_atom(name), path: path, only: :test}]
+    end
   end
 
   defp mdex_native_dep do

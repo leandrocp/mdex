@@ -46,6 +46,7 @@ defmodule MDEx.FeaturesFuzzTest do
              MapSet.new(Options.sanitize_option_names())
   end
 
+  @tag :sanitize
   property "sanitization has Markdown and Document input parity" do
     check all(sanitize <- Options.sanitize_options(), suffix <- nonempty_text()) do
       markdown = @unsafe_html <> "\n<p>#{suffix}</p>"
@@ -59,6 +60,7 @@ defmodule MDEx.FeaturesFuzzTest do
     end
   end
 
+  @tag :sanitize
   property "safe_html uses the same sanitizer as document rendering" do
     check all(sanitize <- Options.sanitize_options(), suffix <- nonempty_text()) do
       unsafe_html = @unsafe_html <> "<p>#{suffix}</p>"
@@ -77,6 +79,7 @@ defmodule MDEx.FeaturesFuzzTest do
     end
   end
 
+  @tag :syntax_highlight
   property "syntax highlighting has Markdown and Document input parity" do
     check all(
             code <- code(),

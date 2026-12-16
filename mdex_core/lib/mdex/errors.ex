@@ -10,6 +10,7 @@ defmodule MDEx.InvalidInputError do
 
   @type t() :: %__MODULE__{found: term()}
 
+  @spec message(t()) :: String.t()
   def message(%__MODULE__{found: found}) do
     """
     #{reason(found)}
@@ -21,6 +22,7 @@ defmodule MDEx.InvalidInputError do
     """
   end
 
+  @spec reason(String.t() | nil | MDEx.Parser.document()) :: String.t()
   defp reason(found) when is_binary(found) do
     if String.valid?(found), do: reason(nil), else: "Markdown is not valid UTF-8"
   end
@@ -39,6 +41,7 @@ defmodule MDEx.DecodeError do
 
   @type t() :: %__MODULE__{document: term(), error: Exception.t()}
 
+  @spec message(t()) :: String.t()
   def message(%__MODULE__{document: document, error: error}) when is_nil(error) do
     """
     failed to decode the following Document
@@ -76,6 +79,7 @@ defmodule MDEx.InvalidSelector do
 
   @type t() :: %__MODULE__{selector: term()}
 
+  @spec message(t()) :: String.t()
   def message(%__MODULE__{selector: selector}) do
     """
     invalid Access key selector
@@ -100,6 +104,7 @@ defmodule MDEx.ParseTimeExceededError do
   @type t() :: %__MODULE__{parse_time: pos_integer()}
 
   @impl true
+  @spec message(t()) :: String.t()
   def message(%__MODULE__{parse_time: parse_time}) do
     "Markdown parsing exceeded its #{parse_time} ms time limit"
   end
@@ -117,6 +122,7 @@ defmodule MDEx.ParseMemoryExceededError do
   @type t() :: %__MODULE__{parse_memory: pos_integer()}
 
   @impl true
+  @spec message(t()) :: String.t()
   def message(%__MODULE__{parse_memory: parse_memory}) do
     "Markdown parsing exceeded its #{parse_memory} byte memory limit"
   end
@@ -130,4 +136,22 @@ defmodule MDEx.SyntaxHighlightError do
   defexception [:message]
 
   @type t() :: %__MODULE__{message: String.t()}
+end
+
+defmodule MDEx.UnsupportedOptionError do
+  @moduledoc """
+  The parser does not have an option that was set, such as `syntax_highlight:`.
+
+  `:option` is the option and `:parser` the module of the parser.
+  """
+
+  defexception [:option, :parser]
+
+  @type t() :: %__MODULE__{option: atom(), parser: module()}
+
+  @impl true
+  @spec message(t()) :: String.t()
+  def message(%__MODULE__{option: option, parser: parser}) do
+    "#{inspect(parser)} does not support the #{inspect(option)} option yet"
+  end
 end

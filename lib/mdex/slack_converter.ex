@@ -3,7 +3,8 @@ defmodule MDEx.SlackConverter do
 
   alias MDEx.Document
 
-  @parser MDEx.Parser.adapter()
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+  @compile {:no_warn_undefined, @parser}
 
   @typedoc "Conversion options"
   @type options :: keyword()

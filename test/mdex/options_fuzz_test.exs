@@ -4,7 +4,6 @@ defmodule MDEx.OptionsFuzzTest do
 
   import ExUnit.CaptureIO
 
-  alias MDEx.ComrakConverter
   alias MDEx.Document
   alias MDEx.Fuzz.Markdown
   alias MDEx.Fuzz.Options
@@ -30,7 +29,6 @@ defmodule MDEx.OptionsFuzzTest do
       mdex_nodes =
         markdown
         |> MDEx.parse_document!(options)
-        |> ComrakConverter.from_mdex()
         |> Map.fetch!(:nodes)
 
       assert mdex_nodes == native_nodes
