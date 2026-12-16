@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-16)
+
 ### Breaking Changes
 
 - Require mdex_native 0.4.0. When a conversion passes mdex_native an option it refuses, such as a negative `width` or a `header_ids` that is not valid UTF-8, the conversion function returns `{:error, %NimbleOptions.ValidationError{}}` and the bang function raises it, where both raised `ArgumentError`. A conversion that never calls mdex_native, such as `MDEx.to_delta("", render: [width: -1])`, still returns `{:ok, []}`. To migrate, pass valid options.
@@ -7,6 +9,14 @@
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
+
+### Bug Fixes
+
+- Keep an empty block quote with greentext in to_markdown in [\#522](https://github.com/leandrocp/mdex/pull/522)
+
+### Dependencies
+
+- Mdex_native 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
