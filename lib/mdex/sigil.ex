@@ -217,22 +217,35 @@ defmodule MDEx.Sigil do
   defmacro sigil_MD({:<<>>, _meta, [expr]}, modifiers) do
     expr = expr(expr, __CALLER__)
     user_opts = caller_mdex_opts(__CALLER__)
-    opts = MDEx.merge_options(@opts, user_opts)
+    opts = MDEx.merge_options(@opts, user_opts) ++ [__parser__: caller_parser(__CALLER__)]
 
     sigil_md_result(modifiers, expr, opts, __CALLER__)
   end
 
+  @spec render!(:to_html | :to_json | :to_xml | :to_delta | :to_markdown, MDEx.source(), keyword()) ::
+          String.t() | [MDEx.DeltaConverter.delta_op()]
+  defp render!(fun, expr, opts) do
+    {parser, opts} = Keyword.pop(opts, :__parser__)
+    {source, opts} = MDEx.__source__(expr, opts, parser)
+    MDEx.__unwrap__(apply(MDEx, fun, [source, opts]))
+  end
+
   defp sigil_md_result([], expr, opts, _caller) do
-    expr
-    |> MDEx.parse_document!(opts)
-    |> Macro.escape()
+    case Keyword.pop(opts, :__parser__) do
+      {nil, opts} ->
+        expr |> MDEx.parse_document!(opts) |> Macro.escape()
+
+      {parser, opts} ->
+        {document, []} = MDEx.__source__(expr, opts, parser)
+        document |> MDEx.__run__() |> MDEx.__unwrap__() |> Macro.escape()
+    end
   end
 
   defp sigil_md_result(~c"HTML", expr, opts, caller) do
     if Macro.Env.has_var?(caller, {:assigns, nil}) do
-      compile_eex(MDEx.to_html!(expr, opts), caller)
+      compile_eex(render!(:to_html, expr, opts), caller)
     else
-      MDEx.to_html!(expr, opts)
+      render!(:to_html, expr, opts)
     end
   end
 
@@ -248,13 +261,13 @@ defmodule MDEx.Sigil do
     cond do
       is_binary(expr) && Macro.Env.has_var?(caller, {:assigns, nil}) -> compile_eex(expr, caller)
       is_binary(expr) -> expr
-      :else -> MDEx.to_markdown!(expr, opts)
+      :else -> render!(:to_markdown, expr, opts)
     end
   end
 
-  defp sigil_md_result(~c"JSON", expr, opts, _caller), do: expr |> MDEx.to_json!(opts) |> Macro.escape()
-  defp sigil_md_result(~c"XML", expr, opts, _caller), do: expr |> MDEx.to_xml!(opts) |> Macro.escape()
-  defp sigil_md_result(~c"DELTA", expr, opts, _caller), do: expr |> MDEx.to_delta!(opts) |> Macro.escape()
+  defp sigil_md_result(~c"JSON", expr, opts, _caller), do: :to_json |> render!(expr, opts) |> Macro.escape()
+  defp sigil_md_result(~c"XML", expr, opts, _caller), do: :to_xml |> render!(expr, opts) |> Macro.escape()
+  defp sigil_md_result(~c"DELTA", expr, opts, _caller), do: :to_delta |> render!(expr, opts) |> Macro.escape()
 
   defp sigil_md_result(modifiers, _expr, _opts, _caller) do
     raise "unsupported modifier #{inspect(modifiers)} for sigil_MD"
@@ -279,9 +292,13 @@ defmodule MDEx.Sigil do
       |> Keyword.update(:extension, [phoenix_heex: true], &Keyword.put(&1, :phoenix_heex, true))
       |> Keyword.update(:render, [unsafe: true], &Keyword.put(&1, :unsafe, true))
 
-    html = MDEx.to_html!(expr, heex_opts)
+    html = render!(:to_html, expr, heex_opts)
     MDEx.__compile_heex__(html, caller)
   end
+
+  @spec caller_parser(Macro.Env.t()) :: module() | nil
+  defp caller_parser(%Macro.Env{module: nil}), do: nil
+  defp caller_parser(%Macro.Env{module: module}), do: Module.get_attribute(module, :__mdex_parser__)
 
   defp caller_mdex_opts(%Macro.Env{module: nil}), do: []
 

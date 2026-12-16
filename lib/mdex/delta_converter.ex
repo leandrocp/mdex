@@ -3,9 +3,6 @@ defmodule MDEx.DeltaConverter do
 
   alias MDEx.Document
 
-  @parser MDEx.ParserChoice.parser()
-  @compile {:no_warn_undefined, @parser}
-
   @typedoc "Delta operation map"
   @type delta_op :: %{
           required(:insert) => String.t(),
@@ -31,9 +28,9 @@ defmodule MDEx.DeltaConverter do
 
   """
   @spec convert(Document.t(), options()) :: {:ok, [delta_op()]} | {:error, term()}
-  def convert(%Document{nodes: nodes}, options) do
+  def convert(%Document{nodes: nodes} = document, options) do
     # Initialize list_depth if not provided
-    options = Keyword.put_new(options, :list_depth, 0)
+    options = options |> Keyword.put_new(:list_depth, 0) |> Keyword.put_new_lazy(:parser, fn -> Document.parser(document) end)
     ops = convert_nodes(nodes, [], options)
     {:ok, ops}
   rescue
@@ -450,15 +447,11 @@ defmodule MDEx.DeltaConverter do
       url
     else
       url = normalize_url(url)
-      if dangerous_url?(url), do: @omitted_url, else: url
+      if Keyword.fetch!(options, :parser).dangerous_url?(url), do: @omitted_url, else: url
     end
   end
 
   defp render_url(url, _options), do: url
-
-  defp dangerous_url?(url) do
-    @parser.dangerous_url?(url)
-  end
 
   # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
   # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.

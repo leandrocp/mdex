@@ -1,55 +1,132 @@
 defmodule MDEx.ParserTest do
   use ExUnit.Case
 
-  @tag :tmp_dir
-  test "MDEx compiles when the configured parser is not compiled yet", %{tmp_dir: tmp_dir} do
-    assert {output, 0} = compile_lib(tmp_dir, MDEx.NotCompiledParser, [], Path.wildcard("lib/**/*.ex"))
-    assert output =~ "parser: MDEx.NotCompiledParser"
+  defmodule StubParser do
+    @behaviour MDEx.Parser
+    defstruct []
+
+    @impl true
+    @spec validate_options(MDEx.Parser.options_input()) :: {:ok, %__MODULE__{}}
+    def validate_options(_options), do: {:ok, %__MODULE__{}}
+
+    @impl true
+    @spec parse_document(String.t(), %__MODULE__{}) :: {:ok, MDEx.Parser.document()}
+    def parse_document(markdown, _options),
+      do: {:ok, %{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "stub " <> markdown}]}], sourcepos: %MDEx.Sourcepos{}}}
+
+    @impl true
+    @spec markdown_to_html(String.t(), %__MODULE__{}) :: {:ok, String.t()}
+    def markdown_to_html(markdown, _options), do: {:ok, "<stub>" <> markdown <> "</stub>"}
+
+    @impl true
+    @spec markdown_to_xml(String.t(), %__MODULE__{}) :: {:ok, String.t()}
+    def markdown_to_xml(markdown, _options), do: {:ok, "<stub>" <> markdown <> "</stub>"}
+
+    @impl true
+    @spec document_to_html(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
+    def document_to_html(document, _options), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
+
+    @impl true
+    @spec document_to_xml(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
+    def document_to_xml(document, _options), do: {:ok, "<stub>" <> text(document) <> "</stub>"}
+
+    @impl true
+    @spec document_to_commonmark(MDEx.Parser.document(), %__MODULE__{}) :: {:ok, String.t()}
+    def document_to_commonmark(document, _options), do: {:ok, text(document)}
+
+    @impl true
+    @spec anchorize(String.t()) :: String.t()
+    def anchorize(text), do: text
+
+    @impl true
+    @spec dangerous_url?(String.t()) :: boolean()
+    def dangerous_url?(_url), do: false
+
+    @impl true
+    @spec safe_html(String.t(), MDEx.Parser.safe_html_options()) :: String.t()
+    def safe_html(html, _options), do: html
+
+    @spec text(MDEx.Parser.document() | MDEx.Parser.md_node()) :: String.t()
+    defp text(%MDEx.Text{literal: literal}), do: literal
+    defp text(%{nodes: nodes}), do: Enum.map_join(nodes, &text/1)
+    defp text(_node), do: ""
+  end
+
+  defmodule StubModule do
+    use MDEx, parser: MDEx.ParserTest.StubParser
+
+    @spec help() :: String.t()
+    def help, do: ~MD[# Help]HTML
   end
 
   @tag :tmp_dir
-  test "MDEx uses the configured parser, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
-    cases = [
-      {"config", MDExPure, [], {0, MDExPure, false}},
-      {"both", nil, [], {0, MDExNative, true}},
-      {"native", nil, [:mdex_pure], {0, MDExNative, false}},
-      {"pure", nil, [:mdex_native], {0, MDExPure, false}},
-      {"none", nil, [:mdex_native, :mdex_pure], {1, nil, false}}
-    ]
-
-    cases
-    |> Task.async_stream(
-      fn {name, configured, removed, expected} ->
-        {output, status} = compile_lib(Path.join(tmp_dir, name), configured, removed, ["lib/mdex/parser_choice.ex"])
-        {name, output, status, expected}
-      end,
-      timeout: :infinity,
-      max_concurrency: 2
-    )
-    |> Enum.each(fn {:ok, {name, output, status, {expected_status, parser, warned}}} ->
-      assert status == expected_status, "#{name}: #{output}"
-      assert output =~ "and MDEx uses mdex_native" == warned, "#{name}: #{output}"
-
-      if parser,
-        do: assert(output =~ "parser: #{inspect(parser)}", "#{name}: #{output}"),
-        else: assert(output =~ "MDEx needs a parser", "#{name}: #{output}")
-    end)
-  end
-
-  @spec compile_lib(Path.t(), module() | nil, [atom()], [Path.t()]) :: {String.t(), non_neg_integer()}
-  defp compile_lib(out_dir, configured, removed_apps, files) do
-    File.mkdir_p!(out_dir)
-    removed = Enum.map([:mdex | removed_apps], &Path.join(List.to_string(:code.lib_dir(&1)), "ebin"))
-    paths = Enum.reject(:code.get_path(), &(Path.expand(List.to_string(&1)) in removed))
-
+  test "MDEx compiles with no parser installed and none configured", %{tmp_dir: tmp_dir} do
     script = """
-    if #{inspect(configured)}, do: Application.put_env(:mdex, :parser, #{inspect(configured)})
-    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(#{inspect(files)}, #{inspect(out_dir)})
-    IO.puts("parser: " <> inspect(MDEx.ParserChoice.parser()))
+    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard("lib/**/*.ex"), #{inspect(tmp_dir)})
     """
 
-    args = Enum.flat_map(paths, &["-pa", List.to_string(&1)]) ++ ["-e", script]
-    System.cmd("elixir", args, cd: File.cwd!(), stderr_to_stdout: true)
+    assert {_output, 0} = System.cmd("elixir", code_path_without_parsers(tmp_dir) ++ ["-e", script], stderr_to_stdout: true)
+  end
+
+  test "MDEx uses the configured parser, else the installed mdex_native or mdex_pure" do
+    stub = fn name -> "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{}}; def markdown_to_html(_, _), do: {:ok, #{inspect(name)}})" end
+
+    cases = [
+      {"config", [stub.("MDExNative"), stub.("MDExPure"), stub.("Third"), "Application.put_env(:mdex, :parser, Third)"], {0, "Third", false}},
+      {"both", [stub.("MDExNative"), stub.("MDExPure")], {0, "MDExNative", true}},
+      {"native", [stub.("MDExNative")], {0, "MDExNative", false}},
+      {"pure", [stub.("MDExPure")], {0, "MDExPure", false}},
+      {"none", [], {1, "MDEx needs a parser", false}}
+    ]
+
+    for {name, setup, {expected_status, expected_output, warned}} <- cases do
+      script = Enum.join(setup ++ ["IO.puts(MDEx.to_html!(\"x\"))", "IO.puts(MDEx.to_html!(\"x\"))"], "\n")
+      {output, status} = System.cmd("elixir", code_path_without_parsers(nil) ++ ["-e", script], stderr_to_stdout: true)
+
+      assert status == expected_status, "#{name}: #{output}"
+      lines = String.split(output, "\n")
+      assert if(status == 0, do: Enum.count(lines, &(&1 == expected_output)) == 2, else: output =~ expected_output), "#{name}: #{output}"
+      assert length(String.split(output, "MDEx uses mdex_native")) == if(warned, do: 2, else: 1), "#{name}: #{output}"
+    end
+  end
+
+  test "Application.put_env/3 changes the parser of the next call" do
+    previous = Application.get_env(:mdex, :parser)
+    Application.put_env(:mdex, :parser, StubParser)
+
+    try do
+      assert MDEx.to_html!("x") == "<stub>x</stub>"
+    after
+      if previous, do: Application.put_env(:mdex, :parser, previous), else: Application.delete_env(:mdex, :parser)
+    end
+
+    refute MDEx.to_html!("x") == "<stub>x</stub>"
+  end
+
+  test "use MDEx, parser: renders the module's sigils and documents with that parser" do
+    assert StubModule.help() == "<stub># Help</stub>"
+    assert StubModule.to_html!("x") == "<stub>x</stub>"
+    assert StubModule.to_markdown!("x") == "stub x"
+    assert {:ok, %MDEx.Text{literal: "stub x"}} = StubModule.parse_fragment("x")
+
+    document = StubModule.new(markdown: "x") |> MDEx.Document.put_options(extension: [strikethrough: true])
+    assert document.parser == StubParser
+    assert MDEx.to_html!(document) == "<stub>x</stub>"
+    assert MDEx.to_html!(MDEx.Document.run(document)) == "<stub>stub x</stub>"
+    assert MDEx.to_html!(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "y"}]}) == "<p>y</p>"
+    assert StubModule.to_html!(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "y"}]}) == "<stub>y</stub>"
+    assert MDEx.to_html!("x") == "<p>x</p>"
+  end
+
+  @spec code_path_without_parsers(Path.t() | nil) :: [String.t()]
+  defp code_path_without_parsers(out_dir) do
+    removed = Enum.reject([Path.join(Mix.Project.app_path(), "ebin"), out_dir], &is_nil/1)
+
+    :code.get_path()
+    |> Enum.map(&List.to_string/1)
+    |> Enum.reject(&(Path.expand(&1) in removed or String.ends_with?(&1, ["/mdex_native/ebin", "/mdex_pure/ebin"])))
+    |> Enum.flat_map(&["-pa", &1])
+    |> then(&if(out_dir, do: &1, else: &1 ++ ["-pa", Path.join(Mix.Project.app_path(), "ebin")]))
   end
 
   test "Obsidian nodes survive parsing, JSON, traversal, and rendering" do

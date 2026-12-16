@@ -76,7 +76,7 @@ def deps do
 end
 ```
 
-Without `config :mdex, parser:`, MDEx uses the parser installed by the application. When both mdex_native and mdex_pure are installed, MDEx uses mdex_native and prints a warning when it compiles. To use another parser, add its package and select it in `config/config.exs`:
+Without `config :mdex, parser:`, MDEx uses the parser installed by the application. When both mdex_native and mdex_pure are installed, MDEx uses mdex_native and prints a warning at its first call. With no parser, the first call raises an error that lists both packages. To use another parser, add its package and select it in `config/config.exs`:
 
 ```elixir
 config :mdex, parser: MyParser

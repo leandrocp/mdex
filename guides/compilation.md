@@ -95,3 +95,21 @@ you can use legacy artifacts by adding the following configuration to your `conf
 ```elixir
 config :mdex_native, use_legacy_artifacts: true
 ```
+
+### Libraries that use `~MD`
+
+A `~MD` sigil parses its Markdown when its module compiles, so a parser must be loaded then. A library that uses `~MD` lists both parsers as optional dependencies in its own `mix.exs`, so the parser of the application compiles before the library:
+
+```elixir
+def deps do
+  [
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5", optional: true},
+    {:mdex_pure, "~> 0.1", optional: true}
+  ]
+end
+```
+
+A library that uses another parser selects it with `use MDEx, parser: MyParser` and lists that parser as a normal dependency.
+
+A sigil keeps the output of the parser in its compiled module. A change of `config :mdex, parser:` in `config/config.exs` makes Mix compile every `~MD` sigil again. A parser set in `config/runtime.exs` changes the calls at runtime, but not the sigils. When the application replaces its parser package without a change to the key, run `mix compile --force` for its own sigils and `mix deps.compile my_library --force` for each library that uses `~MD`.

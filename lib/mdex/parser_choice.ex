@@ -1,47 +1,56 @@
 defmodule MDEx.ParserChoice do
   @moduledoc false
 
-  @configured Application.compile_env(:mdex, :parser)
-  @native Code.ensure_loaded?(MDExNative)
-  @pure Code.ensure_loaded?(MDExPure)
-
-  @parser (cond do
-             @configured ->
-               @configured
-
-             @native and @pure ->
-               IO.warn(
-                 "mdex_native and mdex_pure are both dependencies, and MDEx uses mdex_native. " <>
-                   "Set `config :mdex, parser: MDExPure` in config/config.exs to use mdex_pure, " <>
-                   "or `config :mdex, parser: MDExNative` to keep mdex_native without this warning.",
-                 []
-               )
-
-               MDExNative
-
-             @native ->
-               MDExNative
-
-             @pure ->
-               MDExPure
-
-             true ->
-               raise """
-               MDEx needs a parser. Add one of them to your deps:
-
-                   {:mdex_native, "~> 0.5"}
-                   {:mdex_pure, "~> 0.1"}
-
-               or set `config :mdex, parser: MyParser` in config/config.exs for another parser.
-               """
-           end)
+  @installed_key {__MODULE__, :installed}
 
   @spec parser() :: module()
-  def parser, do: @parser
-
-  @spec __mix_recompile__?() :: boolean()
-  def __mix_recompile__? do
-    Application.get_env(:mdex, :parser) != @configured or Code.ensure_loaded?(MDExNative) != @native or
-      Code.ensure_loaded?(MDExPure) != @pure
+  def parser do
+    case Application.get_env(:mdex, :parser) do
+      nil -> installed()
+      parser -> parser
+    end
   end
+
+  @spec installed() :: module()
+  defp installed do
+    case :persistent_term.get(@installed_key, nil) do
+      nil ->
+        parser = detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure))
+        :persistent_term.put(@installed_key, parser)
+        parser
+
+      parser ->
+        parser
+    end
+  end
+
+  @spec detect(boolean(), boolean()) :: module()
+  defp detect(true, true) do
+    IO.warn(
+      "mdex_native and mdex_pure are both dependencies, and MDEx uses mdex_native. " <>
+        "Set `config :mdex, parser: MDExNative` in config/config.exs to keep mdex_native without this warning, " <>
+        "or `config :mdex, parser: MDExPure` to use mdex_pure.",
+      []
+    )
+
+    MDExNative
+  end
+
+  defp detect(true, false), do: MDExNative
+  defp detect(false, true), do: MDExPure
+
+  defp detect(false, false) do
+    raise """
+    MDEx needs a parser. Add one of them to your deps:
+
+        {:mdex_native, "~> 0.5"}
+        {:mdex_pure, "~> 0.1"}
+
+    or set `config :mdex, parser: MyParser` in config/config.exs for another parser.
+    """
+  end
+
+  @doc false
+  @spec __reset__() :: boolean()
+  def __reset__, do: :persistent_term.erase(@installed_key)
 end
