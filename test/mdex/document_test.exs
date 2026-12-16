@@ -870,8 +870,7 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              },
-              2} =
+              }, 2} =
                MDEx.traverse_and_update(document, 0, fn
                  %MDEx.Code{literal: "elixir"} = node, acc ->
                    node = %{node | literal: "ex"}
@@ -922,8 +921,7 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              },
-              :halted} =
+              }, :halted} =
                MDEx.traverse_and_update(document, :cont, fn
                  node, :halted ->
                    {node, :halted}
