@@ -33,7 +33,7 @@ defmodule MDEx.Parser do
   """
   @callback options_module() :: module()
 
-  @adapters %{MDExNative => MDEx.Parser.Native, MDExPure => MDEx.Parser.Pure}
+  @adapters %{MDExNative => MDEx.Parser.Native}
 
   @parser Application.compile_env(:mdex, :parser, MDExNative)
 
