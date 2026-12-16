@@ -1,24 +1,77 @@
 defmodule MDEx.Parser do
-  @moduledoc false
+  @moduledoc """
+  The behaviour of a parser package: the package that parses, renders and
+  sanitizes Markdown for MDEx. MDEx uses mdex_native.
 
-  # The contract between MDEx and the package that parses, renders and
-  # sanitizes Markdown for it. MDEx uses mdex_native.
+  To implement a parser package, define a module with `@behaviour MDEx.Parser`
+  and implement every callback below. The package must also define a struct
+  for each `MDEx` node struct, including `MDEx.Document`, `MDEx.Sourcepos` and
+  `MDEx.Attributes`, with the same name and fields under the module that
+  `c:node_namespace/0` returns. For example, when it returns `MyParser.Nodes`,
+  `MDEx.Heading` needs `MyParser.Nodes.Heading`.
+  MDEx converts between its nodes and the package's nodes when it compiles,
+  so every one of these structs must exist then.
 
-  @typedoc "The options MDEx passes to the parser package."
-  @type options :: keyword() | struct()
+  The conversion callbacks return `{:ok, result}` or `{:error, exception}`.
+  MDEx returns the exception from its non-bang functions and raises it from
+  the bang functions.
+  """
 
-  @typedoc "A document struct in the adapter's `node_namespace/0`."
+  @typedoc """
+  The options MDEx passes to the conversion callbacks, built from a
+  document's `t:MDEx.Document.options/0`.
+  """
+  @type options :: %{
+          extension: map(),
+          parse: map(),
+          render: map(),
+          syntax_highlight: keyword() | nil,
+          sanitize: {:custom, map()} | nil,
+          budget: [parse_time: non_neg_integer() | nil, parse_memory: non_neg_integer() | nil] | nil
+        }
+
+  @typedoc """
+  The package's `Document` struct under `c:node_namespace/0`, whose `:nodes`
+  field holds the package's node structs.
+  """
   @type document :: struct()
 
+  @typedoc "The options `MDEx.safe_html/2` passes to `c:safe_html/2`."
+  @type safe_html_options :: [
+          sanitize: {:custom, map()} | nil,
+          escape_content: boolean(),
+          escape_curly_braces_in_code: boolean()
+        ]
+
+  @doc "Parses Markdown into the package's `Document` struct."
   @callback parse_document(markdown :: String.t(), options()) :: {:ok, document()} | {:error, Exception.t()}
+
+  @doc "Renders Markdown as HTML."
   @callback markdown_to_html(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+
+  @doc "Renders a document as HTML."
   @callback document_to_html(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+
+  @doc "Renders Markdown as CommonMark XML."
   @callback markdown_to_xml(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+
+  @doc "Renders a document as CommonMark XML."
   @callback document_to_xml(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+
+  @doc "Renders a document as CommonMark."
   @callback document_to_commonmark(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+
+  @doc "Turns heading text into the anchor `MDEx.anchorize/1` returns."
   @callback anchorize(text :: String.t()) :: String.t()
+
+  @doc """
+  Returns `true` for a URL, such as `javascript:alert(1)`, that MDEx leaves out
+  of Delta and Slack output unless `render: [unsafe: true]` is set.
+  """
   @callback dangerous_url?(url :: String.t()) :: boolean()
-  @callback safe_html(html :: String.t(), options :: keyword()) :: String.t()
+
+  @doc "Sanitizes and escapes HTML for `MDEx.safe_html/2`."
+  @callback safe_html(html :: String.t(), safe_html_options()) :: String.t()
 
   @doc """
   The module under which the package defines its node structs, such as
@@ -26,9 +79,7 @@ defmodule MDEx.Parser do
   """
   @callback node_namespace() :: module()
 
-  @doc """
-  The adapter of the parser package.
-  """
+  @doc false
   @spec adapter() :: module()
   def adapter, do: MDEx.Parser.Native
 end
