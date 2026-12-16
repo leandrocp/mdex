@@ -190,6 +190,33 @@ defmodule MDExTest do
                ~s(<p><img src="https://elixir-lang.org/logo.png" alt="logo" /></p>)
     end
 
+    test "renders a nested document in place of it" do
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Title"}]}
+      built = %{MDEx.new() | nodes: [heading, MDEx.parse_document!("A *nested* paragraph")]}
+
+      assert MDEx.to_html(built) == {:ok, "<h1>Title</h1>\n<p>A <em>nested</em> paragraph</p>"}
+      assert MDEx.to_markdown(built) == {:ok, "# Title\n\nA *nested* paragraph"}
+
+      assert MDEx.to_xml(built) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Title</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">A </text>\n      <emph>\n        <text xml:space=\"preserve\">nested</text>\n      </emph>\n      <text xml:space=\"preserve\"> paragraph</text>\n    </paragraph>\n  </document>\n</document>"}
+
+      replaced =
+        "# Intro\n\n```include\nsnippet\n```\n"
+        |> MDEx.parse_document!()
+        |> MDEx.traverse_and_update(fn
+          %MDEx.CodeBlock{info: "include"} -> MDEx.parse_document!("**included** text")
+          node -> node
+        end)
+
+      assert MDEx.to_html(replaced) == {:ok, "<h1>Intro</h1>\n<p><strong>included</strong> text</p>"}
+      assert MDEx.to_markdown(replaced) == {:ok, "# Intro\n\n**included** text"}
+
+      assert MDEx.to_xml(replaced) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Intro</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <strong>\n        <text xml:space=\"preserve\">included</text>\n      </strong>\n      <text xml:space=\"preserve\"> text</text>\n    </paragraph>\n  </document>\n</document>"}
+    end
+
     test "deprecated :document option still works" do
       warning =
         capture_io(:stderr, fn ->
