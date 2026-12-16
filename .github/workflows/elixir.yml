@@ -11,6 +11,14 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
 
+  # Replays the fuzz targets' seeds and failing fixtures.
+  fuzz:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
+    uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
+    with:
+      working-directory: fuzz
+      pairs: '[{"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}]'
+
   lint:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-lint.yml@main
