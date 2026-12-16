@@ -4,8 +4,8 @@ defmodule MDEx.Parser do
   # The contract between MDEx and the package that parses, renders and
   # sanitizes Markdown for it. MDEx uses mdex_native.
 
-  @typedoc "The options MDEx passes to the parser package."
-  @type options :: keyword() | struct()
+  @typedoc "The `%Options{}` struct of `options_module/0`."
+  @type options :: struct()
 
   @typedoc "A document struct in the adapter's `node_namespace/0`."
   @type document :: struct()
@@ -25,6 +25,11 @@ defmodule MDEx.Parser do
   `MDExNative.Comrak` for `MDExNative.Comrak.Heading`.
   """
   @callback node_namespace() :: module()
+
+  @doc """
+  The package's options module, such as `MDExNative.Options`.
+  """
+  @callback options_module() :: module()
 
   @doc """
   The adapter of the parser package.

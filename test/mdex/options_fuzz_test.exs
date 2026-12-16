@@ -181,7 +181,8 @@ defmodule MDEx.OptionsFuzzTest do
     end
   end
 
-  defp native_options(options), do: Document.rust_options!(options)
+  # The parser package's struct, as the map of options mdex_native takes whichever parser MDEx uses.
+  defp native_options(options), do: options |> Document.rust_options!() |> Map.from_struct()
 
   defp heex_options(options) do
     options
