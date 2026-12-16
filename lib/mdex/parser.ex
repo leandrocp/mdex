@@ -2,9 +2,9 @@ defmodule MDEx.Parser do
   @moduledoc false
 
   # The contract between MDEx and the package that parses, renders and
-  # sanitizes Markdown for it. `config :mdex, parser: MDExNative` names that
-  # package by its root module; MDEx reads the setting once, at compile time,
-  # and calls the adapter that implements this behaviour for it.
+  # sanitizes Markdown for it. MDEx uses mdex_native. The private, undocumented
+  # `MDEX_PARSER=pure` environment variable, read when MDEx compiles, selects
+  # mdex_pure instead.
 
   @typedoc "The `%Options{}` struct of `options_module/0`."
   @type options :: struct()
@@ -33,26 +33,22 @@ defmodule MDEx.Parser do
   """
   @callback options_module() :: module()
 
-  @adapters %{MDExNative => MDEx.Parser.Native, MDExPure => MDEx.Parser.Pure}
+  @parser_env System.get_env("MDEX_PARSER")
 
-  @parser Application.compile_env(:mdex, :parser, MDExNative)
+  {parser, adapter} = if @parser_env == "pure", do: {MDExPure, MDEx.Parser.Pure}, else: {MDExNative, MDEx.Parser.Native}
 
-  @adapter (case Map.fetch(@adapters, @parser) do
-              {:ok, adapter} ->
-                adapter
-
-              :error ->
-                raise ArgumentError,
-                      "invalid `config :mdex, parser: #{inspect(@parser)}`, expected one of: " <>
-                        Enum.map_join(Map.keys(@adapters), ", ", &inspect/1)
-            end)
-
-  unless Code.ensure_loaded?(@parser) do
-    raise ArgumentError, "`config :mdex, parser: #{inspect(@parser)}` is set, but #{inspect(@parser)} is not available. Add its package to your deps"
+  unless Code.ensure_loaded?(parser) do
+    raise ArgumentError, "MDEX_PARSER=#{@parser_env} is set, but #{inspect(parser)} is not available. Add its package to your deps"
   end
 
+  @adapter adapter
+
+  # Recompiles MDEx when `MDEX_PARSER` changes.
+  @doc false
+  def __mix_recompile__?, do: System.get_env("MDEX_PARSER") != @parser_env
+
   @doc """
-  The adapter selected by `config :mdex, parser: module`.
+  The adapter of the selected parser package.
   """
   @spec adapter() :: module()
   def adapter, do: @adapter

@@ -202,7 +202,7 @@ defmodule MDEx.MixProject do
     ] ++ mdex_pure_dep()
   end
 
-  # mdex_pure is not on Hex yet. `MDEX_PARSER=pure` (see config/config.exs)
+  # mdex_pure is not on Hex yet. The private `MDEX_PARSER=pure` (see lib/mdex/parser.ex)
   # makes MDEx use it, from `MDEX_PURE_PATH` or else from its private repository.
   defp mdex_pure_dep do
     cond do

@@ -133,11 +133,9 @@ defmodule MDEx.SyntaxHighlightError do
 end
 
 defmodule MDEx.UnsupportedOptionError do
-  @moduledoc """
-  The package set in `config :mdex, parser: module` does not support an option yet.
+  @moduledoc false
 
-  `:option` is the option, such as `:budget`, and `:parser` is the package's module.
-  """
+  # The selected parser package does not support `:option` yet.
 
   defexception [:option, :parser]
 

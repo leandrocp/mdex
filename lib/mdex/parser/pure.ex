@@ -1,9 +1,10 @@
-if Code.ensure_loaded?(MDExPure) do
-  defmodule MDEx.Parser.Pure do
-    @moduledoc false
+defmodule MDEx.Parser.Pure do
+  @moduledoc false
 
-    # Adapter for `:mdex_pure`, the port of comrak to Elixir.
+  # Adapter for `:mdex_pure`, the port of comrak to Elixir. Compiled only when
+  # `MDEX_PARSER=pure` selects it, so MDEx builds without mdex_pure.
 
+  if MDEx.Parser.adapter() == __MODULE__ do
     @behaviour MDEx.Parser
 
     @impl true
