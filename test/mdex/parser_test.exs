@@ -3,16 +3,53 @@ defmodule MDEx.ParserTest do
 
   @tag :tmp_dir
   test "MDEx compiles when the configured parser is not compiled yet", %{tmp_dir: tmp_dir} do
-    mdex_ebin = Path.join(Mix.Project.app_path(), "ebin")
-    paths = Enum.reject(:code.get_path(), &(List.to_string(&1) == mdex_ebin))
+    assert {output, 0} = compile_lib(tmp_dir, MDEx.NotCompiledParser, [])
+    assert output =~ "parser: MDEx.NotCompiledParser"
+  end
+
+  @tag :tmp_dir
+  test "MDEx uses the configured parser, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
+    cases = [
+      {"config", MDExPure, [], {0, MDExPure, false}},
+      {"both", nil, [], {0, MDExNative, true}},
+      {"native", nil, [:mdex_pure], {0, MDExNative, false}},
+      {"pure", nil, [:mdex_native], {0, MDExPure, false}},
+      {"none", nil, [:mdex_native, :mdex_pure], {1, nil, false}}
+    ]
+
+    cases
+    |> Task.async_stream(
+      fn {name, configured, removed, expected} ->
+        {output, status} = compile_lib(Path.join(tmp_dir, name), configured, removed)
+        {name, output, status, expected}
+      end,
+      timeout: :infinity,
+      max_concurrency: 2
+    )
+    |> Enum.each(fn {:ok, {name, output, status, {expected_status, parser, warned}}} ->
+      assert status == expected_status, "#{name}: #{output}"
+      assert output =~ "and MDEx uses mdex_native" == warned, "#{name}: #{output}"
+
+      if parser,
+        do: assert(output =~ "parser: #{inspect(parser)}", "#{name}: #{output}"),
+        else: assert(output =~ "MDEx needs a parser", "#{name}: #{output}")
+    end)
+  end
+
+  @spec compile_lib(Path.t(), module() | nil, [atom()]) :: {String.t(), non_neg_integer()}
+  defp compile_lib(out_dir, configured, removed_apps) do
+    File.mkdir_p!(out_dir)
+    removed = Enum.map([:mdex | removed_apps], &Path.join(List.to_string(:code.lib_dir(&1)), "ebin"))
+    paths = Enum.reject(:code.get_path(), &(Path.expand(List.to_string(&1)) in removed))
 
     script = """
-    Application.put_env(:mdex, :parser, MDEx.NotCompiledParser)
-    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard("lib/**/*.ex"), #{inspect(tmp_dir)})
+    if #{inspect(configured)}, do: Application.put_env(:mdex, :parser, #{inspect(configured)})
+    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard("lib/**/*.ex"), #{inspect(out_dir)})
+    IO.puts("parser: " <> inspect(MDEx.ParserChoice.parser()))
     """
 
     args = Enum.flat_map(paths, &["-pa", List.to_string(&1)]) ++ ["-e", script]
-    assert {_output, 0} = System.cmd("elixir", args, cd: File.cwd!(), stderr_to_stdout: true)
+    System.cmd("elixir", args, cd: File.cwd!(), stderr_to_stdout: true)
   end
 
   test "Obsidian nodes survive parsing, JSON, traversal, and rendering" do

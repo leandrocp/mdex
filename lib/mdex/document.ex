@@ -654,7 +654,7 @@ defmodule MDEx.Document do
   alias __MODULE__
   alias MDEx.Document.Traversal
 
-  @parser Application.compile_env(:mdex, :parser, MDExNative)
+  @parser MDEx.ParserChoice.parser()
   @compile {:no_warn_undefined, @parser}
 
   @built_in_options [

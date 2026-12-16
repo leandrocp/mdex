@@ -40,7 +40,7 @@ defmodule MDEx do
 
   import MDEx.Document, only: [fragment?: 1]
 
-  @parser Application.compile_env(:mdex, :parser, MDExNative)
+  @parser MDEx.ParserChoice.parser()
   @compile {:no_warn_undefined, @parser}
 
   @doc """
