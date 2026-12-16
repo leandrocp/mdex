@@ -35,7 +35,12 @@ defmodule MDEx.Parser do
 
   @parser_env System.get_env("MDEX_PARSER")
 
-  {parser, adapter} = if @parser_env == "pure", do: {MDExPure, MDEx.Parser.Pure}, else: {MDExNative, MDEx.Parser.Native}
+  {parser, adapter} =
+    case @parser_env do
+      env when env in [nil, "", "native"] -> {MDExNative, MDEx.Parser.Native}
+      "pure" -> {MDExPure, MDEx.Parser.Pure}
+      env -> raise ArgumentError, "invalid MDEX_PARSER=#{env}, expected native or pure"
+    end
 
   unless Code.ensure_loaded?(parser) do
     raise ArgumentError, "MDEX_PARSER=#{@parser_env} is set, but #{inspect(parser)} is not available. Add its package to your deps"
