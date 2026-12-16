@@ -9,5 +9,7 @@ jobs:
   hex-publish:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: leandrocp/github-actions/.github/workflows/hex-publish.yml@main
+    with:
+      pre-publish-command: mix escript.install hex ex_doc --force
     secrets:
       HEX_API_KEY: ${{ secrets.HEX_API_KEY }}

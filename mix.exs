@@ -12,7 +12,6 @@ defmodule MDEx.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       package: package(),
-      docs: docs(),
       deps: deps(),
       aliases: aliases(),
       name: "MDEx",
@@ -29,15 +28,6 @@ defmodule MDEx.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
-
-  def cli do
-    [
-      preferred_envs: [
-        docs: :docs,
-        "hex.publish": :docs
-      ]
-    ]
-  end
 
   defp package do
     [
@@ -57,131 +47,12 @@ defmodule MDEx.MixProject do
         examples
         guides
         mix.exs
+        docs.exs
         README.md
         LICENSE.md
         CHANGELOG.md
         usage-rules.md
       ]
-    ]
-  end
-
-  defp docs do
-    [
-      main: "MDEx",
-      logo: "assets/images/mdex_icon.png",
-      source_ref: "v#{@version}",
-      source_url: @source_url,
-      extras: [
-        "CHANGELOG.md",
-        "examples/gfm.livemd",
-        "examples/syntax_highlight.livemd",
-        "examples/lumis.livemd",
-        "examples/syntect.livemd",
-        "examples/light_dark_theme.livemd",
-        "examples/custom_theme.livemd",
-        "examples/code_block_decorators.livemd",
-        "examples/mermaid.livemd",
-        "examples/frontmatter.livemd",
-        "examples/highlight_words.livemd",
-        "examples/liquid.livemd",
-        "examples/phoenix_live_view_heex.livemd",
-        "examples/sigil_md.livemd",
-        "examples/codefence_renderers.livemd",
-        {"guides/streaming.md", title: "Streaming"},
-        {"guides/plugins.md", title: "Plugins"},
-        {"guides/heex.md", title: "HEEx Integration"},
-        {"guides/compilation.md", title: "Compilation"},
-        {"guides/earmark_to_mdex.livemd", title: "Earmark to MDEx Migration"},
-        {"guides/safety.md", title: "Safety"},
-        {"guides/code_block_decorators.md", title: "Code Block Decorators"}
-      ],
-      groups_for_modules: [
-        "Document Nodes": [
-          MDEx.Alert,
-          MDEx.BlockId,
-          MDEx.LinkReferenceDefinition,
-          MDEx.BlockQuote,
-          MDEx.Callout,
-          MDEx.CalloutTitle,
-          MDEx.Code,
-          MDEx.CodeBlock,
-          MDEx.CommentInline,
-          MDEx.DescriptionDetails,
-          MDEx.DescriptionItem,
-          MDEx.DescriptionList,
-          MDEx.DescriptionTerm,
-          MDEx.Emph,
-          MDEx.Escaped,
-          MDEx.EscapedTag,
-          MDEx.FootnoteDefinition,
-          MDEx.FootnoteReference,
-          MDEx.FrontMatter,
-          MDEx.GridTable,
-          MDEx.GridTableCell,
-          MDEx.GridTableRow,
-          MDEx.Heading,
-          MDEx.Highlight,
-          MDEx.HtmlBlock,
-          MDEx.HtmlInline,
-          MDEx.Image,
-          MDEx.LineBreak,
-          MDEx.Link,
-          MDEx.List,
-          MDEx.ListItem,
-          MDEx.Math,
-          MDEx.MathBlock,
-          MDEx.MultilineBlockQuote,
-          MDEx.MultilineComment,
-          MDEx.Paragraph,
-          MDEx.Raw,
-          MDEx.ShortCode,
-          MDEx.SoftBreak,
-          MDEx.SpoileredText,
-          MDEx.Strikethrough,
-          MDEx.Strong,
-          MDEx.Subscript,
-          MDEx.Subtext,
-          MDEx.Superscript,
-          MDEx.Table,
-          MDEx.TableCell,
-          MDEx.TableRow,
-          MDEx.TaskItem,
-          MDEx.Text,
-          MDEx.ThematicBreak,
-          MDEx.Underline,
-          MDEx.WikiLink,
-          MDEx.HeexBlock,
-          MDEx.HeexInline
-        ]
-      ],
-      groups_for_extras: [
-        Examples: [
-          "examples/gfm.livemd",
-          "examples/syntax_highlight.livemd",
-          "examples/lumis.livemd",
-          "examples/syntect.livemd",
-          "examples/light_dark_theme.livemd",
-          "examples/custom_theme.livemd",
-          "examples/code_block_decorators.livemd",
-          "examples/mermaid.livemd",
-          "examples/frontmatter.livemd",
-          "examples/highlight_words.livemd",
-          "examples/liquid.livemd",
-          "examples/phoenix_live_view_heex.livemd",
-          "examples/sigil_md.livemd",
-          "examples/codefence_renderers.livemd"
-        ],
-        Guides: [
-          "guides/streaming.md",
-          "guides/plugins.md",
-          "guides/heex.md",
-          "guides/compilation.md",
-          "guides/earmark_to_mdex.livemd",
-          "guides/safety.md",
-          "guides/code_block_decorators.md"
-        ]
-      ],
-      skip_undefined_reference_warnings_on: ["CHANGELOG.md"]
     ]
   end
 
@@ -194,7 +65,6 @@ defmodule MDEx.MixProject do
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
       {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
       {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
-      {:ex_doc, ">= 0.0.0", only: :docs},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
       {:stream_data, "~> 1.0", only: :test}
@@ -212,7 +82,25 @@ defmodule MDEx.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "compile"],
+      docs: &build_docs/1,
       "gen.samples": "mdex.generate_samples"
     ]
+  end
+
+  defp build_docs(_) do
+    Mix.Task.run("compile")
+    ex_doc = Path.join(Mix.path_for(:escripts), "ex_doc")
+
+    if not File.exists?(ex_doc) do
+      raise "cannot build docs because the ex_doc escript is not installed, " <>
+              "make sure to run `mix escript.install hex ex_doc` before"
+    end
+
+    args = ["MDEx", @version, Mix.Project.compile_path()]
+
+    opts =
+      ~w[--main MDEx --source-ref v#{@version} --source-url #{@source_url} --config docs.exs]
+
+    System.cmd(ex_doc, args ++ opts)
   end
 end
