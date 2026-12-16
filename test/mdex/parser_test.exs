@@ -37,6 +37,42 @@ defmodule MDEx.ParserTest do
     end
   end
 
+  defmodule CompileEnvTracer do
+    @spec trace(tuple(), Macro.Env.t()) :: :ok
+    def trace({:compile_env, :mdex, [:parser], _return}, %Macro.Env{module: module}) do
+      send(self(), {:compile_env, module})
+      :ok
+    end
+
+    def trace(_event, _env), do: :ok
+  end
+
+  test "a module with ~MD tracks the parser key and every file of the parser's ebin" do
+    source = """
+    defmodule MDEx.ParserTest.Tracked do
+      import MDEx.Sigil
+      def page, do: ~MD[# Page]HTML
+      def resources, do: @external_resource
+    end
+    """
+
+    tracers = Code.get_compiler_option(:tracers)
+    Code.put_compiler_option(:tracers, [CompileEnvTracer | tracers])
+
+    try do
+      Code.compile_string(source)
+    after
+      Code.put_compiler_option(:tracers, tracers)
+    end
+
+    ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
+    expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
+
+    assert_received {:compile_env, MDEx.ParserTest.Tracked}
+    assert Enum.sort(MDEx.ParserTest.Tracked.resources()) == expected
+    assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
+  end
+
   @spec compile_lib(Path.t(), [String.t()]) :: Path.t()
   defp compile_lib(out_dir, setup) do
     File.mkdir_p!(out_dir)

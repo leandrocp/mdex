@@ -292,7 +292,12 @@ defmodule MDEx.Sigil do
          path when is_list(path) <- :code.which(MDEx.ParserChoice.parser()),
          path = List.to_string(path),
          true <- File.regular?(path) do
-      Module.put_attribute(module, :external_resource, path)
+      path
+      |> Path.dirname()
+      |> Path.join("*")
+      |> Path.wildcard()
+      |> Enum.filter(&File.regular?/1)
+      |> Enum.each(&Module.put_attribute(module, :external_resource, &1))
     end
 
     :ok
