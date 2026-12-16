@@ -12,9 +12,10 @@ defmodule MDEx.Parser do
   MDEx converts between its nodes and the package's nodes when it compiles,
   so every one of these structs must exist then.
 
-  The conversion callbacks return `{:ok, result}` or `{:error, exception}`.
+  The conversion callbacks return `{:ok, result}` or `{:error, exception}`,
+  with the `MDEx` exceptions in `t:markdown_error/0` and `t:document_error/0`.
   MDEx returns the exception from its non-bang functions and raises it from
-  the bang functions.
+  the bang functions. MDEx fills in the `:document` of a `MDEx.DecodeError`.
   """
 
   @typedoc """
@@ -36,6 +37,30 @@ defmodule MDEx.Parser do
   """
   @type document :: struct()
 
+  @typedoc """
+  An error from a callback that takes Markdown: `MDEx.InvalidInputError` for
+  Markdown that is not valid UTF-8, with the Markdown in `:found`, and the
+  errors of `t:document_error/0` except `MDEx.DecodeError`.
+  """
+  @type markdown_error ::
+          MDEx.InvalidInputError.t()
+          | MDEx.ParseTimeExceededError.t()
+          | MDEx.ParseMemoryExceededError.t()
+          | MDEx.SyntaxHighlightError.t()
+          | NimbleOptions.ValidationError.t()
+
+  @typedoc """
+  An error from a callback that takes a document: `MDEx.DecodeError` for a
+  document the package cannot decode, a parse over its `:budget`, a failed
+  syntax highlighter, or an option the package refuses.
+  """
+  @type document_error ::
+          MDEx.DecodeError.t()
+          | MDEx.ParseTimeExceededError.t()
+          | MDEx.ParseMemoryExceededError.t()
+          | MDEx.SyntaxHighlightError.t()
+          | NimbleOptions.ValidationError.t()
+
   @typedoc "The options `MDEx.safe_html/2` passes to `c:safe_html/2`."
   @type safe_html_options :: [
           sanitize: {:custom, map()} | nil,
@@ -44,22 +69,22 @@ defmodule MDEx.Parser do
         ]
 
   @doc "Parses Markdown into the package's `Document` struct."
-  @callback parse_document(markdown :: String.t(), options()) :: {:ok, document()} | {:error, Exception.t()}
+  @callback parse_document(markdown :: String.t(), options()) :: {:ok, document()} | {:error, markdown_error()}
 
   @doc "Renders Markdown as HTML."
-  @callback markdown_to_html(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+  @callback markdown_to_html(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, markdown_error()}
 
   @doc "Renders a document as HTML."
-  @callback document_to_html(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+  @callback document_to_html(document(), options()) :: {:ok, String.t()} | {:error, document_error()}
 
   @doc "Renders Markdown as CommonMark XML."
-  @callback markdown_to_xml(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+  @callback markdown_to_xml(markdown :: String.t(), options()) :: {:ok, String.t()} | {:error, markdown_error()}
 
   @doc "Renders a document as CommonMark XML."
-  @callback document_to_xml(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+  @callback document_to_xml(document(), options()) :: {:ok, String.t()} | {:error, document_error()}
 
   @doc "Renders a document as CommonMark."
-  @callback document_to_commonmark(document(), options()) :: {:ok, String.t()} | {:error, Exception.t()}
+  @callback document_to_commonmark(document(), options()) :: {:ok, String.t()} | {:error, document_error()}
 
   @doc "Turns heading text into the anchor `MDEx.anchorize/1` returns."
   @callback anchorize(text :: String.t()) :: String.t()
