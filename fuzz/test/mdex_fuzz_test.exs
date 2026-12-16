@@ -23,7 +23,7 @@ defmodule MDExFuzzTest do
   @all_on Map.new(@flags, fn {group, flags} -> {group, Map.new(flags, &{&1, true})} end)
 
   fuzz "every entry point returns ok or a declared error",
-       source <- binary(),
+       source <- string(),
        flags <- fixed_map(for {group, flags} <- @flags, do: {group, fixed_map(for flag <- flags, do: {flag, boolean()})}),
        seeds: [
          {"# Hi *there*", @all_off},

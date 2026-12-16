@@ -22,6 +22,9 @@ jobs:
   fuzz:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -53,9 +56,11 @@ jobs:
           restore-keys: fuzz-${{ matrix.name }}-
 
       - name: Fuzz
+        id: fuzz
+        shell: bash
         env:
           TEST: ${{ matrix.test }}
-        run: mix fuzz "$TEST" --max-time $((MINUTES * 60 * 1000))
+        run: mix fuzz "$TEST" --max-time $((MINUTES * 60 * 1000)) | tee fuzz.log
 
       - name: Save corpus
         if: always()
@@ -64,9 +69,24 @@ jobs:
           path: fuzz/_build/ex_fuzz/corpus
           key: fuzz-${{ matrix.name }}-${{ github.run_id }}
 
-      - name: Upload failing input
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
+      - name: Write report
+        if: failure() && steps.fuzz.conclusion == 'failure'
+        run: |
+          {
+            echo '```text'
+            sed -n '/^  1) /,$p' fuzz.log | head -c 60000
+            echo '```'
+            echo
+            echo "Ref: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > report.md
+
+      - name: Open pull request
+        if: failure() && steps.fuzz.conclusion == 'failure'
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
-          name: fuzz-${{ matrix.name }}
-          path: fuzz/test/fixtures/fuzz
+          branch: fuzz/${{ matrix.name }}
+          add-paths: fuzz/test/fixtures/fuzz
+          commit-message: "test: add failing fixture for ${{ matrix.name }}"
+          title: "test: add failing fixture for ${{ matrix.name }}"
+          body-path: fuzz/report.md
+          sign-commits: true
