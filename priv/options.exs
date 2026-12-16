@@ -120,7 +120,7 @@
       type: :boolean,
       default: false,
       doc:
-        "With `:math_dollars`, parses lines between `$$` fences as a [display math block](https://comrak.ee/extensions/math-dollars-block.html), `MDEx.MathBlock`, instead of a paragraph of inline math."
+        "With `:math_dollars`, parses lines between `$$` fences as a [display math block](https://comrak.ee/extensions/math.html), `MDEx.MathBlock`, instead of a paragraph of inline math."
     ],
     math_latex: [
       type: :boolean,

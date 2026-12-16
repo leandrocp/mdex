@@ -6,7 +6,7 @@ defmodule MDEx.Parser do
   # package by its root module; MDEx reads the setting once, at compile time,
   # and calls the adapter that implements this behaviour for it.
 
-  @typedoc "The `%Options{}` struct of `options_module/0`, built by `MDEx.Document.rust_options!/1`."
+  @typedoc "The `%Options{}` struct of `options_module/0`."
   @type options :: struct()
 
   @typedoc "A document struct in the adapter's `node_namespace/0`."
@@ -29,9 +29,7 @@ defmodule MDEx.Parser do
   @callback node_namespace() :: module()
 
   @doc """
-  The module that validates options from the package's copy of MDEx's
-  `priv/options.exs` and returns the `%Options{}` struct every callback takes,
-  such as `MDExNative.Options`.
+  The package's options module, such as `MDExNative.Options`.
   """
   @callback options_module() :: module()
 
