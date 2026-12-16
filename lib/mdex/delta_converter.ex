@@ -3,6 +3,8 @@ defmodule MDEx.DeltaConverter do
 
   alias MDEx.Document
 
+  @parser MDEx.Parser.adapter()
+
   @typedoc "Delta operation map"
   @type delta_op :: %{
           required(:insert) => String.t(),
@@ -454,7 +456,7 @@ defmodule MDEx.DeltaConverter do
   defp render_url(url, _options), do: url
 
   defp dangerous_url?(url) do
-    MDExNative.Comrak.dangerous_url?(url)
+    @parser.dangerous_url?(url)
   end
 
   # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
