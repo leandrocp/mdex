@@ -2,7 +2,9 @@ defmodule MDEx.Parser do
   @moduledoc false
 
   # The contract between MDEx and the package that parses, renders and
-  # sanitizes Markdown for it. MDEx uses mdex_native.
+  # sanitizes Markdown for it. MDEx uses mdex_native. The private, undocumented
+  # `MDEX_PARSER=pure` environment variable, read when MDEx compiles, selects
+  # mdex_pure instead.
 
   @typedoc "The `%Options{}` struct of `options_module/0`."
   @type options :: struct()
@@ -31,9 +33,28 @@ defmodule MDEx.Parser do
   """
   @callback options_module() :: module()
 
+  @parser_env System.get_env("MDEX_PARSER")
+
+  {parser, adapter} =
+    case @parser_env do
+      env when env in [nil, "", "native"] -> {MDExNative, MDEx.Parser.Native}
+      "pure" -> {MDExPure, MDEx.Parser.Pure}
+      env -> raise ArgumentError, "invalid MDEX_PARSER=#{env}, expected native or pure"
+    end
+
+  unless Code.ensure_loaded?(parser) do
+    raise ArgumentError, "MDEX_PARSER=#{@parser_env} is set, but #{inspect(parser)} is not available. Add its package to your deps"
+  end
+
+  @adapter adapter
+
+  # Recompiles MDEx when `MDEX_PARSER` changes.
+  @doc false
+  def __mix_recompile__?, do: System.get_env("MDEX_PARSER") != @parser_env
+
   @doc """
-  The adapter of the parser package.
+  The adapter of the selected parser package.
   """
   @spec adapter() :: module()
-  def adapter, do: MDEx.Parser.Native
+  def adapter, do: @adapter
 end
