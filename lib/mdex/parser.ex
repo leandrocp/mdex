@@ -105,8 +105,6 @@ defmodule MDEx.Parser do
   """
   @callback options_module() :: module()
 
-  # The private, undocumented `MDEX_PARSER=pure` environment variable, read
-  # when MDEx compiles, selects mdex_pure in place of mdex_native.
   @parser_env System.get_env("MDEX_PARSER")
 
   {parser, adapter} =
@@ -122,7 +120,6 @@ defmodule MDEx.Parser do
 
   @adapter adapter
 
-  # Recompiles MDEx when `MDEX_PARSER` changes.
   @doc false
   def __mix_recompile__?, do: System.get_env("MDEX_PARSER") != @parser_env
 

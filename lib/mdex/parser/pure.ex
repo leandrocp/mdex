@@ -1,9 +1,6 @@
 defmodule MDEx.Parser.Pure do
   @moduledoc false
 
-  # Adapter for `:mdex_pure`, the port of comrak to Elixir. Compiled only when
-  # `MDEX_PARSER=pure` selects it, so MDEx builds without mdex_pure.
-
   if MDEx.Parser.adapter() == __MODULE__ do
     @behaviour MDEx.Parser
 
@@ -55,20 +52,15 @@ defmodule MDEx.Parser.Pure do
 
     defp markdown_result(result, _markdown), do: result
 
-    # MDEx fills in the document it could not decode.
     defp decoded({:error, %MDExPure.InvalidInputError{reason: :invalid_document}}), do: {:error, %MDEx.DecodeError{}}
     defp decoded(result), do: result
 
-    # mdex_pure cannot limit a parse yet. A caller who sets a budget to bound
-    # untrusted input gets an error, never a parse without the limit.
     defp supported(%{budget: budget}) do
       if Enum.any?(budget || [], fn {_limit, value} -> value not in [nil, 0] end),
         do: {:error, %MDEx.UnsupportedOptionError{option: :budget, parser: MDExPure}},
         else: :ok
     end
 
-    # mdex_pure has no sanitizer or syntax highlighter yet. Only HTML output
-    # changes with them, so only the HTML functions refuse them.
     defp supported_in_html(%{sanitize: sanitize}) when sanitize not in [nil, false],
       do: {:error, %MDEx.UnsupportedOptionError{option: :sanitize, parser: MDExPure}}
 

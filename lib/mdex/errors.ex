@@ -135,8 +135,6 @@ end
 defmodule MDEx.UnsupportedOptionError do
   @moduledoc false
 
-  # The selected parser package does not support `:option` yet.
-
   defexception [:option, :parser]
 
   @type t() :: %__MODULE__{option: atom(), parser: module()}
