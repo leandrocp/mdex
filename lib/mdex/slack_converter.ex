@@ -7,16 +7,8 @@ defmodule MDEx.SlackConverter do
   @type options :: keyword()
 
   @spec convert(Document.t(), options()) :: {:ok, String.t()} | {:error, term()}
-  def convert(%Document{nodes: nodes} = document, options) do
-    context = %{
-      list_depth: 0,
-      link_label: false,
-      quoted: false,
-      unsafe: Keyword.get(options, :unsafe, false),
-      styles: MapSet.new(),
-      parser: Document.parser(document)
-    }
-
+  def convert(%Document{nodes: nodes}, options) do
+    context = %{list_depth: 0, link_label: false, quoted: false, unsafe: Keyword.get(options, :unsafe, false), styles: MapSet.new()}
     {:ok, nodes |> render_nodes(context) |> IO.iodata_to_binary()}
   end
 
@@ -223,7 +215,7 @@ defmodule MDEx.SlackConverter do
       # Slack reads `<!...>`, `<@...>` and `<#...>` as broadcasts, mentions and channel links.
       String.starts_with?(String.trim_leading(url), ["!", "@", "#"]) -> nil
       context.unsafe -> url
-      context.parser.dangerous_url?(url) -> nil
+      MDEx.ParserChoice.parser().dangerous_url?(url) -> nil
       true -> url
     end
   end

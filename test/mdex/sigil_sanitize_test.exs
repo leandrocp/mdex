@@ -1,4 +1,4 @@
-unless "sanitize" in String.split(System.get_env("MDEX_PARSER_EXCLUDE", ""), ",") do
+unless :sanitize in ExUnit.configuration()[:exclude] do
   defmodule MDEx.SigilSanitizeTest do
     use ExUnit.Case, async: true
 

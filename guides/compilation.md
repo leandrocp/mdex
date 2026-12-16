@@ -110,6 +110,8 @@ def deps do
 end
 ```
 
-A library that uses another parser selects it with `use MDEx, parser: MyParser` and lists that parser as a normal dependency.
+With a third-party parser, the application sets `config :mdex, parser: MyParser`, and the library lists that parser as an optional dependency too, so `mix deps.compile my_library --force` finds it.
 
-A sigil keeps the output of the parser in its compiled module, and the module records the compiled parser as an external resource. When `mix deps.update` changes the parser, or the application replaces one parser package with another, Mix compiles every `~MD` sigil again, in the application and in its libraries. A parser set in `config/runtime.exs` changes the calls at runtime, but not the sigils. Mix doesn't compile the sigils again when `config :mdex, parser:` changes, or when the application adds a second parser next to the one it has. After either change, run `mix compile --force` for the sigils of the application and `mix deps.compile my_library --force` for each library that uses `~MD`.
+The key belongs in `config/config.exs` or a file it imports, never in `config/runtime.exs`. MDEx reads it at compile time, and a different value at runtime raises an error.
+
+A sigil keeps the output of the parser in its compiled module. Mix compiles every `~MD` sigil again, in the application and in its libraries, when `config :mdex, parser:` changes and when `mix deps.update` changes the parser. When the application replaces one parser package with another, run `mix deps.clean --unused` to remove the old one from `_build`, and Mix compiles the sigils of its libraries again too. One change needs a forced compile: an application without the key that adds a second first-party parser, such as mdex_native next to mdex_pure. Calls move to mdex_native, and its sigils keep the output of mdex_pure. Set the key, which compiles them again, or run `mix compile --force` and `mix deps.compile my_library --force` for each library that uses `~MD`.

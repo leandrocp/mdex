@@ -1164,8 +1164,7 @@ defmodule MDEx.Document do
           registered_options: MapSet.t(),
           halted: boolean(),
           steps: [step()],
-          private: %{},
-          parser: module() | nil
+          private: %{}
         }
 
   defstruct nodes: [],
@@ -1176,8 +1175,7 @@ defmodule MDEx.Document do
             halted: false,
             steps: [],
             current_steps: [],
-            private: %{},
-            parser: nil
+            private: %{}
 
   @typedoc """
   Fragment of a Markdown document, a single node. May contain children nodes.
@@ -1301,18 +1299,17 @@ defmodule MDEx.Document do
   # The parser package checks the contract's groups with its own `validate/1`,
   # which raises the same errors as MDEx's schema. Only the deprecated
   # `:header_ids` is MDEx's.
-  @spec validate_options!(keyword(), :extension | :parse | :render, module()) :: keyword()
-  defp validate_options!(options, :extension, parser) do
+  defp validate_options!(options, :extension) do
     refute_repeated_keys!(options, :extension)
     {header_ids, extension} = Enum.split_with(options, &match?({:header_ids, _value}, &1))
     validate_by_key!(header_ids, :extension)
-    validate_group!(extension, :extension, parser)
+    validate_group!(extension, :extension)
     options
   end
 
-  defp validate_options!(options, group, parser) when group in [:parse, :render] do
+  defp validate_options!(options, group) when group in [:parse, :render] do
     refute_repeated_keys!(options, group)
-    validate_group!(options, group, parser)
+    validate_group!(options, group)
     options
   end
 
@@ -1331,9 +1328,8 @@ defmodule MDEx.Document do
     :ok
   end
 
-  @spec validate_group!(keyword(), :extension | :parse | :render, module()) :: :ok
-  defp validate_group!(options, group, parser) do
-    case parser.validate_options([{group, options}]) do
+  defp validate_group!(options, group) do
+    case MDEx.ParserChoice.parser().validate_options([{group, options}]) do
       {:ok, _options} -> :ok
       {:error, error} -> raise error
     end
@@ -1544,7 +1540,7 @@ defmodule MDEx.Document do
   @spec put_extension_options(t(), extension_options()) :: t()
   def put_extension_options(%MDEx.Document{} = document, options) when is_list(options) do
     validate_keyword_list!(options, :extension)
-    validate_options!(options, :extension, parser(document))
+    validate_options!(options, :extension)
 
     %{
       document
@@ -1573,7 +1569,7 @@ defmodule MDEx.Document do
     {unsafe_, options} = Keyword.pop(options, :unsafe_, false)
     options = Keyword.put_new(options, :unsafe, unsafe_)
 
-    validate_options!(options, :render, parser(document))
+    validate_options!(options, :render)
 
     %{
       document
@@ -1599,7 +1595,7 @@ defmodule MDEx.Document do
   @spec put_parse_options(t(), parse_options()) :: t()
   def put_parse_options(%MDEx.Document{} = document, options) when is_list(options) do
     validate_keyword_list!(options, :parse)
-    validate_options!(options, :parse, parser(document))
+    validate_options!(options, :parse)
 
     %{
       document
@@ -2122,9 +2118,7 @@ defmodule MDEx.Document do
         {buffer, document}
       end
 
-    parser = parser(document)
-
-    case parser.parse_document(buffer, MDEx.__rust_options__(document.options, parser)) do
+    case MDEx.ParserChoice.parser().parse_document(buffer, MDEx.__rust_options__(document.options)) do
       {:ok, %{nodes: nodes}} -> %{document | nodes: nodes, buffer: []}
       {:error, error} -> halt(document, error)
     end
@@ -2133,9 +2127,7 @@ defmodule MDEx.Document do
   defp render_existing_nodes(document) do
     nodes_only = %{document | buffer: [], current_steps: [], steps: []}
 
-    parser = parser(document)
-
-    case parser.document_to_commonmark(nodes_only, MDEx.__rust_options__(document.options, parser)) do
+    case MDEx.ParserChoice.parser().document_to_commonmark(nodes_only, MDEx.__rust_options__(document.options)) do
       {:ok, markdown} -> {:ok, markdown}
       {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
@@ -2553,11 +2545,6 @@ defmodule MDEx.Document do
 
   def fragment?(_), do: false
 
-  @doc false
-  @spec parser(t()) :: module()
-  def parser(%MDEx.Document{parser: nil}), do: MDEx.ParserChoice.parser()
-  def parser(%MDEx.Document{parser: parser}), do: parser
-
   @doc """
   Wraps nodes in a `MDEx.Document`.
 
@@ -2585,10 +2572,10 @@ defmodule MDEx.Document do
   # The `%Options{}` struct of the parser package, built from MDEx's defaults and
   # `options`. A group left at its default list is sent empty, so the package
   # checks only the options given.
-  @spec rust_options!(Keyword.t(), module()) :: MDEx.Parser.options()
-  def rust_options!(options, parser \\ MDEx.ParserChoice.parser()) do
+  @spec rust_options!(Keyword.t()) :: MDEx.Parser.options()
+  def rust_options!(options) do
     validated =
-      parser.validate_options(
+      MDEx.ParserChoice.parser().validate_options(
         extension: [{:inline_code_attributes, true} | extension_options(Keyword.get(options, :extension, []))],
         parse: [{:relaxed_autolinks, true} | parse_options(Keyword.get(options, :parse, []))],
         render: render_options(Keyword.get(options, :render, [])),

@@ -11,6 +11,12 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
 
+  test_pure:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
+    uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
+    with:
+      env_vars: '{"MIX_ENV": "test_pure"}'
+
   lint:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-lint.yml@main

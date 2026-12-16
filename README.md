@@ -82,6 +82,8 @@ Without `config :mdex, parser:`, MDEx uses the parser installed by the applicati
 config :mdex, parser: MyParser
 ```
 
+The key belongs in `config/config.exs` or a file it imports, never in `config/runtime.exs`. MDEx reads it at compile time, and a different value at runtime raises an error.
+
 Or use [Igniter](https://hexdocs.pm/igniter):
 
 ```sh

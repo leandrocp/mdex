@@ -1,4 +1,4 @@
-unless "syntax_highlight" in String.split(System.get_env("MDEX_PARSER_EXCLUDE", ""), ",") do
+unless :syntax_highlight in ExUnit.configuration()[:exclude] do
   defmodule MDEx.SigilSyntaxHighlightTest do
     use ExUnit.Case, async: true
 

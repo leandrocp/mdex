@@ -1,36 +1,42 @@
 defmodule MDEx.ParserChoice do
   @moduledoc false
 
-  @installed_key {__MODULE__, :installed}
+  @compiled Application.compile_env(:mdex, :parser)
+  @described if(@compiled, do: "`config :mdex, parser: #{inspect(@compiled)}`", else: "no `config :mdex, parser:`")
+  @key {__MODULE__, :parser}
 
   @spec parser() :: module()
   def parser do
-    case Application.get_env(:mdex, :parser) do
-      nil -> installed()
+    case :persistent_term.get(@key, nil) do
+      nil -> :global.trans({@key, self()}, &select_once/0, [node()])
       parser -> parser
     end
   end
 
-  @spec installed() :: module()
-  defp installed do
-    case :persistent_term.get(@installed_key, nil) do
-      nil -> :global.trans({@installed_key, self()}, &detect_once/0, [node()])
-      parser -> parser
-    end
-  end
-
-  @spec detect_once() :: module()
-  defp detect_once do
-    case :persistent_term.get(@installed_key, nil) do
+  @spec select_once() :: module()
+  defp select_once do
+    case :persistent_term.get(@key, nil) do
       nil ->
-        parser = detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure))
-        :persistent_term.put(@installed_key, parser)
+        Application.ensure_loaded(:mdex)
+        parser = select(Application.get_env(:mdex, :parser))
+        :persistent_term.put(@key, parser)
         parser
 
       parser ->
         parser
     end
   end
+
+  @spec select(module() | nil) :: module()
+  defp select(runtime) when runtime != @compiled do
+    raise """
+    MDEx read #{@described} at compile time, and the value is now #{inspect(runtime)}. \
+    Set the key in config/config.exs, not in config/runtime.exs.\
+    """
+  end
+
+  defp select(nil), do: detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure))
+  defp select(parser), do: parser
 
   @spec detect(boolean(), boolean()) :: module()
   defp detect(true, true) do
@@ -62,8 +68,4 @@ defmodule MDEx.ParserChoice do
     or set `config :mdex, parser: MyParser` in config/config.exs for another parser.
     """
   end
-
-  @doc false
-  @spec __reset__() :: boolean()
-  def __reset__, do: :persistent_term.erase(@installed_key)
 end

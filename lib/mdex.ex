@@ -66,23 +66,6 @@ defmodule MDEx do
   end
   ```
 
-  ### Parser
-
-  `parser:` selects the parser for one module. Its `~MD` sigils use that parser, and the module
-  gets `new/1`, `stream/2`, `parse_document/2`, `parse_fragment/2` and the `to_*` functions of
-  `MDEx`, all on that parser. A document created by its `new/1` keeps that parser in `MDEx`
-  and in every pipeline step.
-
-  ```elixir
-  defmodule MyApp.Help do
-    use MDEx, parser: MyParser
-
-    def page, do: ~MD[# Help]HTML
-  end
-
-  MyApp.Help.to_html!("# Help")
-  ```
-
   > #### HEEX modifier requirements {: .info}
   >
   > The `HEEX` modifier enforces `extension: [phoenix_heex: true]` and `render: [unsafe: true]`
@@ -123,120 +106,12 @@ defmodule MDEx do
 
   """
   defmacro __using__(opts \\ []) do
-    {parser, opts} = if Keyword.keyword?(opts), do: Keyword.pop(opts, :parser), else: {nil, opts}
-
     quote do
       require MDEx
       import MDEx.Sigil
       @__mdex_opts__ unquote(opts)
-      @__mdex_parser__ unquote(parser)
-      unquote(if parser, do: parser_functions())
     end
   end
-
-  @spec parser_functions() :: Macro.t()
-  defp parser_functions do
-    renderers =
-      for {name, input, return} <- [
-            {:to_html, quote(do: MDEx.source()), quote(do: String.t())},
-            {:to_xml, quote(do: MDEx.source()), quote(do: String.t())},
-            {:to_json, quote(do: MDEx.source()), quote(do: String.t())},
-            {:to_markdown, quote(do: MDEx.Document.t()), quote(do: String.t())},
-            {:to_slack, quote(do: MDEx.source()), quote(do: String.t())},
-            {:to_delta, quote(do: MDEx.source()), quote(do: [MDEx.DeltaConverter.delta_op()])}
-          ] do
-        bang = :"#{name}!"
-        internal = :"__#{name}__"
-
-        quote do
-          @doc "Same as `MDEx.#{unquote(name)}/2`, on `#{inspect(@__mdex_parser__)}`."
-          @spec unquote(name)(unquote(input), MDEx.Document.options()) :: {:ok, unquote(return)} | {:error, Exception.t()}
-          def unquote(name)(source, options \\ []), do: MDEx.unquote(internal)(source, options, @__mdex_parser__)
-
-          @doc "Same as `MDEx.#{unquote(bang)}/2`, on `#{inspect(@__mdex_parser__)}`."
-          @spec unquote(bang)(unquote(input), MDEx.Document.options()) :: unquote(return)
-          def unquote(bang)(source, options \\ []), do: MDEx.__unwrap__(MDEx.unquote(internal)(source, options, @__mdex_parser__))
-        end
-      end
-
-    quote do
-      @doc "Same as `MDEx.new/1`, on `#{inspect(@__mdex_parser__)}`."
-      @spec new(keyword()) :: MDEx.Document.t()
-      def new(options \\ []), do: MDEx.__new__(options, @__mdex_parser__)
-
-      @doc "Same as `MDEx.stream/2`, on `#{inspect(@__mdex_parser__)}`."
-      @spec stream(Enumerable.t(), MDEx.Document.options()) :: Enumerable.t()
-      def stream(chunks, options \\ []), do: MDEx.__stream__(chunks, options, @__mdex_parser__)
-
-      @doc "Same as `MDEx.parse_document/2`, on `#{inspect(@__mdex_parser__)}`."
-      @spec parse_document(String.t() | {:markdown, String.t()} | {:json, String.t()}, MDEx.Document.options()) ::
-              {:ok, MDEx.Document.t()} | {:error, Exception.t()}
-      def parse_document(source, options \\ []), do: MDEx.__parse_document__(source, options, @__mdex_parser__)
-
-      @doc "Same as `MDEx.parse_document!/2`, on `#{inspect(@__mdex_parser__)}`."
-      @spec parse_document!(String.t() | {:markdown, String.t()} | {:json, String.t()}, MDEx.Document.options()) ::
-              MDEx.Document.t()
-      def parse_document!(source, options \\ []),
-        do: MDEx.__unwrap__(MDEx.__parse_document__(source, options, @__mdex_parser__))
-
-      @doc "Same as `MDEx.parse_fragment/2`, on `#{inspect(@__mdex_parser__)}`."
-      @spec parse_fragment(String.t(), MDEx.Document.options()) :: {:ok, MDEx.Document.md_node()} | nil
-      def parse_fragment(markdown, options \\ []), do: MDEx.__parse_fragment__(markdown, options, @__mdex_parser__)
-
-      @doc "Same as `MDEx.parse_fragment!/2`, on `#{inspect(@__mdex_parser__)}`."
-      @spec parse_fragment!(String.t(), MDEx.Document.options()) :: MDEx.Document.md_node()
-      def parse_fragment!(markdown, options \\ []) do
-        case MDEx.__parse_fragment__(markdown, options, @__mdex_parser__) do
-          {:ok, fragment} -> fragment
-          nil -> raise %MDEx.InvalidInputError{found: markdown}
-        end
-      end
-
-      unquote_splicing(renderers)
-
-      defoverridable new: 0,
-                     new: 1,
-                     stream: 1,
-                     stream: 2,
-                     parse_document: 1,
-                     parse_document: 2,
-                     parse_document!: 1,
-                     parse_document!: 2,
-                     parse_fragment: 1,
-                     parse_fragment: 2,
-                     parse_fragment!: 1,
-                     parse_fragment!: 2,
-                     to_html: 1,
-                     to_html: 2,
-                     to_html!: 1,
-                     to_html!: 2,
-                     to_xml: 1,
-                     to_xml: 2,
-                     to_xml!: 1,
-                     to_xml!: 2,
-                     to_json: 1,
-                     to_json: 2,
-                     to_json!: 1,
-                     to_json!: 2,
-                     to_markdown: 1,
-                     to_markdown: 2,
-                     to_markdown!: 1,
-                     to_markdown!: 2,
-                     to_slack: 1,
-                     to_slack: 2,
-                     to_slack!: 1,
-                     to_slack!: 2,
-                     to_delta: 1,
-                     to_delta: 2,
-                     to_delta!: 1,
-                     to_delta!: 2
-    end
-  end
-
-  @doc false
-  @spec __unwrap__({:ok, result} | {:error, Exception.t()}) :: result when result: var
-  def __unwrap__({:ok, result}), do: result
-  def __unwrap__({:error, error}), do: raise(error)
 
   @typedoc """
   Input source document.
@@ -380,33 +255,25 @@ defmodule MDEx do
   """
   @spec parse_document(markdown :: String.t() | {:json, String.t()}, MDEx.Document.options()) :: {:ok, Document.t()} | {:error, any()}
   # TODO: support :xml :json :delta
-  def parse_document(source, options \\ []), do: __parse_document__(source, options, nil)
+  def parse_document(source, options \\ [])
 
-  @doc false
-  @spec __parse_document__(String.t() | {:markdown, String.t()} | {:json, String.t()}, Document.options(), module() | nil) ::
-          {:ok, Document.t()} | {:error, Exception.t()}
-  def __parse_document__(source, options, parser) when is_binary(source) and is_list(options) do
-    __parse_document__({:markdown, source}, options, parser)
+  def parse_document(source, options) when is_binary(source) and is_list(options) do
+    parse_document({:markdown, source}, options)
   end
 
-  def __parse_document__({:markdown, markdown}, [], parser) when is_binary(markdown) do
-    markdown |> new_document(parser) |> run_result()
+  def parse_document({:markdown, markdown}, []) when is_binary(markdown) do
+    markdown |> new_document() |> run_result()
   end
 
-  def __parse_document__({:markdown, markdown}, options, parser) when is_binary(markdown) and is_list(options) do
+  def parse_document({:markdown, markdown}, options) when is_binary(markdown) and is_list(options) do
     options = Keyword.put(options, :markdown, markdown)
-    options |> __new__(parser) |> run_result()
+    options |> MDEx.new() |> run_result()
   end
 
-  def __parse_document__({:json, json}, options, parser) when is_binary(json) and is_list(options) do
-    parse_json(json, options, parser)
-  end
-
-  @spec parse_json(String.t(), Document.options(), module() | nil) :: {:ok, Document.t()} | {:error, DecodeError.t()}
-  defp parse_json(json, options, parser) do
+  def parse_document({:json, json}, options) when is_binary(json) and is_list(options) do
     case Jason.decode(json, keys: :atoms!) do
       {:ok, decoded} ->
-        document = %{__new__(options, parser) | nodes: json_to_node(decoded).nodes}
+        document = %{MDEx.new(options) | nodes: json_to_node(decoded).nodes}
         {:ok, document}
 
       {:error, error} ->
@@ -521,12 +388,8 @@ defmodule MDEx do
 
   """
   @spec parse_fragment(String.t(), MDEx.Document.options()) :: {:ok, Document.md_node()} | nil
-  def parse_fragment(markdown, options \\ []) when is_binary(markdown), do: __parse_fragment__(markdown, options, nil)
-
-  @doc false
-  @spec __parse_fragment__(String.t(), Document.options(), module() | nil) :: {:ok, Document.md_node()} | nil
-  def __parse_fragment__(markdown, options, parser) when is_binary(markdown) do
-    case __parse_document__(markdown, options, parser) do
+  def parse_fragment(markdown, options \\ []) when is_binary(markdown) do
+    case parse_document(markdown, options) do
       {:ok, %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}} -> {:ok, node}
       {:ok, %Document{nodes: [node]}} -> {:ok, node}
       _ -> nil
@@ -590,29 +453,26 @@ defmodule MDEx do
           {:ok, String.t()}
           | {:error, MDEx.DecodeError.t()}
           | {:error, MDEx.InvalidInputError.t()}
-  def to_html(source, options \\ []), do: __to_html__(source, options, nil)
+  def to_html(source, options \\ [])
 
-  @doc false
-  @spec __to_html__(source(), Document.options(), module() | nil) ::
-          {:ok, String.t()} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def __to_html__(markdown, [], parser) when is_binary(markdown) do
-    markdown |> new_document(parser) |> __to_html__([], parser)
+  def to_html(markdown, []) when is_binary(markdown) do
+    markdown |> new_document() |> to_html([])
   end
 
-  def __to_html__(markdown, options, parser) when is_binary(markdown) and is_list(options) do
+  def to_html(markdown, options) when is_binary(markdown) and is_list(options) do
     {document, options} = Keyword.pop(options, :document, nil)
     markdown = document || markdown
 
-    __new__([markdown: markdown] ++ options, parser)
-    |> __to_html__([], parser)
+    MDEx.new([markdown: markdown] ++ options)
+    |> to_html()
   end
 
-  def __to_html__(%Document{} = document, options, parser) when is_list(options) do
-    document |> with_parser(parser) |> run_pipeline(options, :document_to_html, :markdown_to_html)
+  def to_html(%Document{} = document, options) when is_list(options) do
+    run_pipeline(document, options, :document_to_html, :markdown_to_html)
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
-    def __to_html__(%Phoenix.LiveView.Rendered{} = rendered, _options, _parser) do
+    def to_html(%Phoenix.LiveView.Rendered{} = rendered, _options) do
       {:ok,
        rendered
        |> Phoenix.HTML.html_escape()
@@ -620,11 +480,11 @@ defmodule MDEx do
     end
   end
 
-  def __to_html__(source, options, parser) do
+  def to_html(source, options) do
     if fragment?(source) do
       source
-      |> wrap(parser)
-      |> __to_html__(options, parser)
+      |> Document.wrap()
+      |> to_html(options)
     else
       {:error, %InvalidInputError{found: source}}
     end
@@ -855,30 +715,26 @@ defmodule MDEx do
           {:ok, String.t()}
           | {:error, MDEx.DecodeError.t()}
           | {:error, MDEx.InvalidInputError.t()}
-  def to_xml(source, options \\ []), do: __to_xml__(source, options, nil)
+  def to_xml(source, options \\ [])
 
-  @doc false
-  @spec __to_xml__(source(), Document.options(), module() | nil) ::
-          {:ok, String.t()} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def __to_xml__(markdown, options, parser) when is_binary(markdown) and is_list(options) do
+  def to_xml(markdown, options) when is_binary(markdown) and is_list(options) do
     {document, options} = Keyword.pop(options, :document, nil)
     markdown = document || markdown
-    document = Document.put_options(__new__([], parser), options)
-    parser = Document.parser(document)
+    document = Document.put_options(MDEx.new(), options)
 
     markdown
     |> maybe_auto_close(document)
-    |> parser.markdown_to_xml(__rust_options__(document.options, parser))
+    |> MDEx.ParserChoice.parser().markdown_to_xml(__rust_options__(document.options))
     |> maybe_trim()
   end
 
-  def __to_xml__(%Document{} = document, options, parser) when is_list(options) do
-    document |> with_parser(parser) |> run_pipeline(options, :document_to_xml)
+  def to_xml(%Document{} = document, options) when is_list(options) do
+    run_pipeline(document, options, :document_to_xml)
   end
 
-  def __to_xml__(source, options, parser) do
+  def to_xml(source, options) do
     if fragment?(source) do
-      __to_xml__(%Document{nodes: List.wrap(source), parser: parser}, options, parser)
+      to_xml(%Document{nodes: List.wrap(source)}, options)
     else
       {:error, %InvalidInputError{found: source}}
     end
@@ -934,29 +790,21 @@ defmodule MDEx do
           | {:error, MDEx.InvalidInputError.t()}
           | {:error, Jason.EncodeError.t()}
           | {:error, Exception.t()}
-  def to_json(source, options \\ []), do: __to_json__(source, options, nil)
+  def to_json(source, options \\ [])
 
-  @doc false
-  @spec __to_json__(source(), Document.options(), module() | nil) ::
-          {:ok, String.t()}
-          | {:error, MDEx.DecodeError.t()}
-          | {:error, MDEx.InvalidInputError.t()}
-          | {:error, Jason.EncodeError.t()}
-          | {:error, Exception.t()}
-  def __to_json__(source, options, parser) when is_binary(source) do
+  def to_json(source, options) when is_binary(source) do
     {_document_opt, options} = pop_deprecated_document_option(options)
 
-    with {:ok, document} <- __parse_document__(source, options, parser) do
+    with {:ok, document} <- parse_document(source, options) do
       Jason.encode(document)
     end
   end
 
-  def __to_json__(%Document{} = document, options, parser) do
+  def to_json(%Document{} = document, options) do
     {document_opt, options} = pop_deprecated_document_option(options)
 
     with {:ok, document} <-
            document
-           |> with_parser(parser)
            |> Document.put_options(options)
            |> maybe_apply_document_option(document_opt)
            |> run_result() do
@@ -967,11 +815,11 @@ defmodule MDEx do
     end
   end
 
-  def __to_json__(source, options, parser) do
+  def to_json(source, options) do
     if fragment?(source) do
       source
-      |> wrap(parser)
-      |> __to_json__(options, parser)
+      |> Document.wrap()
+      |> to_json(options)
     else
       {:error, %InvalidInputError{found: source}}
     end
@@ -1106,22 +954,19 @@ defmodule MDEx do
   """
   @spec to_delta(source(), keyword()) ::
           {:ok, [map()]} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def to_delta(source, options \\ []), do: __to_delta__(source, options, nil)
+  def to_delta(source, options \\ [])
 
-  @doc false
-  @spec __to_delta__(source(), keyword(), module() | nil) ::
-          {:ok, [map()]} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def __to_delta__(source, options, parser) when is_binary(source) and is_list(options) do
+  def to_delta(source, options) when is_binary(source) and is_list(options) do
     {_deprecated_document, options} = pop_deprecated_document_option(options)
 
     parse_options = Keyword.drop(options, [:custom_converters])
 
-    with {:ok, document} <- __parse_document__(source, parse_options, parser) do
-      __to_delta__(document, options, parser)
+    with {:ok, document} <- parse_document(source, parse_options) do
+      to_delta(document, options)
     end
   end
 
-  def __to_delta__(%Document{} = document, options, parser) when is_list(options) do
+  def to_delta(%Document{} = document, options) when is_list(options) do
     {document_opt, options} = pop_deprecated_document_option(options)
 
     validated_options =
@@ -1137,7 +982,6 @@ defmodule MDEx do
 
     with {:ok, document} <-
            document
-           |> with_parser(parser)
            |> Document.put_options(document_options)
            |> maybe_apply_document_option(document_opt)
            |> run_result() do
@@ -1148,11 +992,11 @@ defmodule MDEx do
     end
   end
 
-  def __to_delta__(source, options, parser) do
+  def to_delta(source, options) do
     if fragment?(source) do
       source
-      |> wrap(parser)
-      |> __to_delta__(options, parser)
+      |> Document.wrap()
+      |> to_delta(options)
     else
       {:error, %InvalidInputError{found: source}}
     end
@@ -1193,12 +1037,9 @@ defmodule MDEx do
   """
   @spec to_slack(source(), keyword()) ::
           {:ok, String.t()} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def to_slack(source, options \\ []), do: __to_slack__(source, options, nil)
+  def to_slack(source, options \\ [])
 
-  @doc false
-  @spec __to_slack__(source(), keyword(), module() | nil) ::
-          {:ok, String.t()} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
-  def __to_slack__(source, options, parser) when is_binary(source) and is_list(options) do
+  def to_slack(source, options) when is_binary(source) and is_list(options) do
     {_deprecated_document, options} = pop_deprecated_document_option(options)
 
     # Slack mrkdwn renders strikethrough as ~text~, so enable the GFM
@@ -1207,18 +1048,17 @@ defmodule MDEx do
     extension = Keyword.merge([strikethrough: true], options[:extension] || [])
     parse_options = Keyword.put(options, :extension, extension)
 
-    with {:ok, document} <- __parse_document__(source, parse_options, parser) do
-      __to_slack__(document, options, parser)
+    with {:ok, document} <- parse_document(source, parse_options) do
+      to_slack(document, options)
     end
   end
 
-  def __to_slack__(%Document{} = document, options, parser) when is_list(options) do
+  def to_slack(%Document{} = document, options) when is_list(options) do
     {document_opt, options} = pop_deprecated_document_option(options)
     unsafe = get_in(options, [:render, :unsafe]) || false
 
     with {:ok, document} <-
            document
-           |> with_parser(parser)
            |> Document.put_options(options)
            |> maybe_apply_document_option(document_opt)
            |> run_result() do
@@ -1226,11 +1066,11 @@ defmodule MDEx do
     end
   end
 
-  def __to_slack__(source, options, parser) do
+  def to_slack(source, options) do
     if fragment?(source) do
       source
-      |> wrap(parser)
-      |> __to_slack__(options, parser)
+      |> Document.wrap()
+      |> to_slack(options)
     else
       {:error, %InvalidInputError{found: source}}
     end
@@ -1257,12 +1097,8 @@ defmodule MDEx do
 
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
-  def to_markdown(%Document{} = document, options \\ []), do: __to_markdown__(document, options, nil)
-
-  @doc false
-  @spec __to_markdown__(Document.t(), Document.options(), module() | nil) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
-  def __to_markdown__(%Document{} = document, options, parser) do
-    document |> with_parser(parser) |> run_pipeline(options, :document_to_commonmark)
+  def to_markdown(%Document{} = document, options \\ []) do
+    run_pipeline(document, options, :document_to_commonmark)
   end
 
   @doc """
@@ -1394,20 +1230,18 @@ defmodule MDEx do
       |> Document.put_options(options)
       |> maybe_apply_document_option(document_opt)
 
-    parser = Document.parser(document)
-
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        parser
-        |> apply(markdown_converter, [markdown, __rust_options__(document.options, parser)])
+        MDEx.ParserChoice.parser()
+        |> apply(markdown_converter, [markdown, __rust_options__(document.options)])
         |> maybe_trim()
 
       :error ->
         with {:ok, document} <- run_result(document) do
           document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
 
-          parser
-          |> apply(converter, [document, __rust_options__(document.options, parser)])
+          MDEx.ParserChoice.parser()
+          |> apply(converter, [document, __rust_options__(document.options)])
           |> document_result(document)
         end
     end
@@ -1557,22 +1391,14 @@ defmodule MDEx do
   end
 
   # `MDEx.new(markdown: markdown)`, without its option handling.
-  @spec new_document(String.t(), module() | nil) :: Document.t()
-  defp new_document(markdown, parser), do: Document.put_markdown(default_document(parser), markdown)
+  defp new_document(markdown), do: Document.put_markdown(default_document(), markdown)
 
-  @spec with_parser(Document.t(), module() | nil) :: Document.t()
-  defp with_parser(%Document{parser: nil} = document, parser), do: %{document | parser: parser}
-  defp with_parser(document, _parser), do: document
-
-  @spec wrap(Document.md_node() | [Document.md_node()], module() | nil) :: Document.t()
-  defp wrap(nodes, parser), do: %{__new__([], parser) | nodes: List.wrap(nodes)}
-
-  @spec default_document(module() | nil) :: Document.t()
-  defp default_document(parser) do
-    case :persistent_term.get({__MODULE__, :default_document, parser}, nil) do
+  @spec default_document() :: MDEx.Document.t()
+  defp default_document do
+    case :persistent_term.get({__MODULE__, :default_document}, nil) do
       nil ->
-        document = Document.put_options(%MDEx.Document{parser: parser}, MDEx.Document.default_options())
-        :persistent_term.put({__MODULE__, :default_document, parser}, document)
+        document = Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
+        :persistent_term.put({__MODULE__, :default_document}, document)
         document
 
       document ->
@@ -1581,20 +1407,20 @@ defmodule MDEx do
   end
 
   @doc false
-  @spec __rust_options__(keyword(), module()) :: MDEx.Parser.options()
-  def __rust_options__(options, parser) do
-    if options === default_document(parser).options do
-      case :persistent_term.get({__MODULE__, :document_rust_options, parser}, nil) do
+  @spec __rust_options__(keyword()) :: MDEx.Parser.options()
+  def __rust_options__(options) do
+    if options === default_document().options do
+      case :persistent_term.get({__MODULE__, :document_rust_options}, nil) do
         nil ->
-          rust_options = Document.rust_options!(options, parser)
-          :persistent_term.put({__MODULE__, :document_rust_options, parser}, rust_options)
+          rust_options = Document.rust_options!(options)
+          :persistent_term.put({__MODULE__, :document_rust_options}, rust_options)
           rust_options
 
         rust_options ->
           rust_options
       end
     else
-      Document.rust_options!(options, parser)
+      Document.rust_options!(options)
     end
   end
 
@@ -1688,11 +1514,7 @@ defmodule MDEx do
   ```
   """
   @spec new(keyword()) :: Document.t()
-  def new(options \\ []), do: __new__(options, nil)
-
-  @doc false
-  @spec __new__(keyword(), module() | nil) :: Document.t()
-  def __new__(options, parser) do
+  def new(options \\ []) do
     if Keyword.has_key?(options, :streaming) do
       IO.warn("the :streaming option is deprecated; use :auto_close instead")
     end
@@ -1706,8 +1528,7 @@ defmodule MDEx do
       raise ArgumentError, ":markdown option must be a binary, got: #{inspect(markdown)}"
     end
 
-    parser
-    |> default_document()
+    default_document()
     |> Document.put_markdown(markdown)
     |> Document.put_options(options)
   end
@@ -1786,11 +1607,7 @@ defmodule MDEx do
 
   """
   @spec stream(Enumerable.t(), Document.options()) :: Enumerable.t()
-  def stream(chunks, options \\ []) when is_list(options), do: __stream__(chunks, options, nil)
-
-  @doc false
-  @spec __stream__(Enumerable.t(), Document.options(), module() | nil) :: Enumerable.t()
-  def __stream__(chunks, options, parser) when is_list(options) do
+  def stream(chunks, options \\ []) when is_list(options) do
     chunks
     |> Stream.transform(
       fn ->
@@ -1800,15 +1617,12 @@ defmodule MDEx do
         document =
           options
           |> Keyword.drop([:document, :markdown, :streaming])
-          |> __new__(parser)
-
-        parser = Document.parser(document)
+          |> new()
 
         %{
           document: document,
-          parser: parser,
           auto_close: auto_close,
-          rust_options: __rust_options__(document.options, parser),
+          rust_options: __rust_options__(document.options),
           source: "",
           utf8_suffix: "",
           ranges: [],
@@ -1848,7 +1662,7 @@ defmodule MDEx do
   defp finish_stream(%{source: ""} = state), do: {[], state}
 
   defp finish_stream(state) do
-    nodes = stream_parse_nodes!(state.source, state)
+    nodes = stream_parse_nodes!(state.source, state.rust_options)
     segment_nodes = stream_segment_nodes(state, nodes)
 
     changed_ids = stream_changed_ids(state.segment_nodes, segment_nodes)
@@ -1861,7 +1675,7 @@ defmodule MDEx do
     nodes =
       source
       |> stream_auto_close(state)
-      |> stream_parse_nodes!(state)
+      |> stream_parse_nodes!(state.rust_options)
 
     state = state |> Map.put(:source, source) |> stream_maybe_finalize_open(nodes)
     segment_nodes = stream_segment_nodes(state, nodes)
@@ -1878,8 +1692,8 @@ defmodule MDEx do
     MDEx.FragmentParser.complete(source, [preserve_pending_html: true, auto_close: state.auto_close] ++ options)
   end
 
-  defp stream_parse_nodes!(source, state) do
-    case state.parser.parse_document(source, state.rust_options) do
+  defp stream_parse_nodes!(source, rust_options) do
+    case MDEx.ParserChoice.parser().parse_document(source, rust_options) do
       {:ok, %{nodes: nodes}} -> nodes
       {:error, error} -> raise error
     end
