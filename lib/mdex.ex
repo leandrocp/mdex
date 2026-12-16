@@ -1282,22 +1282,18 @@ defmodule MDEx do
 
   @spec split_code_fence_info(info :: String.t() | nil) :: {language :: String.t(), metadata :: String.t()}
   defp split_code_fence_info(nil), do: {"", ""}
-  defp split_code_fence_info(info), do: info |> trim_fence_whitespace() |> split_fence_language(0)
+  defp split_code_fence_info(info), do: info |> trim_fence_whitespace() |> split_fence_language()
 
-  @spec split_fence_language(info :: String.t(), language_size :: non_neg_integer()) ::
+  @spec split_fence_language(info :: String.t()) :: {language :: String.t(), metadata :: String.t()}
+  defp split_fence_language(info), do: split_fence_language(info, info, 0)
+
+  @spec split_fence_language(rest :: String.t(), info :: String.t(), language_size :: non_neg_integer()) ::
           {language :: String.t(), metadata :: String.t()}
-  defp split_fence_language(info, size) do
-    case info do
-      <<language::binary-size(size), byte, metadata::binary>> when is_fence_whitespace(byte) ->
-        {language, trim_fence_whitespace(metadata)}
+  defp split_fence_language(<<byte, metadata::binary>>, info, size) when is_fence_whitespace(byte),
+    do: {binary_part(info, 0, size), trim_fence_whitespace(metadata)}
 
-      <<_language::binary-size(size), _byte, _rest::binary>> ->
-        split_fence_language(info, size + 1)
-
-      _ ->
-        {info, ""}
-    end
-  end
+  defp split_fence_language(<<_byte, rest::binary>>, info, size), do: split_fence_language(rest, info, size + 1)
+  defp split_fence_language(<<>>, info, _size), do: {info, ""}
 
   @spec trim_fence_whitespace(String.t()) :: String.t()
   defp trim_fence_whitespace(<<byte, rest::binary>>) when is_fence_whitespace(byte), do: trim_fence_whitespace(rest)
