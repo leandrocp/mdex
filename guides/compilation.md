@@ -1,6 +1,6 @@
 ### Pre-compilation
 
-MDEx uses the `:mdex_native` dependency for its Rust-backed Markdown parser, HTML sanitizer, and syntax highlighter. Precompiled binaries are available for these targets, so Rust is not required in the common case:
+When the application installs `:mdex_native`, MDEx uses it for its Rust-backed Markdown parser, HTML sanitizer, and syntax highlighter. Precompiled binaries are available for these targets, so Rust is not required in the common case:
 
 - `aarch64-apple-darwin`
 - `aarch64-unknown-linux-gnu`

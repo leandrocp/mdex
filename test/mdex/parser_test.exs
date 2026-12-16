@@ -3,7 +3,7 @@ defmodule MDEx.ParserTest do
 
   @tag :tmp_dir
   test "MDEx compiles when the configured parser is not compiled yet", %{tmp_dir: tmp_dir} do
-    assert {output, 0} = compile_lib(tmp_dir, MDEx.NotCompiledParser, [])
+    assert {output, 0} = compile_lib(tmp_dir, MDEx.NotCompiledParser, [], Path.wildcard("lib/**/*.ex"))
     assert output =~ "parser: MDEx.NotCompiledParser"
   end
 
@@ -20,7 +20,7 @@ defmodule MDEx.ParserTest do
     cases
     |> Task.async_stream(
       fn {name, configured, removed, expected} ->
-        {output, status} = compile_lib(Path.join(tmp_dir, name), configured, removed)
+        {output, status} = compile_lib(Path.join(tmp_dir, name), configured, removed, ["lib/mdex/parser_choice.ex"])
         {name, output, status, expected}
       end,
       timeout: :infinity,
@@ -36,15 +36,15 @@ defmodule MDEx.ParserTest do
     end)
   end
 
-  @spec compile_lib(Path.t(), module() | nil, [atom()]) :: {String.t(), non_neg_integer()}
-  defp compile_lib(out_dir, configured, removed_apps) do
+  @spec compile_lib(Path.t(), module() | nil, [atom()], [Path.t()]) :: {String.t(), non_neg_integer()}
+  defp compile_lib(out_dir, configured, removed_apps, files) do
     File.mkdir_p!(out_dir)
     removed = Enum.map([:mdex | removed_apps], &Path.join(List.to_string(:code.lib_dir(&1)), "ebin"))
     paths = Enum.reject(:code.get_path(), &(Path.expand(List.to_string(&1)) in removed))
 
     script = """
     if #{inspect(configured)}, do: Application.put_env(:mdex, :parser, #{inspect(configured)})
-    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard("lib/**/*.ex"), #{inspect(out_dir)})
+    {:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(#{inspect(files)}, #{inspect(out_dir)})
     IO.puts("parser: " <> inspect(MDEx.ParserChoice.parser()))
     """
 

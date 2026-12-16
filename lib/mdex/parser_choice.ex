@@ -13,7 +13,7 @@ defmodule MDEx.ParserChoice do
                IO.warn(
                  "mdex_native and mdex_pure are both dependencies, and MDEx uses mdex_native. " <>
                    "Set `config :mdex, parser: MDExPure` in config/config.exs to use mdex_pure, " <>
-                   "or remove one of them from your deps.",
+                   "or `config :mdex, parser: MDExNative` to keep mdex_native without this warning.",
                  []
                )
 

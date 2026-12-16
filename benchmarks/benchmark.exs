@@ -41,7 +41,7 @@ defmodule Bench.Spec do
         apps: [:mdex, :mdex_native],
         url: "https://hex.pm/packages/mdex",
         implementation: "Elixir on top of mdex_native (Rust NIF)",
-        deps: [{:mdex, path: @repo_root}, {:lumis_wasm_elixir, "~> 0.26"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, ">= 0.4.0"}, {:lumis_wasm_elixir, "~> 0.26"}],
         config: [mdex_native: [syntax_highlighter: :lumis]]
       },
       %{
@@ -50,7 +50,7 @@ defmodule Bench.Spec do
         url: "https://hex.pm/packages/mdex_native",
         implementation: "Rust NIF (comrak, ammonia, lumis)",
         # MDEx is installed to pass its exact options to the NIF.
-        deps: [{:mdex, path: @repo_root}, {:lumis_wasm_elixir, "~> 0.26"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, ">= 0.4.0"}, {:lumis_wasm_elixir, "~> 0.26"}],
         config: [mdex_native: [syntax_highlighter: :lumis]]
       },
       %{name: "cmark", apps: [:cmark], url: "https://hex.pm/packages/cmark", implementation: "C NIF (cmark)", deps: [{:cmark, "~> 0.10"}]},
