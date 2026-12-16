@@ -297,6 +297,7 @@ defmodule MDEx.Sigil do
       |> Path.join("*")
       |> Path.wildcard()
       |> Enum.filter(&File.regular?/1)
+      |> Enum.reject(&(&1 in Module.get_attribute(module, :external_resource)))
       |> Enum.each(&Module.put_attribute(module, :external_resource, &1))
     end
 

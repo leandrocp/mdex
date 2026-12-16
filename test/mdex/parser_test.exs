@@ -52,6 +52,7 @@ defmodule MDEx.ParserTest do
     defmodule MDEx.ParserTest.Tracked do
       import MDEx.Sigil
       def page, do: ~MD[# Page]HTML
+      def help, do: ~MD[# Help]HTML
       def resources, do: @external_resource
     end
     """
