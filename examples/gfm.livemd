@@ -5,7 +5,7 @@
 ```elixir
 Mix.install([
   {:mdex, "~> 0.16"},
-  {:mdex_native, "~> 0.5"},
+  {:mdex_native, "~> 0.4.1"},
   {:mdex_gfm, "~> 0.1"},
   {:lumis_wasm_elixir, "~> 0.26"},
   {:kino, "~> 0.16"},
@@ -38,7 +38,7 @@ markdown = """
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.5"}
+    {:mdex_native, "~> 0.4.1"}
   ]
 end
 ```

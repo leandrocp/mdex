@@ -6,7 +6,7 @@
 Mix.install([
   {:earmark, "~> 1.4"},
   {:mdex, "~> 0.16"},
-  {:mdex_native, "~> 0.5"},
+  {:mdex_native, "~> 0.4.1"},
   {:mdex_gfm, "~> 0.1"}
 ])
 ```
