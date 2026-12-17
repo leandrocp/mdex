@@ -1,83 +1,104 @@
-defmodule MDEx.ComrakConverterTest do
+defmodule MDEx.ParserTest do
   use ExUnit.Case
 
-  @nodes [
-    Sourcepos,
-    FrontMatter,
-    BlockQuote,
-    List,
-    ListItem,
-    DescriptionList,
-    DescriptionItem,
-    DescriptionTerm,
-    DescriptionDetails,
-    CodeBlock,
-    HtmlBlock,
-    Paragraph,
-    Heading,
-    ThematicBreak,
-    FootnoteDefinition,
-    FootnoteReference,
-    Table,
-    TableRow,
-    TableCell,
-    Text,
-    TaskItem,
-    SoftBreak,
-    LineBreak,
-    Code,
-    HtmlInline,
-    Raw,
-    Emph,
-    Strong,
-    Strikethrough,
-    Highlight,
-    Insert,
-    Superscript,
-    Link,
-    Image,
-    ShortCode,
-    Math,
-    MultilineBlockQuote,
-    Escaped,
-    WikiLink,
-    Underline,
-    Subscript,
-    SpoileredText,
-    Subtext,
-    EscapedTag,
-    Alert,
-    Callout,
-    CalloutTitle,
-    CommentInline,
-    MultilineComment,
-    BlockId,
-    LinkReferenceDefinition,
-    GridTable,
-    GridTableRow,
-    GridTableCell,
-    GridTableColumn,
-    MathBlock,
-    BlockDirective,
-    HeexBlock,
-    HeexInline
-  ]
+  @tag :tmp_dir
+  test "MDEx uses the parser key of each call, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
+    ebin = compile_lib(tmp_dir)
 
-  test "native nodes have the same fields as mdex nodes" do
-    for suffix <- @nodes do
-      mdex_fields = fields(Module.concat(MDEx, suffix))
-      native_fields = fields(Module.concat(MDExNative.Comrak, suffix))
+    stub = fn name ->
+      "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def markdown_to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
+    end
 
-      assert native_fields == mdex_fields, "field mismatch for #{inspect(suffix)}"
+    key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
+    call = "IO.puts(MDEx.to_html!(\"x\"))"
+
+    calls =
+      "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)"
+
+    third = [stub.("MDExNative"), stub.("MDExPure"), stub.("Third"), stub.("Other")]
+
+    cases = [
+      {"both", [], [stub.("MDExNative"), stub.("MDExPure"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, true},
+      {"native", [], [stub.("MDExNative"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, false},
+      {"pure", [], [stub.("MDExPure"), calls, call], {0, ["MDExPure/MDExPure", "MDExPure/MDExPure"]}, false},
+      {"none", [], [calls], {1, "MDEx needs a parser"}, false},
+      {"key", [], third ++ [key.("Third"), calls, call], {0, ["Third/Third", "Third/Third"]}, false},
+      {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
+      {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
+       {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
+      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false}
+    ]
+
+    for {name, erl, script, expected, warned} <- cases do
+      {output, status} = System.cmd("elixir", code_path(ebin) ++ erl ++ ["-e", Enum.join(script, "\n")], stderr_to_stdout: true)
+      {warnings, lines} = output |> String.split("\n", trim: true) |> Enum.split_with(&(&1 =~ "MDEx uses mdex_native"))
+
+      case expected do
+        {0, expected_lines} -> assert {status, lines} == {0, expected_lines}, "#{name}: #{output}"
+        {1, message} -> assert status == 1 and output =~ message, "#{name}: #{output}"
+      end
+
+      assert length(warnings) == if(warned, do: 1, else: 0), "#{name}: #{output}"
     end
   end
 
-  test "native document keeps only Comrak AST fields" do
-    assert fields(MDExNative.Comrak.Document) == [:nodes, :sourcepos]
-    assert fields(MDExNative.Comrak.Document) -- fields(MDEx.Document) == []
+  defmodule CompileEnvTracer do
+    @spec trace(tuple(), Macro.Env.t()) :: :ok
+    def trace({:compile_env, :mdex, [:parser], _return}, %Macro.Env{module: module}) do
+      send(self(), {:compile_env, module})
+      :ok
+    end
+
+    def trace(_event, _env), do: :ok
   end
 
-  test "Obsidian nodes survive parsing, JSON, native conversion, traversal, and rendering" do
+  test "a module with ~MD tracks the parser key and every file of the parser's ebin" do
+    source = """
+    defmodule MDEx.ParserTest.Tracked do
+      import MDEx.Sigil
+      def page, do: ~MD[# Page]HTML
+      def help, do: ~MD[# Help]HTML
+      def resources, do: @external_resource
+    end
+    """
+
+    tracers = Code.get_compiler_option(:tracers)
+    Code.put_compiler_option(:tracers, [CompileEnvTracer | tracers])
+
+    try do
+      Code.compile_string(source)
+    after
+      Code.put_compiler_option(:tracers, tracers)
+    end
+
+    ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
+    expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
+
+    assert_received {:compile_env, MDEx.ParserTest.Tracked}
+    assert Enum.sort(MDEx.ParserTest.Tracked.resources()) == expected
+    assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
+  end
+
+  @spec compile_lib(Path.t()) :: Path.t()
+  defp compile_lib(out_dir) do
+    script = "{:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard(\"lib/**/*.ex\"), #{inspect(out_dir)})"
+    assert {_output, 0} = System.cmd("elixir", code_path(nil) ++ ["-e", script], stderr_to_stdout: true)
+    File.cp!(Path.join([Mix.Project.app_path(), "ebin", "mdex.app"]), Path.join(out_dir, "mdex.app"))
+    out_dir
+  end
+
+  @spec code_path(Path.t() | nil) :: [String.t()]
+  defp code_path(ebin) do
+    app_ebin = Path.join(Mix.Project.app_path(), "ebin")
+
+    :code.get_path()
+    |> Enum.map(&List.to_string/1)
+    |> Enum.reject(&(Path.expand(&1) == app_ebin or String.ends_with?(&1, ["/mdex_native/ebin", "/mdex_pure/ebin"])))
+    |> Kernel.++(List.wrap(ebin))
+    |> Enum.flat_map(&["-pa", &1])
+  end
+
+  test "Obsidian nodes survive parsing, JSON, traversal, and rendering" do
     markdown = "> [!Custom|meta]- **Title**\n> A %%hidden%% ![[page|label]]\n\n%%\nblock comment\n%%\n"
     options = [extension: [ofm_callouts: true, ofm_comments: true, wikilinks_title_after_pipe: true]]
     document = MDEx.parse_document!(markdown, options)
@@ -93,9 +114,6 @@ defmodule MDEx.ComrakConverterTest do
     assert MDEx.Document.fragment?(callout)
     assert MDEx.Document.fragment?(%MDEx.CommentInline{})
     assert Enum.to_list(%MDEx.CommentInline{literal: "hidden"}) == [%MDEx.CommentInline{literal: "hidden"}]
-
-    native = MDEx.ComrakConverter.from_mdex(document)
-    assert MDEx.ComrakConverter.to_mdex(native).nodes == document.nodes
 
     json = MDEx.to_json!(document)
     decoded = MDEx.parse_document!({:json, json}, options)
@@ -120,30 +138,32 @@ defmodule MDEx.ComrakConverterTest do
   # Takes well over a millisecond to parse even in a release build, and holds far more than 1 KB.
   @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
+  @tag :budget
   test "the budget reaches every native parse; non-bang functions return the error" do
     budget = [budget: [parse_time: 1]]
     document = MDEx.new([markdown: @slow_markdown] ++ budget)
 
     for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDExNative.ParseTimeExceededError{parse_time: 1}} =
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
                apply(MDEx, function, [@slow_markdown, budget])
 
-      assert_raise MDExNative.ParseTimeExceededError, fn ->
+      assert_raise MDEx.ParseTimeExceededError, fn ->
         apply(MDEx, :"#{function}!", [@slow_markdown, budget])
       end
     end
 
     for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDExNative.ParseTimeExceededError{}} = apply(MDEx, function, [document])
+      assert {:error, %MDEx.ParseTimeExceededError{}} = apply(MDEx, function, [document])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDExNative.ParseTimeExceededError{}} = MDEx.Document.run(document)
+    assert {%MDEx.Document{halted: true}, %MDEx.ParseTimeExceededError{}} = MDEx.Document.run(document)
 
-    assert_raise MDExNative.ParseTimeExceededError, fn ->
+    assert_raise MDEx.ParseTimeExceededError, fn ->
       [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
     end
   end
 
+  @tag :budget
   test "a parse time of zero, nil, or a generous limit leaves the output unchanged" do
     html = MDEx.to_html!(@slow_markdown)
 
@@ -152,30 +172,32 @@ defmodule MDEx.ComrakConverterTest do
     end
   end
 
+  @tag :budget
   test "the memory budget reaches every native parse; non-bang functions return the error" do
     budget = [budget: [parse_memory: 1_000]]
     document = MDEx.new([markdown: @slow_markdown] ++ budget)
 
     for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDExNative.ParseMemoryExceededError{parse_memory: 1_000}} =
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
                apply(MDEx, function, [@slow_markdown, budget])
 
-      assert_raise MDExNative.ParseMemoryExceededError, fn ->
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
         apply(MDEx, :"#{function}!", [@slow_markdown, budget])
       end
     end
 
     for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDExNative.ParseMemoryExceededError{}} = apply(MDEx, function, [document])
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = apply(MDEx, function, [document])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDExNative.ParseMemoryExceededError{}} = MDEx.Document.run(document)
+    assert {%MDEx.Document{halted: true}, %MDEx.ParseMemoryExceededError{}} = MDEx.Document.run(document)
 
-    assert_raise MDExNative.ParseMemoryExceededError, fn ->
+    assert_raise MDEx.ParseMemoryExceededError, fn ->
       [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
     end
   end
 
+  @tag :budget
   test "a parse memory of zero, nil, or a generous limit leaves the output unchanged" do
     html = MDEx.to_html!(@slow_markdown)
 
@@ -184,7 +206,7 @@ defmodule MDEx.ComrakConverterTest do
     end
   end
 
-  test "grid tables, math blocks, and block IDs survive parsing, JSON, native conversion, traversal, and rendering" do
+  test "grid tables, math blocks, and block IDs survive parsing, JSON, traversal, and rendering" do
     markdown = "+-----+-----+\n| a   | *b* |\n+:====+====:+\n| c   | 中  |\n+-----+-----+\n\n$$\nx^2\n$$\n\nPara ^blk\n"
     options = [extension: [grid_table: true, math_dollars: true, math_dollars_block: true, ofm_block_ids: true], render: [grid_table_widths: true]]
     document = MDEx.parse_document!(markdown, options)
@@ -210,9 +232,6 @@ defmodule MDEx.ComrakConverterTest do
     assert MDEx.Document.fragment?(table)
     assert Enum.to_list(%MDEx.BlockId{name: "blk"}) == [%MDEx.BlockId{name: "blk"}]
 
-    native = MDEx.ComrakConverter.from_mdex(document)
-    assert MDEx.ComrakConverter.to_mdex(native).nodes == document.nodes
-
     decoded = MDEx.parse_document!({:json, MDEx.to_json!(document)}, options)
     assert decoded.nodes == document.nodes
     assert MDEx.to_xml!(decoded) =~ ~s(<grid_table alignments="left right" widths="5 5">)
@@ -227,7 +246,7 @@ defmodule MDEx.ComrakConverterTest do
     assert MDEx.to_html!(decoded) == html
   end
 
-  test "link reference definitions survive parsing, JSON, native conversion, and rendering" do
+  test "link reference definitions survive parsing, JSON, and rendering" do
     markdown = "[Foo  Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar] [a\\]b]\n"
     options = [parse: [leave_link_reference_definitions: true]]
     document = MDEx.parse_document!(markdown, options)
@@ -239,9 +258,6 @@ defmodule MDEx.ComrakConverterTest do
            ] = document.nodes
 
     assert [%MDEx.BlockQuote{nodes: []}, %MDEx.Paragraph{}] = MDEx.parse_document!(markdown).nodes
-
-    native = MDEx.ComrakConverter.from_mdex(document)
-    assert MDEx.ComrakConverter.to_mdex(native).nodes == document.nodes
 
     decoded = MDEx.parse_document!({:json, MDEx.to_json!(document)}, options)
     assert decoded.nodes == document.nodes
@@ -261,25 +277,9 @@ defmodule MDEx.ComrakConverterTest do
              ~s(<h1>Hi</h1>\n<pre><code class="language-text">x\n</code></pre>)
   end
 
-  test "converts native document structs to mdex structs" do
-    document = %MDExNative.Comrak.Document{
-      nodes: [
-        %MDExNative.Comrak.Heading{
-          nodes: [%MDExNative.Comrak.Text{literal: "Hello"}],
-          level: 1
-        }
-      ]
-    }
-
-    assert %MDEx.Document{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "Hello"}]}]} =
-             MDEx.ComrakConverter.to_mdex(document)
-  end
-
-  test "preserves escaped character children through MDEx conversion" do
+  test "preserves escaped character children through the parser" do
     options = [parse: [escaped_char_spans: true], render: [escaped_char_spans: true]]
-
-    native_document = MDExNative.Comrak.parse_document!(~S(\*escaped\*), options)
-    mdex_document = MDEx.ComrakConverter.to_mdex(native_document)
+    document = MDEx.parse_document!(~S(\*escaped\*), options)
 
     assert %MDEx.Document{
              nodes: [
@@ -291,89 +291,21 @@ defmodule MDEx.ComrakConverterTest do
                  ]
                }
              ]
-           } = mdex_document
+           } = document
 
-    rebuilt = MDEx.ComrakConverter.from_mdex(mdex_document)
-
-    assert MDExNative.Comrak.document_to_commonmark!(rebuilt, options) == "\\*escaped\\*\n"
-
-    assert MDExNative.Comrak.document_to_html!(rebuilt, options) ==
-             "<p><span data-escaped-char>*</span>escaped<span data-escaped-char>*</span></p>\n"
+    assert MDEx.to_markdown!(document) == "\\*escaped\\*"
+    assert MDEx.to_html!(document) == "<p><span data-escaped-char>*</span>escaped<span data-escaped-char>*</span></p>"
   end
 
-  test "defaults missing attrs to nil" do
-    native_code =
-      %MDExNative.Comrak.Code{literal: "elixir"}
-      |> Map.delete(:attrs)
+  @tag :syntax_highlight
+  test "a highlighter the parser package was built without returns MDEx.SyntaxHighlightError" do
+    markdown = "```elixir\n1\n```"
+    options = [syntax_highlight: [engine: :syntect]]
 
-    assert %MDEx.Code{literal: "elixir", attrs: nil} =
-             MDEx.ComrakConverter.to_mdex(native_code)
-  end
+    assert {:error, %MDEx.SyntaxHighlightError{message: "Syntect is not enabled." <> _}} = MDEx.to_html(markdown, options)
 
-  test "rebuilds structs when source and target fields differ" do
-    native_code =
-      %MDExNative.Comrak.Code{literal: "elixir"}
-      |> Map.delete(:attrs)
-      |> Map.put(:future_field, true)
-
-    assert %MDEx.Code{literal: "elixir", attrs: nil} =
-             MDEx.ComrakConverter.to_mdex(native_code)
-  end
-
-  test "converts mdex document structs to native structs" do
-    document = %MDEx.Document{
-      nodes: [
-        %MDEx.Paragraph{
-          nodes: [%MDEx.Code{literal: "elixir"}]
-        }
-      ]
-    }
-
-    native_document = MDEx.ComrakConverter.from_mdex(document)
-
-    assert %MDExNative.Comrak.Document{
-             nodes: [
-               %MDExNative.Comrak.Paragraph{nodes: [%MDExNative.Comrak.Code{literal: "elixir"}]}
-             ]
-           } = native_document
-
-    assert native_document |> Map.from_struct() |> Map.keys() |> Enum.sort() == [
-             :nodes,
-             :sourcepos
-           ]
-  end
-
-  test "raises on non-convertible structs" do
-    assert_raise ArgumentError, "cannot convert URI", fn ->
-      MDEx.ComrakConverter.to_mdex(%URI{path: "/"})
+    assert_raise MDEx.SyntaxHighlightError, fn ->
+      MDEx.to_html!(markdown, options)
     end
-  end
-
-  test "round-trips every struct MDExNative.Comrak defines" do
-    natives = native_structs()
-    refute Enum.empty?(natives)
-
-    for module <- natives do
-      ["MDExNative", "Comrak", suffix] = Module.split(module)
-      native = module.__struct__()
-      mdex = MDEx.ComrakConverter.to_mdex(native)
-
-      assert mdex.__struct__ == Module.concat(MDEx, suffix)
-      assert MDEx.ComrakConverter.from_mdex(mdex) == native
-    end
-  end
-
-  defp native_structs do
-    for module <- Application.spec(:mdex_native, :modules),
-        match?(["MDExNative", "Comrak", _suffix], Module.split(module)),
-        Code.ensure_loaded?(module) and function_exported?(module, :__struct__, 0),
-        do: module
-  end
-
-  defp fields(module) do
-    module.__struct__()
-    |> Map.from_struct()
-    |> Map.keys()
-    |> Enum.sort()
   end
 end

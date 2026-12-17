@@ -10,6 +10,7 @@ defmodule MDExTest do
     import: true,
     except: [
       :moduledoc,
+      safe_html: 2,
       to_json: 1,
       to_json: 2,
       to_json!: 1,
@@ -32,6 +33,7 @@ defmodule MDExTest do
   end
 
   describe "option handling" do
+    @tag :syntax_highlight
     test "inline syntax highlighting" do
       assert_output(
         ~S"""
@@ -46,6 +48,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "linked syntax highlighting" do
       assert_output(
         ~S"""
@@ -90,6 +93,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "custom syntax highlight theme" do
       assert_output(
         ~S"""
@@ -112,6 +116,7 @@ defmodule MDExTest do
       assert MDEx.to_html!("<script>hello</script>", render: [unsafe: true], sanitize: false) == "<script>hello</script>"
     end
 
+    @tag :sanitize
     test "sanitize with default options" do
       default_options = MDEx.Document.default_sanitize_options()
       assert MDEx.to_html!("<h1>test</h1>", render: [unsafe: true], sanitize: default_options) == "<h1>test</h1>"
@@ -183,6 +188,33 @@ defmodule MDExTest do
 
       assert MDEx.to_html!(%Document{nodes: [%MDEx.Paragraph{nodes: [image]}]}) ==
                ~s(<p><img src="https://elixir-lang.org/logo.png" alt="logo" /></p>)
+    end
+
+    test "renders a nested document in place of it" do
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Title"}]}
+      built = %{MDEx.new() | nodes: [heading, MDEx.parse_document!("A *nested* paragraph")]}
+
+      assert MDEx.to_html(built) == {:ok, "<h1>Title</h1>\n<p>A <em>nested</em> paragraph</p>"}
+      assert MDEx.to_markdown(built) == {:ok, "# Title\n\nA *nested* paragraph"}
+
+      assert MDEx.to_xml(built) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Title</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">A </text>\n      <emph>\n        <text xml:space=\"preserve\">nested</text>\n      </emph>\n      <text xml:space=\"preserve\"> paragraph</text>\n    </paragraph>\n  </document>\n</document>"}
+
+      replaced =
+        "# Intro\n\n```include\nsnippet\n```\n"
+        |> MDEx.parse_document!()
+        |> MDEx.traverse_and_update(fn
+          %MDEx.CodeBlock{info: "include"} -> MDEx.parse_document!("**included** text")
+          node -> node
+        end)
+
+      assert MDEx.to_html(replaced) == {:ok, "<h1>Intro</h1>\n<p><strong>included</strong> text</p>"}
+      assert MDEx.to_markdown(replaced) == {:ok, "# Intro\n\n**included** text"}
+
+      assert MDEx.to_xml(replaced) ==
+               {:ok,
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Intro</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <strong>\n        <text xml:space=\"preserve\">included</text>\n      </strong>\n      <text xml:space=\"preserve\"> text</text>\n    </paragraph>\n  </document>\n</document>"}
     end
 
     test "deprecated :document option still works" do
@@ -293,6 +325,7 @@ defmodule MDExTest do
                MDEx.to_heex!({:html, ~s[<.link href="https://elixir-lang.org">hello</.link>]}) |> MDEx.to_html!()
     end
 
+    @tag :syntax_highlight
     test "mixed content" do
       import Phoenix.Component
 
@@ -394,6 +427,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "with invalid lang" do
       assert_output(
         ~S"""
@@ -408,6 +442,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "without lang" do
       assert_output(
         ~S"""
@@ -424,6 +459,7 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_inline" do
+    @tag :syntax_highlight
     test "default options" do
       assert_output(
         ~S"""
@@ -438,6 +474,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "built-in theme" do
       assert_output(
         ~S"""
@@ -452,6 +489,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -466,6 +504,7 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis my-code-block")
     end
 
+    @tag :syntax_highlight
     test "with engine and opts" do
       {:ok, html} =
         MDEx.to_html(
@@ -483,6 +522,7 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis code-block-example")
     end
 
+    @tag :syntax_highlight
     test "with italic" do
       {:ok, html} =
         MDEx.to_html(
@@ -499,6 +539,7 @@ defmodule MDExTest do
       assert html =~ ~s(font-style: italic)
     end
 
+    @tag :syntax_highlight
     test "with include_highlights" do
       {:ok, html} =
         MDEx.to_html(
@@ -513,6 +554,7 @@ defmodule MDExTest do
       assert html =~ ~s(data-highlight=)
     end
 
+    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -535,6 +577,7 @@ defmodule MDExTest do
       refute html =~ ~s(style="display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #484f58;" data-line="3")
     end
 
+    @tag :syntax_highlight
     test "with highlight_lines custom style" do
       {:ok, html} =
         MDEx.to_html(
@@ -558,6 +601,7 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_linked" do
+    @tag :syntax_highlight
     test "default options" do
       assert_output(
         ~S"""
@@ -572,6 +616,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -586,6 +631,7 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis linked-code")
     end
 
+    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -606,6 +652,7 @@ defmodule MDExTest do
       refute html =~ ~s(class="l-line hl-line" data-line="3")
     end
 
+    @tag :syntax_highlight
     test "with highlight_lines range" do
       {:ok, html} =
         MDEx.to_html(
@@ -628,6 +675,7 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_multi_themes" do
+    @tag :syntax_highlight
     test "with themes" do
       {:ok, html} =
         MDEx.to_html(
@@ -643,6 +691,7 @@ defmodule MDExTest do
       assert html =~ ~s(--lumis-dark:#e6edf3)
     end
 
+    @tag :syntax_highlight
     test "preserves generated pre attributes" do
       {:ok, html} =
         MDEx.to_html(
@@ -660,6 +709,7 @@ defmodule MDExTest do
                ~r'<pre class="lumis lumis-themes (?:catppuccin_latte catppuccin_mocha|catppuccin_mocha catppuccin_latte)" style="color: light-dark\(#4c4f69, #cdd6f4\); background-color: light-dark\(#eff1f5, #1e1e2e\);">'
     end
 
+    @tag :syntax_highlight
     test "with default_theme" do
       {:ok, html} =
         MDEx.to_html(
@@ -677,6 +727,7 @@ defmodule MDExTest do
       assert html =~ ~s(color:#)
     end
 
+    @tag :syntax_highlight
     test "with css_variable_prefix" do
       {:ok, html} =
         MDEx.to_html(
@@ -694,6 +745,7 @@ defmodule MDExTest do
       assert html =~ ~s(--my-prefix-dark:)
     end
 
+    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -710,6 +762,7 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis lumis-themes multi-theme-code)
     end
 
+    @tag :syntax_highlight
     test "with italic" do
       {:ok, html} =
         MDEx.to_html(
@@ -727,6 +780,7 @@ defmodule MDExTest do
       assert html =~ ~s(font-style:)
     end
 
+    @tag :syntax_highlight
     test "with include_highlights" do
       {:ok, html} =
         MDEx.to_html(
@@ -743,6 +797,7 @@ defmodule MDExTest do
       assert html =~ ~s(data-highlight=)
     end
 
+    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -770,6 +825,7 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - inline code" do
+    @tag :syntax_highlight
     test "highlights a {:lang} suffix and removes it" do
       assert_output(
         ~S"""
@@ -782,6 +838,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "reads the language from attributes and keeps them" do
       assert_output(
         ~S"""
@@ -795,6 +852,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "puts every theme on the code with html_multi_themes" do
       {:ok, html} =
         MDEx.to_html("`:ok{:elixir}`",
@@ -807,6 +865,7 @@ defmodule MDExTest do
       refute html =~ "<pre"
     end
 
+    @tag :syntax_highlight
     test "renders an unknown language as plain text without the suffix" do
       assert_output(
         "`<x>{:notalang}`",
@@ -815,6 +874,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "leaves unmarked, nohighlight, and disabled inline code alone" do
       assert_output(
         "`:ok` `{:ok}` `:ok{:elixir}`{.nohighlight}",
@@ -1005,6 +1065,7 @@ defmodule MDExTest do
                "<p><b>test</b> &lt;b&gt;test2&lt;/b&gt;</p>"
     end
 
+    @tag :sanitize
     test "sanitize unsafe raw html" do
       sanitize_options = MDEx.Document.default_sanitize_options()
 
@@ -1020,6 +1081,7 @@ defmodule MDExTest do
                "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\"></a></p>"
     end
 
+    @tag :sanitize
     test "range of sanitize specifications" do
       input = ~s"""
       <h1 class="abc xyz" e="f" f="g" data-val="1" x-val="2" data-x="3">
@@ -1081,6 +1143,7 @@ defmodule MDExTest do
     end
 
     # https://github.com/leandrocp/mdex/issues/416
+    @tag :sanitize
     test "partial sanitize options apply on top of the defaults" do
       input = ~s"""
       [link](https://elixir-lang.org) *em*
@@ -1104,6 +1167,7 @@ defmodule MDExTest do
       assert MDEx.to_html!(input, options ++ [sanitize: []]) == MDEx.to_html!(input, options ++ [sanitize: defaults])
     end
 
+    @tag :sanitize
     test "default sanitize options keep highlighted line layout" do
       input = ~S"""
       ```elixir highlight_lines="1"
@@ -1128,11 +1192,13 @@ defmodule MDExTest do
                ~s(<span class="l-line" style="display:inline-block;width:100%;min-height:1lh;vertical-align:top;background-color:#3b4252" data-line="1">)
     end
 
+    @tag :sanitize
     test "explicit nil sanitize option overrides the default" do
       assert MDEx.to_html!("[link](https://elixir-lang.org)", sanitize: [link_rel: nil]) ==
                ~s(<p><a href="https://elixir-lang.org">link</a></p>)
     end
 
+    @tag :sanitize
     test "allowed_classes filters class on tags the defaults allow it on" do
       assert MDEx.to_html!(~s(<code class="language-elixir other" translate="no">:ok</code>),
                render: [unsafe: true],
@@ -1140,6 +1206,7 @@ defmodule MDExTest do
              ) == ~s(<p><code class="language-elixir" translate="no">:ok</code></p>)
     end
 
+    @tag :sanitize
     test "allowed rel attribute with link_rel nil" do
       assert MDEx.to_html!(~s(<a href="https://elixir-lang.org" rel="nofollow">link</a>),
                render: [unsafe: true],
@@ -1147,6 +1214,7 @@ defmodule MDExTest do
              ) == ~s(<p><a href="https://elixir-lang.org" rel="nofollow">link</a></p>)
     end
 
+    @tag :sanitize
     test "conflicting sanitization rules" do
       assert_output(
         ~S"""
@@ -1174,6 +1242,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :sanitize
     test "encode curly braces in inline code with sanitize enabled" do
       assert_output(
         ~S"""
@@ -1216,6 +1285,7 @@ defmodule MDExTest do
   end
 
   describe "safe html" do
+    @tag :sanitize
     test "sanitize" do
       assert MDEx.safe_html("<span>tag</span><script>console.log('hello')</script>",
                sanitize: MDEx.Document.default_sanitize_options(),
@@ -1223,6 +1293,7 @@ defmodule MDExTest do
              ) == "<span>tag</span>"
     end
 
+    @tag :sanitize
     test "sanitize nil uses the default options" do
       assert MDEx.safe_html("<script>x</script><b>y</b>",
                sanitize: nil,
@@ -1245,6 +1316,7 @@ defmodule MDExTest do
       end
     end
 
+    @tag :sanitize
     test "partial sanitize options apply on top of the defaults" do
       assert MDEx.safe_html(~s(<a href="https://elixir-lang.org">link</a><code class="language-elixir other">:ok</code>),
                sanitize: [allowed_classes: %{"code" => ["language-elixir"]}],
@@ -1266,6 +1338,7 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
+    @tag :sanitize
     test "enable all by default" do
       assert MDEx.safe_html(
                ~s|<span>{:example} <code class="lang-ex" data-foo="{:val}">{:ok, 'foo'}</code></span><script>console.log('hello')</script>|
@@ -1346,6 +1419,7 @@ defmodule MDExTest do
   end
 
   describe "html_inline: code block decorators" do
+    @tag :syntax_highlight
     test "pre_class" do
       assert_output(
         ~S"""
@@ -1361,6 +1435,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "theme" do
       assert_output(
         ~S"""
@@ -1376,6 +1451,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "include_highlights" do
       assert_output(
         ~S"""
@@ -1393,6 +1469,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines single line" do
       assert_output(
         ~S"""
@@ -1412,6 +1489,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines range" do
       assert_output(
         ~S"""
@@ -1435,6 +1513,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines_style custom" do
       assert_output(
         ~S"""
@@ -1454,6 +1533,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines_style theme" do
       assert_output(
         ~S"""
@@ -1469,6 +1549,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines_class" do
       assert_output(
         ~S"""
@@ -1488,6 +1569,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "all combined" do
       assert_output(
         ~S"""
@@ -1511,6 +1593,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "an unmatched quote does not drop the other decorators" do
       assert_output(
         ~S"""
@@ -1526,6 +1609,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "include_highlights=false turns off the formatter option" do
       assert_output(
         ~S"""
@@ -1543,6 +1627,7 @@ defmodule MDExTest do
   end
 
   describe "html_linked: code block decorators" do
+    @tag :syntax_highlight
     test "pre_class" do
       assert_output(
         ~S"""
@@ -1559,6 +1644,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines single line" do
       assert_output(
         ~S"""
@@ -1579,6 +1665,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines range" do
       assert_output(
         ~S"""
@@ -1603,6 +1690,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "highlight_lines_class" do
       assert_output(
         ~S"""
@@ -1623,6 +1711,7 @@ defmodule MDExTest do
       )
     end
 
+    @tag :syntax_highlight
     test "all combined" do
       assert_output(
         ~S"""
@@ -1728,7 +1817,7 @@ defmodule MDExTest do
     test "every entry point returns an error for invalid UTF-8" do
       for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
           options <- [[], [auto_close: true]] do
-        assert {:error, %MDExNative.InvalidInputError{reason: :invalid_utf8}} = apply(MDEx, fun, [<<255, ?a>>, options]),
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = apply(MDEx, fun, [<<255, ?a>>, options]),
                "#{fun} #{inspect(options)}"
       end
     end
@@ -1756,4 +1845,12 @@ defmodule MDExTest do
       end
     end
   end
+end
+
+defmodule MDExTest.SafeHTMLDoctest do
+  use ExUnit.Case, async: true
+
+  @moduletag :sanitize
+
+  doctest MDEx, import: true, only: [safe_html: 2]
 end

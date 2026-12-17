@@ -5,6 +5,8 @@ defmodule MDEx.StreamTest do
 
   alias MDEx.Document
 
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
   # alias MDEx.BlockQuote
   alias MDEx.Code
   alias MDEx.CodeBlock
@@ -2016,15 +2018,15 @@ defmodule MDEx.StreamTest do
   end
 
   defp trace_parser_calls(fun) do
-    Elixir.Code.ensure_loaded!(MDExNative.Comrak)
+    Elixir.Code.ensure_loaded!(@parser)
     tracee = self()
     tracer = spawn_link(fn -> collect_parser_calls([]) end)
 
     :erlang.trace(tracee, true, [:call, {:tracer, tracer}])
-    :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, true, [:local])
+    :erlang.trace_pattern({@parser, :parse_document, 2}, true, [:local])
 
     on_exit(fn ->
-      :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, false, [:local])
+      :erlang.trace_pattern({@parser, :parse_document, 2}, false, [:local])
       Process.exit(tracer, :kill)
     end)
 
@@ -2039,7 +2041,7 @@ defmodule MDEx.StreamTest do
 
   defp collect_parser_calls(calls) do
     receive do
-      {:trace, _pid, :call, {MDExNative.Comrak, name, _args}} ->
+      {:trace, _pid, :call, {@parser, name, _args}} ->
         collect_parser_calls([name | calls])
 
       {:get_calls, caller} ->

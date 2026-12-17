@@ -3,7 +3,9 @@ defmodule MDEx.DocumentTest do
   import MDEx.Sigil
   alias MDEx.Document
 
-  doctest MDEx.Document, import: true, except: [:moduledoc]
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
+  doctest MDEx.Document, import: true, except: [:moduledoc, sanitize_options: 0]
 
   @document ~MD"""
   # Languages
@@ -870,7 +872,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, 2} =
+              },
+              2} =
                MDEx.traverse_and_update(document, 0, fn
                  %MDEx.Code{literal: "elixir"} = node, acc ->
                    node = %{node | literal: "ex"}
@@ -921,7 +924,8 @@ defmodule MDEx.DocumentTest do
                     sourcepos: %MDEx.Sourcepos{start: {5, 1}, end: {5, 4}}
                   }
                 ]
-              }, :halted} =
+              },
+              :halted} =
                MDEx.traverse_and_update(document, :cont, fn
                  node, :halted ->
                    {node, :halted}
@@ -1530,8 +1534,25 @@ defmodule MDEx.DocumentTest do
 
       error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_extension_options(document, foo: 1) end
 
-      for key <- Keyword.keys(Document.default_extension_options()) do
+      # The deprecated :header_ids is MDEx's, so the parser package does not list it.
+      for key <- Keyword.keys(Document.default_extension_options()) -- [:header_ids] do
         assert error.message =~ "#{inspect(key)}," or error.message =~ "#{inspect(key)}]"
+      end
+    end
+
+    test "refuses a key given twice in any group, since MDEx reads the first and the parser package the last" do
+      for options <- [
+            [extension: [table: true, table: false]],
+            [parse: [smart: true, smart: false]],
+            [render: [unsafe: true, unsafe: false]]
+          ] do
+        assert_raise NimbleOptions.ValidationError, ~r/unknown options/, fn -> MDEx.new(options) end
+      end
+    end
+
+    test "refuses a header_ids that is not UTF-8", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, ~r/:header_ids option/, fn ->
+        Document.put_extension_options(document, header_ids: <<255>>)
       end
     end
 
@@ -1629,6 +1650,7 @@ defmodule MDEx.DocumentTest do
       assert sanitize.tag_attributes.set == tag_attributes
     end
 
+    @tag :sanitize
     test "filters CSS style properties by default and allows configuring filter_style_properties" do
       input =
         ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
@@ -1654,6 +1676,7 @@ defmodule MDEx.DocumentTest do
                "color: red; position: fixed; z-index: 9999"
     end
 
+    @tag :sanitize
     test "the default filter keeps the html_multi_themes CSS variables" do
       markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
 
@@ -1672,6 +1695,7 @@ defmodule MDEx.DocumentTest do
       assert html =~ ~s(<div style="color:red">x</div>)
     end
 
+    @tag :sanitize
     test "allowing the style tag turns the style property filter off" do
       html =
         MDEx.to_html!(~s|<style>p{color:red}</style><div style="position: fixed">hi</div>|,
@@ -1733,41 +1757,39 @@ defmodule MDEx.DocumentTest do
     test "converts legacy formatter options to lumis opts" do
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, theme: "github_light"}])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}])
     end
 
     test "preserves the MDEx theme for legacy html_inline formatter defaults" do
       options = Document.rust_options!(syntax_highlight: [formatter: :html_inline])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}])
 
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, pre_class: "code"}])
 
-      assert options.syntax_highlight == [
-               engine: :lumis,
-               opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}]
-             ]
+      assert options.syntax_highlight ==
+               parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}])
     end
 
     test "allows theme-less html_inline output through explicit Lumis opts" do
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: [formatter: :html_inline]])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: :html_inline]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: :html_inline])
     end
 
-    test "passes lumis opts to mdex_native unconverted" do
+    test "passes lumis opts to the parser package unconverted" do
       opts = [formatter: {:html_inline, theme: "github_light", pre_class: "code-block-example"}]
 
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: opts])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: opts]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: opts)
     end
 
-    test "passes syntect opts to mdex_native unconverted" do
+    test "passes syntect opts to the parser package unconverted" do
       options =
         Document.rust_options!(syntax_highlight: [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]])
 
-      assert options.syntax_highlight == [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :syntect, opts: [theme: "Catppuccin Macchiato"])
     end
 
     test "does not support legacy formatter syntax with syntect" do
@@ -2375,4 +2397,18 @@ defmodule MDEx.DocumentTest do
       refute options[:extension][:strikethrough]
     end
   end
+
+  # What the parser package keeps of the `:syntax_highlight` that MDEx sends it.
+  defp parser_syntax_highlight(options) do
+    {:ok, validated} = @parser.validate_options(syntax_highlight: options)
+    validated.syntax_highlight
+  end
+end
+
+defmodule MDEx.DocumentTest.SanitizeOptionsDoctest do
+  use ExUnit.Case, async: true
+
+  @moduletag :sanitize
+
+  doctest MDEx.Document, import: true, only: [sanitize_options: 0]
 end

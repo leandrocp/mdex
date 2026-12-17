@@ -33,12 +33,10 @@ defmodule MDEx do
              |> Enum.fetch!(1)
              |> Kernel.<>(@inner_moduledoc)
 
-  alias MDEx.ComrakConverter
   alias MDEx.DecodeError
   alias MDEx.Document
   alias MDEx.InvalidInputError
   alias MDEx.SlackConverter
-  alias MDExNative.Comrak
 
   import MDEx.Document, only: [fragment?: 1]
 
@@ -470,7 +468,7 @@ defmodule MDEx do
   end
 
   def to_html(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, &Comrak.document_to_html/2, &Comrak.markdown_to_html/2)
+    run_pipeline(document, options, :document_to_html, :markdown_to_html)
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -723,15 +721,16 @@ defmodule MDEx do
     {document, options} = Keyword.pop(options, :document, nil)
     markdown = document || markdown
     document = Document.put_options(MDEx.new(), options)
+    parser = MDEx.ParserChoice.parser()
 
     markdown
     |> maybe_auto_close(document)
-    |> Comrak.markdown_to_xml(__rust_options__(document.options))
+    |> parser.markdown_to_xml(__rust_options__(document.options, parser))
     |> maybe_trim()
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, &Comrak.document_to_xml/2)
+    run_pipeline(document, options, :document_to_xml)
   end
 
   def to_xml(source, options) do
@@ -1100,7 +1099,7 @@ defmodule MDEx do
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
   def to_markdown(%Document{} = document, options \\ []) do
-    run_pipeline(document, options, &Comrak.document_to_commonmark/2)
+    run_pipeline(document, options, :document_to_commonmark)
   end
 
   @doc """
@@ -1222,6 +1221,8 @@ defmodule MDEx do
     end
   end
 
+  @spec run_pipeline(Document.t(), Document.options(), atom(), atom() | nil) ::
+          {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
   defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
     {document_opt, options} = pop_deprecated_document_option(options)
 
@@ -1230,24 +1231,26 @@ defmodule MDEx do
       |> Document.put_options(options)
       |> maybe_apply_document_option(document_opt)
 
+    parser = MDEx.ParserChoice.parser()
+
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        markdown
-        |> markdown_converter.(__rust_options__(document.options))
+        parser
+        |> apply(markdown_converter, [markdown, __rust_options__(document.options, parser)])
         |> maybe_trim()
 
       :error ->
         with {:ok, document} <- run_result(document) do
-          document
-          |> apply_codefence_renderers_to_document(document.options[:codefence_renderers])
-          |> ComrakConverter.from_mdex()
-          |> converter.(__rust_options__(document.options))
+          document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
+
+          parser
+          |> apply(converter, [document, __rust_options__(document.options, parser)])
           |> document_result(document)
         end
     end
   end
 
-  defp document_result({:error, %MDExNative.InvalidInputError{}}, document), do: {:error, %DecodeError{document: document}}
+  defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
   defp document_result(result, _document), do: maybe_trim(result)
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
@@ -1277,8 +1280,29 @@ defmodule MDEx do
     update_codefence_nodes(document, renderers)
   end
 
+  defguardp is_fence_whitespace(byte) when byte in ~c" \t\n\v\f\r"
+
+  @spec split_code_fence_info(info :: String.t() | nil) :: {language :: String.t(), metadata :: String.t()}
+  defp split_code_fence_info(nil), do: {"", ""}
+  defp split_code_fence_info(info), do: info |> trim_fence_whitespace() |> split_fence_language()
+
+  @spec split_fence_language(info :: String.t()) :: {language :: String.t(), metadata :: String.t()}
+  defp split_fence_language(info), do: split_fence_language(info, info, 0)
+
+  @spec split_fence_language(rest :: String.t(), info :: String.t(), language_size :: non_neg_integer()) ::
+          {language :: String.t(), metadata :: String.t()}
+  defp split_fence_language(<<byte, metadata::binary>>, info, size) when is_fence_whitespace(byte),
+    do: {binary_part(info, 0, size), trim_fence_whitespace(metadata)}
+
+  defp split_fence_language(<<_byte, rest::binary>>, info, size), do: split_fence_language(rest, info, size + 1)
+  defp split_fence_language(<<>>, info, _size), do: {info, ""}
+
+  @spec trim_fence_whitespace(String.t()) :: String.t()
+  defp trim_fence_whitespace(<<byte, rest::binary>>) when is_fence_whitespace(byte), do: trim_fence_whitespace(rest)
+  defp trim_fence_whitespace(info), do: info
+
   defp update_codefence_nodes(%MDEx.CodeBlock{info: info, literal: code, nodes: nodes, sourcepos: sourcepos} = node, renderers) do
-    %{language: lang, metadata: meta} = MDExNative.Comrak.parse_code_fence_info(info)
+    {lang, meta} = split_code_fence_info(info)
 
     case Map.get(renderers, lang) do
       nil -> %{node | nodes: update_codefence_nodes(nodes, renderers)}
@@ -1354,7 +1378,7 @@ defmodule MDEx do
     escape_content = opt(options, [:escape, :content], true)
     escape_curly_braces_in_code = opt(options, [:escape, :curly_braces_in_code], true)
 
-    MDExNative.Ammonia.safe_html(
+    MDEx.ParserChoice.parser().safe_html(
       unsafe_html,
       sanitize: sanitize,
       escape_content: escape_content,
@@ -1369,20 +1393,38 @@ defmodule MDEx do
     end
   end
 
-  @document Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
-  @document_rust_options Document.rust_options!(@document.options)
-
   # `MDEx.new(markdown: markdown)`, without its option handling.
-  defp new_document(markdown), do: Document.put_markdown(@document, markdown)
+  defp new_document(markdown), do: Document.put_markdown(default_document(), markdown)
 
-  # Documents built by `MDEx.new/1` without options share the options term of the
-  # `@document` literal, so `===` is a pointer check for the common case and its
-  # NIF options are precomputed.
+  @spec default_document() :: MDEx.Document.t()
+  defp default_document do
+    case :persistent_term.get({__MODULE__, :default_document}, nil) do
+      nil ->
+        document = Document.put_options(%MDEx.Document{}, MDEx.Document.default_options())
+        :persistent_term.put({__MODULE__, :default_document}, document)
+        document
+
+      document ->
+        document
+    end
+  end
+
   @doc false
-  def __rust_options__(options) do
-    if options === @document.options,
-      do: @document_rust_options,
-      else: Document.rust_options!(options)
+  @spec __rust_options__(keyword(), module()) :: MDEx.Parser.options()
+  def __rust_options__(options, parser) do
+    if options === default_document().options do
+      case :persistent_term.get({__MODULE__, :document_rust_options, parser}, nil) do
+        nil ->
+          rust_options = Document.rust_options!(options, parser)
+          :persistent_term.put({__MODULE__, :document_rust_options, parser}, rust_options)
+          rust_options
+
+        rust_options ->
+          rust_options
+      end
+    else
+      Document.rust_options!(options, parser)
+    end
   end
 
   @typedoc """
@@ -1489,7 +1531,7 @@ defmodule MDEx do
       raise ArgumentError, ":markdown option must be a binary, got: #{inspect(markdown)}"
     end
 
-    @document
+    default_document()
     |> Document.put_markdown(markdown)
     |> Document.put_options(options)
   end
@@ -1580,10 +1622,13 @@ defmodule MDEx do
           |> Keyword.drop([:document, :markdown, :streaming])
           |> new()
 
+        parser = MDEx.ParserChoice.parser()
+
         %{
           document: document,
+          parser: parser,
           auto_close: auto_close,
-          rust_options: __rust_options__(document.options),
+          rust_options: __rust_options__(document.options, parser),
           source: "",
           utf8_suffix: "",
           ranges: [],
@@ -1623,7 +1668,7 @@ defmodule MDEx do
   defp finish_stream(%{source: ""} = state), do: {[], state}
 
   defp finish_stream(state) do
-    nodes = stream_parse_nodes!(state.source, state.rust_options)
+    nodes = stream_parse_nodes!(state.source, state)
     segment_nodes = stream_segment_nodes(state, nodes)
 
     changed_ids = stream_changed_ids(state.segment_nodes, segment_nodes)
@@ -1636,7 +1681,7 @@ defmodule MDEx do
     nodes =
       source
       |> stream_auto_close(state)
-      |> stream_parse_nodes!(state.rust_options)
+      |> stream_parse_nodes!(state)
 
     state = state |> Map.put(:source, source) |> stream_maybe_finalize_open(nodes)
     segment_nodes = stream_segment_nodes(state, nodes)
@@ -1653,9 +1698,15 @@ defmodule MDEx do
     MDEx.FragmentParser.complete(source, [preserve_pending_html: true, auto_close: state.auto_close] ++ options)
   end
 
-  defp stream_parse_nodes!(source, rust_options) do
-    case Comrak.parse_document(source, rust_options) do
-      {:ok, %{nodes: native_nodes}} -> ComrakConverter.to_mdex(native_nodes)
+  @spec stream_parse_nodes!(String.t(), %{
+          required(:parser) => module(),
+          required(:rust_options) => MDEx.Parser.options(),
+          optional(atom()) => map() | list() | String.t() | boolean() | integer() | MDEx.Document.t()
+        }) ::
+          [MDEx.Document.md_node()]
+  defp stream_parse_nodes!(source, %{parser: parser, rust_options: rust_options}) do
+    case parser.parse_document(source, rust_options) do
+      {:ok, %{nodes: nodes}} -> nodes
       {:error, error} -> raise error
     end
   end
@@ -1825,7 +1876,7 @@ defmodule MDEx do
       "你好世界"
   """
   @spec anchorize(String.t()) :: String.t()
-  def anchorize(text), do: Comrak.anchorize(text)
+  def anchorize(text), do: MDEx.ParserChoice.parser().anchorize(text)
 
   # TODO: remove in v1.0
   defp pop_deprecated_document_option(options) do
