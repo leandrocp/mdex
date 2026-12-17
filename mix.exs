@@ -205,7 +205,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, ">= 0.4.0"}
+      {:mdex_native, "0.4.0"}
     end
   end
 
