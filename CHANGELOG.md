@@ -2,7 +2,7 @@
 
 ### Breaking Changes
 
-- `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and `:found` holds at most the first 64 bytes of the input as a string: the Markdown for `:invalid_utf8` and `:invalid_fragment`, and the `inspect/2` text of the input for `:invalid_type`. Its message is one line. To migrate, match on `:reason` instead of comparing `:found` with the input.
+- `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
 - Require mdex_native 0.4.0. When a conversion passes mdex_native an option it refuses, such as a negative `width` or a `header_ids` that is not valid UTF-8, the conversion function returns `{:error, %NimbleOptions.ValidationError{}}` and the bang function raises it, where both raised `ArgumentError`. A conversion that never calls mdex_native, such as `MDEx.to_delta("", render: [width: -1])`, still returns `{:ok, []}`. To migrate, pass valid options.
 
 ### Dependencies
