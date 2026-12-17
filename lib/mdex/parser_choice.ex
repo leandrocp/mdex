@@ -66,18 +66,30 @@ defmodule MDEx.ParserChoice do
 
   @spec implemented!(module()) :: module()
   defp implemented!(parser) do
-    if function_exported?(parser, :validate_options, 1) or
-         (match?({:module, _}, Code.ensure_loaded(parser)) and function_exported?(parser, :validate_options, 1)) do
-      parser
-    else
-      raise """
-      #{inspect(parser)} does not export validate_options/1, so it does not implement MDEx.Parser.
-      MDEx 0.16 needs mdex_native 0.4.1 or later. Set it in your deps:
+    cond do
+      function_exported?(parser, :validate_options, 1) ->
+        parser
 
-          {:mdex_native, "~> 0.4.1"}
+      not match?({:module, _}, Code.ensure_loaded(parser)) ->
+        raise """
+        #{inspect(parser)} is not available. The project being compiled must list the package that defines it in the deps of its mix.exs.
+        """
 
-      and run `mix deps.update mdex_native`.
-      """
+      function_exported?(parser, :validate_options, 1) ->
+        parser
+
+      parser == MDExNative ->
+        raise """
+        MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.
+        MDEx 0.16 needs mdex_native 0.4.1 or later. Set it in your deps:
+
+            {:mdex_native, "~> 0.4.1"}
+
+        and run `mix deps.update mdex_native`.
+        """
+
+      true ->
+        raise "#{inspect(parser)} does not implement MDEx.Parser: it does not export validate_options/1."
     end
   end
 end
