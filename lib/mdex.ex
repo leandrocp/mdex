@@ -721,10 +721,11 @@ defmodule MDEx do
     {document, options} = Keyword.pop(options, :document, nil)
     markdown = document || markdown
     document = Document.put_options(MDEx.new(), options)
+    parser = MDEx.ParserChoice.parser()
 
     markdown
     |> maybe_auto_close(document)
-    |> MDEx.ParserChoice.parser().markdown_to_xml(__rust_options__(document.options))
+    |> parser.markdown_to_xml(__rust_options__(document.options, parser))
     |> maybe_trim()
   end
 
@@ -1230,18 +1231,20 @@ defmodule MDEx do
       |> Document.put_options(options)
       |> maybe_apply_document_option(document_opt)
 
+    parser = MDEx.ParserChoice.parser()
+
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        MDEx.ParserChoice.parser()
-        |> apply(markdown_converter, [markdown, __rust_options__(document.options)])
+        parser
+        |> apply(markdown_converter, [markdown, __rust_options__(document.options, parser)])
         |> maybe_trim()
 
       :error ->
         with {:ok, document} <- run_result(document) do
           document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
 
-          MDEx.ParserChoice.parser()
-          |> apply(converter, [document, __rust_options__(document.options)])
+          parser
+          |> apply(converter, [document, __rust_options__(document.options, parser)])
           |> document_result(document)
         end
     end
@@ -1407,20 +1410,20 @@ defmodule MDEx do
   end
 
   @doc false
-  @spec __rust_options__(keyword()) :: MDEx.Parser.options()
-  def __rust_options__(options) do
+  @spec __rust_options__(keyword(), module()) :: MDEx.Parser.options()
+  def __rust_options__(options, parser) do
     if options === default_document().options do
-      case :persistent_term.get({__MODULE__, :document_rust_options}, nil) do
+      case :persistent_term.get({__MODULE__, :document_rust_options, parser}, nil) do
         nil ->
-          rust_options = Document.rust_options!(options)
-          :persistent_term.put({__MODULE__, :document_rust_options}, rust_options)
+          rust_options = Document.rust_options!(options, parser)
+          :persistent_term.put({__MODULE__, :document_rust_options, parser}, rust_options)
           rust_options
 
         rust_options ->
           rust_options
       end
     else
-      Document.rust_options!(options)
+      Document.rust_options!(options, parser)
     end
   end
 
@@ -1619,10 +1622,13 @@ defmodule MDEx do
           |> Keyword.drop([:document, :markdown, :streaming])
           |> new()
 
+        parser = MDEx.ParserChoice.parser()
+
         %{
           document: document,
+          parser: parser,
           auto_close: auto_close,
-          rust_options: __rust_options__(document.options),
+          rust_options: __rust_options__(document.options, parser),
           source: "",
           utf8_suffix: "",
           ranges: [],
@@ -1662,7 +1668,7 @@ defmodule MDEx do
   defp finish_stream(%{source: ""} = state), do: {[], state}
 
   defp finish_stream(state) do
-    nodes = stream_parse_nodes!(state.source, state.rust_options)
+    nodes = stream_parse_nodes!(state.source, state)
     segment_nodes = stream_segment_nodes(state, nodes)
 
     changed_ids = stream_changed_ids(state.segment_nodes, segment_nodes)
@@ -1675,7 +1681,7 @@ defmodule MDEx do
     nodes =
       source
       |> stream_auto_close(state)
-      |> stream_parse_nodes!(state.rust_options)
+      |> stream_parse_nodes!(state)
 
     state = state |> Map.put(:source, source) |> stream_maybe_finalize_open(nodes)
     segment_nodes = stream_segment_nodes(state, nodes)
@@ -1692,8 +1698,14 @@ defmodule MDEx do
     MDEx.FragmentParser.complete(source, [preserve_pending_html: true, auto_close: state.auto_close] ++ options)
   end
 
-  defp stream_parse_nodes!(source, rust_options) do
-    case MDEx.ParserChoice.parser().parse_document(source, rust_options) do
+  @spec stream_parse_nodes!(String.t(), %{
+          required(:parser) => module(),
+          required(:rust_options) => MDEx.Parser.options(),
+          optional(atom()) => map() | list() | String.t() | boolean() | integer() | MDEx.Document.t()
+        }) ::
+          [MDEx.Document.md_node()]
+  defp stream_parse_nodes!(source, %{parser: parser, rust_options: rust_options}) do
+    case parser.parse_document(source, rust_options) do
       {:ok, %{nodes: nodes}} -> nodes
       {:error, error} -> raise error
     end

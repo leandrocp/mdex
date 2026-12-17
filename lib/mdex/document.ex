@@ -2118,7 +2118,9 @@ defmodule MDEx.Document do
         {buffer, document}
       end
 
-    case MDEx.ParserChoice.parser().parse_document(buffer, MDEx.__rust_options__(document.options)) do
+    parser = MDEx.ParserChoice.parser()
+
+    case parser.parse_document(buffer, MDEx.__rust_options__(document.options, parser)) do
       {:ok, %{nodes: nodes}} -> %{document | nodes: nodes, buffer: []}
       {:error, error} -> halt(document, error)
     end
@@ -2127,7 +2129,9 @@ defmodule MDEx.Document do
   defp render_existing_nodes(document) do
     nodes_only = %{document | buffer: [], current_steps: [], steps: []}
 
-    case MDEx.ParserChoice.parser().document_to_commonmark(nodes_only, MDEx.__rust_options__(document.options)) do
+    parser = MDEx.ParserChoice.parser()
+
+    case parser.document_to_commonmark(nodes_only, MDEx.__rust_options__(document.options, parser)) do
       {:ok, markdown} -> {:ok, markdown}
       {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
@@ -2572,10 +2576,10 @@ defmodule MDEx.Document do
   # The `%Options{}` struct of the parser package, built from MDEx's defaults and
   # `options`. A group left at its default list is sent empty, so the package
   # checks only the options given.
-  @spec rust_options!(Keyword.t()) :: MDEx.Parser.options()
-  def rust_options!(options) do
+  @spec rust_options!(Keyword.t(), module()) :: MDEx.Parser.options()
+  def rust_options!(options, parser \\ MDEx.ParserChoice.parser()) do
     validated =
-      MDEx.ParserChoice.parser().validate_options(
+      parser.validate_options(
         extension: [{:inline_code_attributes, true} | extension_options(Keyword.get(options, :extension, []))],
         parse: [{:relaxed_autolinks, true} | parse_options(Keyword.get(options, :parse, []))],
         render: render_options(Keyword.get(options, :render, [])),

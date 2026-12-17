@@ -27,7 +27,7 @@ defmodule MDEx.MixProject do
     ]
   end
 
-  defp elixirc_paths(env) when env in [:test, :test_pure], do: ["lib", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
   def cli do
@@ -193,13 +193,13 @@ defmodule MDEx.MixProject do
       {:nimble_parsec, "~> 1.0"},
       {:jason, "~> 1.0"},
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
-      {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test, :test_pure]},
-      {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test, :test_pure]},
+      {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
+      {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
       {:ex_doc, ">= 0.0.0", only: :docs},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:floki, "~> 0.35", only: [:test, :test_pure]},
-      {:stream_data, "~> 1.0", only: [:test, :test_pure]},
-      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "parser-proof", only: :test_pure}
+      {:floki, "~> 0.35", only: :test},
+      {:stream_data, "~> 1.0", only: :test},
+      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "parser-proof", only: :test}
     ]
   end
 
@@ -213,9 +213,9 @@ defmodule MDEx.MixProject do
 
   defp mdex_native_dep do
     if path = System.get_env("MDEX_NATIVE_PATH") do
-      {:mdex_native, path: path, only: [:dev, :test, :test_pure]}
+      {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, ">= 0.4.0", only: [:dev, :test, :test_pure]}
+      {:mdex_native, ">= 0.4.0", only: [:dev, :test]}
     end
   end
 

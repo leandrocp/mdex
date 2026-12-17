@@ -82,7 +82,7 @@ Without `config :mdex, parser:`, MDEx uses the parser installed by the applicati
 config :mdex, parser: MyParser
 ```
 
-The key belongs in `config/config.exs` or a file it imports, never in `config/runtime.exs`. MDEx reads it at compile time, and a different value at runtime raises an error.
+Set the key in `config/config.exs` or a file it imports. Function calls and `~MD` sigils use it, and Mix compiles the sigils again when it changes. A key set only in `config/runtime.exs` changes the parser of function calls, but `~MD` sigils compile before Mix reads `config/runtime.exs`, so they use the installed mdex_native or mdex_pure. An application with `~MD` sets the key in `config/config.exs`. When `config/runtime.exs` sets a different value, a release of that application stops at start with Elixir's error that the application `:mdex` has a different value set for key `:parser`.
 
 Or use [Igniter](https://hexdocs.pm/igniter):
 

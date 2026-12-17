@@ -2,38 +2,43 @@ defmodule MDEx.ParserTest do
   use ExUnit.Case
 
   @tag :tmp_dir
-  test "MDEx reads the key at compile time, else uses the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
-    stub = fn name -> "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{}}; def markdown_to_html(_, _), do: {:ok, #{inspect(name)}})" end
-    put_key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
-    unset = compile_lib(Path.join(tmp_dir, "unset"), [])
-    third = compile_lib(Path.join(tmp_dir, "third"), [put_key.("Third")])
+  test "MDEx uses the parser key of each call, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
+    ebin = compile_lib(tmp_dir)
+
+    stub = fn name ->
+      "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def markdown_to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
+    end
+
+    key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
+    call = "IO.puts(MDEx.to_html!(\"x\"))"
+
+    calls =
+      "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)"
+
+    third = [stub.("MDExNative"), stub.("MDExPure"), stub.("Third"), stub.("Other")]
 
     cases = [
-      {"both", unset, [stub.("MDExNative"), stub.("MDExPure")], {0, "MDExNative", true}},
-      {"native", unset, [stub.("MDExNative")], {0, "MDExNative", false}},
-      {"pure", unset, [stub.("MDExPure")], {0, "MDExPure", false}},
-      {"none", unset, [], {1, "MDEx needs a parser", false}},
-      {"key", third, [stub.("MDExNative"), stub.("MDExPure"), stub.("Third"), put_key.("Third")], {0, "Third", false}},
-      {"runtime key", unset, [stub.("MDExNative"), stub.("Third"), put_key.("Third")],
-       {1,
-        "MDEx read no `config :mdex, parser:` at compile time, and the value is now Third. Set the key in config/config.exs, not in config/runtime.exs.",
-        false}},
-      {"runtime change", third, [stub.("Third"), stub.("Other"), put_key.("Other")],
-       {1, "MDEx read `config :mdex, parser: Third` at compile time, and the value is now Other.", false}}
+      {"both", [], [stub.("MDExNative"), stub.("MDExPure"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, true},
+      {"native", [], [stub.("MDExNative"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, false},
+      {"pure", [], [stub.("MDExPure"), calls, call], {0, ["MDExPure/MDExPure", "MDExPure/MDExPure"]}, false},
+      {"none", [], [calls], {1, "MDEx needs a parser"}, false},
+      {"key", [], third ++ [key.("Third"), calls, call], {0, ["Third/Third", "Third/Third"]}, false},
+      {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
+      {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
+       {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
+      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false}
     ]
 
-    calls = [
-      "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)",
-      "IO.puts(MDEx.to_html!(\"x\"))"
-    ]
+    for {name, erl, script, expected, warned} <- cases do
+      {output, status} = System.cmd("elixir", code_path(ebin) ++ erl ++ ["-e", Enum.join(script, "\n")], stderr_to_stdout: true)
+      {warnings, lines} = output |> String.split("\n", trim: true) |> Enum.split_with(&(&1 =~ "MDEx uses mdex_native"))
 
-    for {name, ebin, setup, {expected_status, expected_output, warned}} <- cases do
-      {output, status} = System.cmd("elixir", code_path(ebin) ++ ["-e", Enum.join(setup ++ calls, "\n")], stderr_to_stdout: true)
+      case expected do
+        {0, expected_lines} -> assert {status, lines} == {0, expected_lines}, "#{name}: #{output}"
+        {1, message} -> assert status == 1 and output =~ message, "#{name}: #{output}"
+      end
 
-      assert status == expected_status, "#{name}: #{output}"
-      lines = String.split(output, "\n")
-      assert if(status == 0, do: Enum.count(lines, &(&1 == expected_output)) == 2, else: output =~ expected_output), "#{name}: #{output}"
-      assert length(String.split(output, "MDEx uses mdex_native")) == if(warned, do: 2, else: 1), "#{name}: #{output}"
+      assert length(warnings) == if(warned, do: 1, else: 0), "#{name}: #{output}"
     end
   end
 
@@ -74,11 +79,11 @@ defmodule MDEx.ParserTest do
     assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
   end
 
-  @spec compile_lib(Path.t(), [String.t()]) :: Path.t()
-  defp compile_lib(out_dir, setup) do
-    File.mkdir_p!(out_dir)
-    script = Enum.join(setup ++ ["{:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard(\"lib/**/*.ex\"), #{inspect(out_dir)})"], "\n")
+  @spec compile_lib(Path.t()) :: Path.t()
+  defp compile_lib(out_dir) do
+    script = "{:ok, _, _} = Kernel.ParallelCompiler.compile_to_path(Path.wildcard(\"lib/**/*.ex\"), #{inspect(out_dir)})"
     assert {_output, 0} = System.cmd("elixir", code_path(nil) ++ ["-e", script], stderr_to_stdout: true)
+    File.cp!(Path.join([Mix.Project.app_path(), "ebin", "mdex.app"]), Path.join(out_dir, "mdex.app"))
     out_dir
   end
 
