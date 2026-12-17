@@ -159,7 +159,7 @@ defmodule MDEx.FeaturesFuzzTest do
         codefence_renderers: %{"custom" => renderer}
       ]
 
-      expected_info = MDExNative.Comrak.parse_code_fence_info(info)
+      expected_info = MDExNative.parse_code_fence_info(info)
       expected_metadata = expected_info.metadata
       expected_code = code <> "\n"
       expected_html = ~s(<output data-custom="true">#{Base.encode64(expected_code)}</output>)
