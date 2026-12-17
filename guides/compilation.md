@@ -1,6 +1,6 @@
 ### Pre-compilation
 
-MDEx uses the `:mdex_native` dependency for its Rust-backed Markdown parser, HTML sanitizer, and syntax highlighter. Precompiled binaries are available for these targets, so Rust is not required in the common case:
+When the application installs `:mdex_native`, MDEx uses it for its Rust-backed Markdown parser, HTML sanitizer, and syntax highlighter. Precompiled binaries are available for these targets, so Rust is not required in the common case:
 
 - `aarch64-apple-darwin`
 - `aarch64-unknown-linux-gnu`
@@ -95,3 +95,23 @@ you can use legacy artifacts by adding the following configuration to your `conf
 ```elixir
 config :mdex_native, use_legacy_artifacts: true
 ```
+
+### Libraries that use `~MD`
+
+A `~MD` sigil parses its Markdown when its module compiles, so a parser must be loaded then. A library that uses `~MD` lists both parsers as optional dependencies in its own `mix.exs`, so the parser of the application compiles before the library:
+
+```elixir
+def deps do
+  [
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5", optional: true},
+    {:mdex_pure, "~> 0.1", optional: true}
+  ]
+end
+```
+
+With a third-party parser, the application sets `config :mdex, parser: MyParser`, and the library lists that parser as an optional dependency too, so `mix deps.compile my_library --force` finds it.
+
+Set the key in `config/config.exs` or a file it imports. Function calls and `~MD` sigils use it, and Mix compiles the sigils again when it changes. A key set only in `config/runtime.exs` changes the parser of function calls, but `~MD` sigils compile before Mix reads `config/runtime.exs`, so they use the installed mdex_native or mdex_pure. An application with `~MD` sets the key in `config/config.exs`. When `config/runtime.exs` sets a different value, a release of that application stops at start with Elixir's error that the application `:mdex` has a different value set for key `:parser`. Under `mix run`, `mix phx.server` or `mix test`, the same two files give no error: `~MD` sigils use the value from `config/config.exs`, and function calls use the value from `config/runtime.exs`.
+
+A sigil keeps the output of the parser in its compiled module. Mix compiles every `~MD` sigil again, in the application and in its libraries, when `config :mdex, parser:` changes and when `mix deps.update` changes any module of the parser. When the application replaces one parser package with another, run `mix deps.clean --unused`: it removes the old package from `_build`, and Mix then compiles the sigils of the application and of its libraries again. One change needs a forced compile: an application without the key that adds a second first-party parser, such as mdex_native next to mdex_pure. Calls move to mdex_native, and its sigils keep the output of mdex_pure. Set the key, which compiles them again, or run `mix compile --force` and `mix deps.compile my_library --force` for each library that uses `~MD`.
