@@ -1817,7 +1817,7 @@ defmodule MDExTest do
     test "every entry point returns an error for invalid UTF-8" do
       for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
           options <- [[], [auto_close: true]] do
-        assert {:error, %MDEx.InvalidInputError{found: <<255, ?a>>}} = apply(MDEx, fun, [<<255, ?a>>, options]),
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = apply(MDEx, fun, [<<255, ?a>>, options]),
                "#{fun} #{inspect(options)}"
       end
     end

@@ -2,26 +2,24 @@ defmodule MDEx.ErrorsTest do
   use ExUnit.Case, async: true
 
   describe "InvalidInputError" do
-    test "raises with custom message" do
-      error = %MDEx.InvalidInputError{found: :invalid}
+    test "an input of the wrong type shows its inspected text" do
+      {:error, error} = MDEx.to_html(:invalid)
 
-      assert Exception.message(error) =~ "expected either a Markdown string or a MDEx.Document struct"
-      assert Exception.message(error) =~ ":invalid"
+      assert error == MDEx.InvalidInputError.exception(reason: :invalid_type, found: :invalid)
+      assert Exception.message(error) == "expected either a Markdown string or a MDEx.Document struct, got: :invalid"
     end
 
-    test "says Markdown that is not valid UTF-8 is not valid UTF-8" do
-      message = Exception.message(%MDEx.InvalidInputError{found: <<97, 255, 98>>})
+    test "Markdown that is not valid UTF-8 shows its first bytes" do
+      {:error, error} = MDEx.to_html(<<97, 255, 98>>)
 
-      assert message =~ "Markdown is not valid UTF-8"
-      assert message =~ "<<97, 255, 98>>"
-      refute message =~ "expected either"
+      assert %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<97, 255, 98>>} = error
+      assert Exception.message(error) == "Markdown is not valid UTF-8, starts with: <<97, 255, 98>>"
     end
 
-    test "keeps the message for a valid string" do
-      message = Exception.message(%MDEx.InvalidInputError{found: "a\n\nb"})
+    test "Markdown that is not one fragment raises with :invalid_fragment" do
+      error = assert_raise MDEx.InvalidInputError, fn -> MDEx.parse_fragment!("a\n\nb") end
 
-      assert message =~ "expected either a Markdown string or a MDEx.Document struct"
-      refute message =~ "UTF-8"
+      assert %MDEx.InvalidInputError{reason: :invalid_fragment, found: "a\n\nb"} = error
     end
   end
 
