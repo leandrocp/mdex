@@ -105,7 +105,7 @@ def deps do
   [
     {:mdex, "~> 0.16"},
     {:mdex_native, "~> 0.5", optional: true},
-    {:mdex_pure, "~> 0.1", optional: true}
+    {:mdex_pure, "~> 0.1.0", optional: true}
   ]
 end
 ```
