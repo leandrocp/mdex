@@ -1,6 +1,8 @@
 defmodule MDEx.ParserTest do
   use ExUnit.Case
 
+  alias MDEx.ParserTest.Tracked
+
   @tag :tmp_dir
   test "MDEx uses the parser key of each call, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
     ebin = compile_lib(tmp_dir)
@@ -74,8 +76,8 @@ defmodule MDEx.ParserTest do
     ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
     expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
 
-    assert_received {:compile_env, MDEx.ParserTest.Tracked}
-    assert Enum.sort(MDEx.ParserTest.Tracked.resources()) == expected
+    assert_received {:compile_env, Tracked}
+    assert Enum.sort(Tracked.resources()) == expected
     assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
   end
 
