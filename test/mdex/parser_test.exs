@@ -33,6 +33,8 @@ defmodule MDEx.ParserTest do
       {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
        {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
       {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false},
+      {"missing app env", ["--erl", "-mdex parser 'Elixir.Missing'"], [call], {1, ["Missing is not available", "deps of its mix.exs"], "mdex_native"},
+       false},
       {"old native", [], [old.("MDExNative"), call], {1, old_message}, false},
       {"old native and pure", [], [old.("MDExNative"), stub.("MDExPure"), call], {1, old_message}, true},
       {"old key", [], [old.("Third"), key.("Third"), call], {1, ["Third does not implement MDEx.Parser"], "mdex_native"}, false},
