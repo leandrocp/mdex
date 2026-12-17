@@ -11,6 +11,12 @@ defmodule MDEx.ParserTest do
       "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def markdown_to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
     end
 
+    old = fn name -> "defmodule #{name}, do: (def markdown_to_html(_, _), do: {:ok, \"old\"})" end
+
+    old_message = fn name ->
+      ["#{name} does not export validate_options/1", ~s({:mdex_native, "~> 0.4.1"}), "mix deps.update mdex_native"]
+    end
+
     key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
     call = "IO.puts(MDEx.to_html!(\"x\"))"
 
@@ -28,7 +34,10 @@ defmodule MDEx.ParserTest do
       {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
       {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
        {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
-      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false}
+      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false},
+      {"old native", [], [old.("MDExNative"), call], {1, old_message.("MDExNative")}, false},
+      {"old native and pure", [], [old.("MDExNative"), stub.("MDExPure"), call], {1, old_message.("MDExNative")}, true},
+      {"old key", [], [old.("Third"), key.("Third"), call], {1, old_message.("Third")}, false}
     ]
 
     for {name, erl, script, expected, warned} <- cases do
@@ -37,7 +46,7 @@ defmodule MDEx.ParserTest do
 
       case expected do
         {0, expected_lines} -> assert {status, lines} == {0, expected_lines}, "#{name}: #{output}"
-        {1, message} -> assert status == 1 and output =~ message, "#{name}: #{output}"
+        {1, messages} -> assert status == 1 and Enum.all?(List.wrap(messages), &(output =~ &1)), "#{name}: #{output}"
       end
 
       assert length(warnings) == if(warned, do: 1, else: 0), "#{name}: #{output}"
