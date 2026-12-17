@@ -198,7 +198,8 @@ defmodule MDEx.MixProject do
       {:ex_doc, ">= 0.0.0", only: :docs},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
-      {:stream_data, "~> 1.0", only: :test}
+      {:stream_data, "~> 1.0", only: :test},
+      {:mdex_pure, github: "leandrocp/mdex_pure", only: :test}
     ]
   end
 
