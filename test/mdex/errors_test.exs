@@ -17,12 +17,12 @@ defmodule MDEx.ErrorsTest do
     end
 
     test "a parse result passed as the input gives a short one-line message" do
-      {:error, error} = MDEx.to_html(MDEx.parse_document(String.duplicate("# Title\\n\\ntext\\n\\n", 200)))
+      {:error, error} = MDEx.to_html(MDEx.parse_document(String.duplicate("# Title\n\ntext\n\n", 200)))
 
       assert %MDEx.InvalidInputError{reason: :invalid_type} = error
       assert String.starts_with?(error.found, "{:ok, %{")
       assert byte_size(error.found) <= 64
-      refute Exception.message(error) =~ "\\n"
+      refute Exception.message(error) =~ "\n"
     end
 
     test "Markdown that is not one fragment raises with :invalid_fragment" do
