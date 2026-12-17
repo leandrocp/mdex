@@ -199,7 +199,7 @@ defmodule MDEx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
       {:stream_data, "~> 1.0", only: :test},
-      {:mdex_pure, github: "leandrocp/mdex_pure", only: :test}
+      mdex_pure_dep()
     ]
   end
 
@@ -208,6 +208,14 @@ defmodule MDEx.MixProject do
       {:mdex_core, path: path}
     else
       {:mdex_core, github: "leandrocp/mdex_core"}
+    end
+  end
+
+  defp mdex_pure_dep do
+    if path = System.get_env("MDEX_PURE_PATH") do
+      {:mdex_pure, path: path, only: :test}
+    else
+      {:mdex_pure, github: "leandrocp/mdex_pure", only: :test}
     end
   end
 
