@@ -2,6 +2,7 @@
 
 ### Breaking Changes
 
+- MDEx 0.16.0 needs `{:mdex_native, "~> 0.4.1"}` or `{:mdex_pure, "~> 0.1"}`. To migrate, update mdex_native with `mix deps.update mdex_native`, or add mdex_pure.
 - `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and `:found` holds at most the first 64 bytes of the input as a string: the Markdown for `:invalid_utf8` and `:invalid_fragment`, and the `inspect/2` text of the input for `:invalid_type`. Its message is one line. To migrate, match on `:reason` instead of comparing `:found` with the input.
 - `extension`, `parse` and `render` options that are strings which are not valid UTF-8, or a negative `width` or `ol_width`, raise `NimbleOptions.ValidationError` from `MDEx.new/1` and the `put_*_options` functions. To migrate, pass valid UTF-8 and a width of `0` or more.
 - An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
