@@ -9,7 +9,7 @@ defmodule MDExFuzzTest do
 
   @moduletag timeout: 2_000
 
-  @known_errors [MDEx.InvalidInputError, MDEx.DecodeError, MDExNative.InvalidInputError]
+  @known_errors [MDEx.InvalidInputError, MDEx.DecodeError]
 
   @flags [
     extension: ~w(alerts autolink block_directive cjk_friendly_emphasis description_lists footnotes greentext grid_table highlight
