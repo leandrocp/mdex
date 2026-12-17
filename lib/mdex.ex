@@ -410,7 +410,7 @@ defmodule MDEx do
   def parse_fragment!(markdown, options \\ []) when is_binary(markdown) do
     case parse_fragment(markdown, options) do
       {:ok, fragment} -> fragment
-      _ -> raise %InvalidInputError{found: markdown}
+      _ -> raise InvalidInputError, reason: :invalid_fragment, found: markdown
     end
   end
 
@@ -488,7 +488,7 @@ defmodule MDEx do
       |> Document.wrap()
       |> to_html(options)
     else
-      {:error, %InvalidInputError{found: source}}
+      {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
 
@@ -738,7 +738,7 @@ defmodule MDEx do
     if fragment?(source) do
       to_xml(%Document{nodes: List.wrap(source)}, options)
     else
-      {:error, %InvalidInputError{found: source}}
+      {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
 
@@ -823,7 +823,7 @@ defmodule MDEx do
       |> Document.wrap()
       |> to_json(options)
     else
-      {:error, %InvalidInputError{found: source}}
+      {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
 
@@ -1000,7 +1000,7 @@ defmodule MDEx do
       |> Document.wrap()
       |> to_delta(options)
     else
-      {:error, %InvalidInputError{found: source}}
+      {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
 
@@ -1074,7 +1074,7 @@ defmodule MDEx do
       |> Document.wrap()
       |> to_slack(options)
     else
-      {:error, %InvalidInputError{found: source}}
+      {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
   end
 
