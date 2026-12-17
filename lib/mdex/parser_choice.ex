@@ -7,7 +7,7 @@ defmodule MDEx.ParserChoice do
   def parser do
     case Application.get_env(:mdex, :parser) do
       nil -> installed()
-      parser -> parser
+      parser -> implemented!(parser)
     end
   end
 
@@ -24,7 +24,7 @@ defmodule MDEx.ParserChoice do
   defp detect_once do
     case :persistent_term.get(@key, nil) do
       nil ->
-        parser = detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure))
+        parser = implemented!(detect(Code.ensure_loaded?(MDExNative), Code.ensure_loaded?(MDExPure)))
         :persistent_term.put(@key, parser)
         parser
 
@@ -57,10 +57,27 @@ defmodule MDEx.ParserChoice do
     raise """
     MDEx needs a parser. Add one of them to your deps:
 
-        {:mdex_native, "~> 0.5"}
+        {:mdex_native, "~> 0.4.1"}
         {:mdex_pure, "~> 0.1"}
 
     or set `config :mdex, parser: MyParser` in config/config.exs for another parser.
     """
+  end
+
+  @spec implemented!(module()) :: module()
+  defp implemented!(parser) do
+    if function_exported?(parser, :validate_options, 1) or
+         (match?({:module, _}, Code.ensure_loaded(parser)) and function_exported?(parser, :validate_options, 1)) do
+      parser
+    else
+      raise """
+      #{inspect(parser)} does not export validate_options/1, so it does not implement MDEx.Parser.
+      MDEx 0.16 needs mdex_native 0.4.1 or later. Set it in your deps:
+
+          {:mdex_native, "~> 0.4.1"}
+
+      and run `mix deps.update mdex_native`.
+      """
+    end
   end
 end
