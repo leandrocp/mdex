@@ -505,7 +505,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_html(options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -763,7 +763,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> to_xml(%Document{nodes: List.wrap(source)}, options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -850,7 +850,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_json(options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -1005,7 +1005,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_delta(options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -1104,7 +1104,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_slack(options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -1346,7 +1346,12 @@ defmodule MDEx do
   @spec invalid_source(InvalidInputError.input(), Document.options() | InvalidInputError.input()) ::
           {:error, NimbleOptions.ValidationError.t() | InvalidInputError.t()}
   defp invalid_source(source, options) do
-    with :ok <- keyword_options(options), do: {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+    with :ok <- check_options(options), do: {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+  end
+
+  @spec check_options(Document.options() | InvalidInputError.input()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
+  defp check_options(options) do
+    with {:ok, _document} <- new_with_options(options), do: :ok
   end
 
   @spec keyword_options(Document.options() | InvalidInputError.input()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
@@ -1465,7 +1470,7 @@ defmodule MDEx do
     options = validate_keys!(options, [:sanitize, :escape])
 
     escape =
-      (options[:escape] || [])
+      if(options[:escape] == nil, do: [], else: options[:escape])
       |> validate_keys!(content: true, curly_braces_in_code: true)
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
