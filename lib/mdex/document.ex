@@ -2132,11 +2132,18 @@ defmodule MDEx.Document do
     parser = MDEx.ParserChoice.parser()
 
     case parser.to_markdown(nodes_only, MDEx.__rust_options__(document.options, parser)) do
-      {:ok, markdown} -> {:ok, markdown}
+      {:ok, markdown} -> {:ok, markdown <> trailing_line_endings(List.last(nodes_only.nodes))}
       {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
     end
   end
+
+  defp trailing_line_endings(%MDEx.HtmlBlock{literal: literal}) when is_binary(literal) do
+    size = literal |> :string.trim(:trailing, [~c"\r\n" | ~c"\n\r"]) |> byte_size()
+    binary_part(literal, size, byte_size(literal) - size)
+  end
+
+  defp trailing_line_endings(_node), do: ""
 
   @doc false
   def unparsed_markdown(%MDEx.Document{nodes: [], buffer: [_ | _] = buffer, current_steps: [], halted: false} = document) do
