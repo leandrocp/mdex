@@ -60,8 +60,8 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | cmark | 73,033 | fastest | 12.28 µs | 39.81 µs | ±73.73% | 64 B | 46 |
-| mdex | 62,431 | 1.17x slower | 14.85 µs | 42.89 µs | ±60.13% | 408 B | 146 |
 | mdex_native | 48,893 | 1.49x slower | 14.34 µs | 62.14 µs | ±83.70% | 232 B | 101 |
+| mdex | 62,431 | 1.13x mdex_native (paired) | 14.85 µs | 42.89 µs | ±60.13% | 408 B | 146 |
 | markerl | 24,881 | 2.94x slower | 38.06 µs | 66.96 µs | ±22.86% | 286 KB | 5,751 |
 | mdex_pure | 4,806 | 15.20x slower | 201 µs | 320 µs | ±14.58% | 171 KB | 11,706 |
 | md | 3,053 | 23.92x slower | 312 µs | 634 µs | ±24.28% | 687 KB | 15,561 |
@@ -76,17 +76,17 @@ Vendored in [`inputs/`](inputs).
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mdex | 7,005 | fastest | 131 µs | 248 µs | ±35.07% | 408 B | 710 |
-| mdex_native | 6,483 | 1.08x slower | 145 µs | 290 µs | ±31.07% | 232 B | 665 |
-| cmark | 6,400 | 1.09x slower | 146 µs | 283 µs | ±76.93% | 64 B | 618 |
-| mdex_pure | 326 | 21.52x slower | 3.04 ms | 4.05 ms | ±10.30% | 2.61 MB | 183,627 |
-| md | 177 | 39.49x slower | 5.78 ms | 7.42 ms | ±11.21% | 15.91 MB | 156,181 |
-| markerl | 144 | 48.53x slower | 7.06 ms | 9.28 ms | ±13.52% | 46.50 MB | 259,975 |
-| earmark | 56 | 126x slower | 17.67 ms | 25.78 ms | ±12.48% | 8.17 MB | 882,308 |
-| markdownz | 13 | 557x slower | 79.51 ms | 108 ms | ±13.03% | 13.99 MB | 903,023 |
-| erlang-markdown | 2.86 | 2,452x slower | 355 ms | 388 ms | ±7.05% | 1,149 MB | 61,034,288 |
-| panpipe | 2.80 | 2,503x slower | 371 ms | 391 ms | ±7.68% | 40.24 KB | 3,098 |
-| pandex | 2.71 | 2,584x slower | 381 ms | 422 ms | ±8.98% | 43.08 KB | 3,038 |
+| mdex_native | 6,483 | fastest | 145 µs | 290 µs | ±31.07% | 232 B | 665 |
+| mdex | 7,005 | 1.05x mdex_native (paired) | 131 µs | 248 µs | ±35.07% | 408 B | 710 |
+| cmark | 6,400 | 1.01x slower | 146 µs | 283 µs | ±76.93% | 64 B | 618 |
+| mdex_pure | 326 | 19.91x slower | 3.04 ms | 4.05 ms | ±10.30% | 2.61 MB | 183,627 |
+| md | 177 | 36.54x slower | 5.78 ms | 7.42 ms | ±11.21% | 15.91 MB | 156,181 |
+| markerl | 144 | 44.91x slower | 7.06 ms | 9.28 ms | ±13.52% | 46.50 MB | 259,975 |
+| earmark | 56 | 116x slower | 17.67 ms | 25.78 ms | ±12.48% | 8.17 MB | 882,308 |
+| markdownz | 13 | 516x slower | 79.51 ms | 108 ms | ±13.03% | 13.99 MB | 903,023 |
+| erlang-markdown | 2.86 | 2,269x slower | 355 ms | 388 ms | ±7.05% | 1,149 MB | 61,034,288 |
+| panpipe | 2.80 | 2,317x slower | 371 ms | 391 ms | ±7.68% | 40.24 KB | 3,098 |
+| pandex | 2.71 | 2,391x slower | 381 ms | 422 ms | ±8.98% | 43.08 KB | 3,038 |
 | esperanto | **error** | raised ** (FunctionClauseError) no function clause matching in NaryTree.to_map/2 | | | | | |
 
 ### large (205,025 B)
@@ -94,8 +94,8 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | cmark | 318 | fastest | 3.13 ms | 4.06 ms | ±9.80% | 64 B | 12,699 |
-| mdex | 308 | 1.03x slower | 3.08 ms | 4.39 ms | ±11.81% | 408 B | 14,057 |
 | mdex_native | 263 | 1.21x slower | 3.72 ms | 6.26 ms | ±15.93% | 232 B | 14,666 |
+| mdex | 308 | 1.01x mdex_native (paired) | 3.08 ms | 4.39 ms | ±11.81% | 408 B | 14,057 |
 | mdex_pure | 20 | 15.78x slower | 50.46 ms | 58.30 ms | ±7.16% | 41.43 MB | 2,721,380 |
 | md | 5.75 | 55.24x slower | 113 ms | 309 ms | ±55.15% | 244 MB | 3,693,677 |
 | markerl | 5.25 | 60.54x slower | 184 ms | 228 ms | ±10.26% | 899 MB | 2,927,237 |
@@ -138,7 +138,7 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 48,462 | fastest | 19.25 µs | 59.53 µs | ±56.41% | 2.24 KB | 192 |
-| mdex | 31,847 | 1.52x slower | 26.33 µs | 74.88 µs | ±44.45% | 8.82 KB | 1,551 |
+| mdex | 31,847 | 1.47x mdex_native (paired) | 26.33 µs | 74.88 µs | ±44.45% | 8.82 KB | 1,551 |
 | mdex_pure | 3,606 | 13.44x slower | 262 µs | 519 µs | ±24.76% | 239 KB | 16,454 |
 
 ### medium (13,339 B)
@@ -146,7 +146,7 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 3,626 | fastest | 278 µs | 483 µs | ±18.83% | 2.24 KB | 1,228 |
-| mdex | 3,164 | 1.15x slower | 304 µs | 567 µs | ±17.80% | 8.82 KB | 2,359 |
+| mdex | 3,164 | 1.05x mdex_native (paired) | 304 µs | 567 µs | ±17.80% | 8.82 KB | 2,359 |
 | mdex_pure | 228 | 15.92x slower | 4.29 ms | 6.62 ms | ±17.77% | 3.87 MB | 267,813 |
 
 ### large (205,025 B)
@@ -154,7 +154,7 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 227 | fastest | 4.40 ms | 6.54 ms | ±14.20% | 2.24 KB | 15,021 |
-| mdex | 222 | 1.02x slower | 4.44 ms | 6.48 ms | ±13.47% | 8.82 KB | 19,667 |
+| mdex | 222 | 1.02x mdex_native (paired) | 4.44 ms | 6.48 ms | ±13.47% | 8.82 KB | 19,667 |
 | mdex_pure | 16 | 14.00x slower | 61.31 ms | 99.76 ms | ±11.46% | 43.56 MB | 2,953,401 |
 
 
@@ -166,7 +166,7 @@ Vendored in [`inputs/`](inputs).
 |---|---:|---:|---:|---:|---:|---:|---:|
 | markerl | 26,706 | fastest | 36.13 µs | 68.55 µs | ±90.97% | 237 KB | 2,825 |
 | mdex_native | 19,270 | 1.39x slower | 52.80 µs | 91.99 µs | ±56.94% | 1.20 KB | 351 |
-| mdex | 17,034 | 1.57x slower | 55.88 µs | 99.50 µs | ±34.28% | 1.66 KB | 392 |
+| mdex | 17,034 | 1.03x mdex_native (paired) | 55.88 µs | 99.50 µs | ±34.28% | 1.66 KB | 392 |
 | mdex_pure | 7,005 | 3.81x slower | 140 µs | 231 µs | ±19.36% | 161 KB | 10,043 |
 | md | 3,940 | 6.78x slower | 244 µs | 485 µs | ±32.82% | 655 KB | 9,760 |
 | earmark | 980 | 27.25x slower | 1.01 ms | 1.81 ms | ±30.69% | 436 KB | 48,112 |
@@ -178,7 +178,7 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 3,187 | fastest | 310 µs | 520 µs | ±22.05% | 1.21 KB | 3,155 |
-| mdex | 2,590 | 1.23x slower | 364 µs | 797 µs | ±31.49% | 1.66 KB | 3,200 |
+| mdex | 2,590 | 1.02x mdex_native (paired) | 364 µs | 797 µs | ±31.49% | 1.66 KB | 3,200 |
 | mdex_pure | 486 | 6.56x slower | 2.05 ms | 2.53 ms | ±6.42% | 2.43 MB | 155,759 |
 | md | 192 | 16.62x slower | 4.75 ms | 9.13 ms | ±17.52% | 15.79 MB | 129,306 |
 | markerl | 159 | 20.05x slower | 6.36 ms | 8.63 ms | ±14.88% | 45.60 MB | 175,858 |
@@ -191,7 +191,7 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 240 | fastest | 4.16 ms | 6.52 ms | ±18.86% | 1.21 KB | 25,101 |
-| mdex | 229 | 1.05x slower | 4.24 ms | 6.59 ms | ±16.94% | 1.65 KB | 23,129 |
+| mdex | 229 | 1.00x mdex_native (paired) | 4.24 ms | 6.59 ms | ±16.94% | 1.65 KB | 23,129 |
 | mdex_pure | 24 | 9.98x slower | 42.39 ms | 46.90 ms | ±6.23% | 39.71 MB | 2,418,832 |
 | markerl | 5.69 | 42.07x slower | 178 ms | 212 ms | ±13.89% | 889 MB | 2,177,185 |
 | md | 3.61 | 66.33x slower | 281 ms | 303 ms | ±6.66% | 237 MB | 2,400,949 |
@@ -210,15 +210,15 @@ Vendored in [`inputs/`](inputs).
 | md | 23,847 | 2.21x slower | 41.04 µs | 70.66 µs | ±22.27% | 32.59 KB | 6,567 |
 | mdex_pure | 17,773 | 2.97x slower | 54.25 µs | 95.76 µs | ±21.33% | 15.48 KB | 4,597 |
 | mdex_native | 17,360 | 3.04x slower | 55.82 µs | 97.85 µs | ±26.31% | 1.30 KB | 189 |
-| mdex | 16,482 | 3.20x slower | 59.90 µs | 98.95 µs | ±22.41% | 1.54 KB | 245 |
+| mdex | 16,482 | 1.03x mdex_native (paired) | 59.90 µs | 98.95 µs | ±22.41% | 1.54 KB | 245 |
 
 ### medium (13,339 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | md | 5,275 | fastest | 182 µs | 343 µs | ±23.68% | 133 KB | 25,893 |
-| mdex | 2,939 | 1.79x slower | 320 µs | 728 µs | ±26.29% | 21.21 KB | 1,229 |
 | mdex_native | 2,872 | 1.84x slower | 326 µs | 613 µs | ±21.85% | 20.98 KB | 1,121 |
+| mdex | 2,939 | 1.00x mdex_native (paired) | 320 µs | 728 µs | ±26.29% | 21.21 KB | 1,229 |
 | earmark | 2,023 | 2.61x slower | 423 µs | 1.23 ms | ±41.37% | 581 KB | 55,944 |
 | mdex_pure | 1,943 | 2.71x slower | 524 µs | 681 µs | ±12.26% | 212 KB | 63,835 |
 
@@ -228,7 +228,7 @@ Vendored in [`inputs/`](inputs).
 |---|---:|---:|---:|---:|---:|---:|---:|
 | earmark | 261 | fastest | 3.85 ms | 5.60 ms | ±17.77% | 1.49 MB | 292,035 |
 | mdex_native | 226 | 1.16x slower | 4.57 ms | 6.25 ms | ±11.97% | 68.86 KB | 18,433 |
-| mdex | 221 | 1.18x slower | 4.62 ms | 6.36 ms | ±13.49% | 69.09 KB | 18,497 |
+| mdex | 221 | 1.00x mdex_native (paired) | 4.62 ms | 6.36 ms | ±13.49% | 69.09 KB | 18,497 |
 | mdex_pure | 84 | 3.12x slower | 11.66 ms | 15.36 ms | ±10.42% | 2.30 MB | 697,609 |
 | md | 55 | 4.73x slower | 17.78 ms | 25.26 ms | ±13.06% | 7.24 MB | 1,306,555 |
 
@@ -240,21 +240,21 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 4,971 | fastest | 196 µs | 289 µs | ±21.39% | 112 B | 653 |
-| mdex | 4,596 | 1.08x slower | 211 µs | 333 µs | ±16.63% | 3.79 KB | 1,426 |
+| mdex | 4,596 | 1.06x mdex_native (paired) | 211 µs | 333 µs | ±16.63% | 3.79 KB | 1,426 |
 
 ### medium (13,339 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 371 | fastest | 2.65 ms | 3.65 ms | ±12.83% | 112 B | 9,345 |
-| mdex | 345 | 1.07x slower | 2.84 ms | 4.17 ms | ±18.70% | 3.79 KB | 11,820 |
+| mdex | 345 | 1.02x mdex_native (paired) | 2.84 ms | 4.17 ms | ±18.70% | 3.79 KB | 11,820 |
 
 ### large (205,025 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mdex | 27 | fastest | 36.42 ms | 44.21 ms | ±8.94% | 3.79 KB | 161,080 |
-| mdex_native | 27 | 1.02x slower | 36.53 ms | 45.67 ms | ±10.16% | 112 B | 135,328 |
+| mdex_native | 27 | fastest | 36.53 ms | 45.67 ms | ±10.16% | 112 B | 135,328 |
+| mdex | 27 | 1.02x mdex_native (paired) | 36.42 ms | 44.21 ms | ±8.94% | 3.79 KB | 161,080 |
 
 
 ## Markdown → HTML + sanitizing
@@ -264,21 +264,21 @@ Vendored in [`inputs/`](inputs).
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 8,762 | fastest | 114 µs | 176 µs | ±22.87% | 112 B | 257 |
-| mdex | 8,039 | 1.09x slower | 122 µs | 193 µs | ±34.48% | 2.49 KB | 798 |
+| mdex | 8,039 | 1.07x mdex_native (paired) | 122 µs | 193 µs | ±34.48% | 2.49 KB | 798 |
 
 ### medium (13,339 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 1,427 | fastest | 703 µs | 1.05 ms | ±15.17% | 112 B | 2,201 |
-| mdex | 1,295 | 1.10x slower | 742 µs | 1.34 ms | ±21.42% | 2.49 KB | 3,082 |
+| mdex | 1,295 | 1.03x mdex_native (paired) | 742 µs | 1.34 ms | ±21.42% | 2.49 KB | 3,082 |
 
 ### large (205,025 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | mdex_native | 108 | fastest | 8.84 ms | 12.87 ms | ±10.58% | 112 B | 44,267 |
-| mdex | 93 | 1.16x slower | 10.88 ms | 16.41 ms | ±13.66% | 2.49 KB | 44,718 |
+| mdex | 93 | 1.00x mdex_native (paired) | 10.88 ms | 16.41 ms | ±13.66% | 2.49 KB | 44,718 |
 
 
 ## Streaming, 128-byte chunks, HTML for every update
@@ -325,11 +325,11 @@ Vendored in [`inputs/`](inputs).
 
 ## MDEx and mdex_native with the same options
 
-MDEx's throughput as a share of the raw mdex_native call, from median call times. The mdex_native call gets the options MDEx passes (`MDEx.Document.rust_options!/1`), and the GFM row passes the same keyword list to both. The two calls alternate one by one in the same BEAM. MDEx calls mdex_native, so it can't be faster: a share over 100% is noise. The tables above can't compare MDEx with mdex_native, because each library's rows come from its own BEAM at another time, and on this machine that moves a median by up to 20%.
+MDEx's throughput as a share of the raw mdex_native call, from median call times. Each mdex_native call is the one in mdex_native's row of the same table above: the Markdown → HTML row passes no options, the GFM row passes the same keyword list to both, and the other rows pass the options MDEx passes (`MDEx.Document.rust_options!/1`). The two calls alternate one by one in the same BEAM. MDEx calls mdex_native, so it can't be faster: a share over 100% is noise. The tables above place MDEx under mdex_native with this ratio, because each library's Benchee rows come from its own BEAM at another time, and the load on the machine moves a median between them.
 
 | Operation | small | medium | large |
 |---|---:|---:|---:|
-| Markdown → HTML | 96% (16.03 µs vs 15.40 µs) | 99% (130 µs vs 129 µs) | 100% (3.68 ms vs 3.68 ms) |
+| Markdown → HTML | 88% (13.69 µs vs 12.07 µs) | 95% (143 µs vs 136 µs) | 99% (3.77 ms vs 3.74 ms) |
 | Markdown → HTML, GFM options as a keyword list | 68% (24.78 µs vs 16.84 µs) | 95% (299 µs vs 286 µs) | 98% (4.31 ms vs 4.24 ms) |
 | Markdown → HTML + syntax highlighting | 94% (120 µs vs 113 µs) | 98% (2.86 ms vs 2.82 ms) | 98% (33.97 ms vs 33.15 ms) |
 | Markdown → HTML + sanitizing | 94% (108 µs vs 101 µs) | 97% (748 µs vs 725 µs) | 100% (10.93 ms vs 10.95 ms) |
