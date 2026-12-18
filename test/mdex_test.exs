@@ -1340,7 +1340,9 @@ defmodule MDExTest do
 
     test "raises on an unknown option, at the top level and inside escape:" do
       for options <- [[escape_content: false], [escape: [unknown: true]], [escape: [:curly_braces_in_code]]] do
-        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+        assert_raise NimbleOptions.ValidationError, ~r/unknown option|keyword list/, fn ->
+          MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options])
+        end
       end
     end
 

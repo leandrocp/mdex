@@ -1335,7 +1335,7 @@ defmodule MDEx do
         - `:content` - escape common chars like `<`, `>`, `&`, and others in the HTML content;
         - `:curly_braces_in_code` - escape `{` and `}` only inside `<code>` tags, particularly useful for compiling HTML in LiveView;
 
-  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
+  An unknown option, at the top level or inside `:escape`, raises `NimbleOptions.ValidationError`.
   """
   @spec safe_html(
           String.t(),
@@ -1345,11 +1345,11 @@ defmodule MDEx do
           ]
         ) :: String.t()
   def safe_html(unsafe_html, options \\ []) when is_binary(unsafe_html) and is_list(options) do
-    options = Keyword.validate!(options, [:sanitize, :escape])
+    options = validate_keys!(options, [:sanitize, :escape])
 
     escape =
       (options[:escape] || [])
-      |> Keyword.validate!(content: true, curly_braces_in_code: true)
+      |> validate_keys!(content: true, curly_braces_in_code: true)
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
     sanitize =
@@ -1367,6 +1367,16 @@ defmodule MDEx do
       end
 
     MDEx.ParserChoice.parser().safe_html(unsafe_html, sanitize: sanitize, escape: escape)
+  end
+
+  @spec validate_keys!(keyword(), [atom() | {atom(), boolean()}]) :: keyword()
+  defp validate_keys!(options, keys) do
+    unless Keyword.keyword?(options), do: raise(Document.not_keyword_error(options))
+
+    case Keyword.validate(options, keys) do
+      {:ok, options} -> options
+      {:error, [key | _keys]} -> raise NimbleOptions.ValidationError, key: key, message: "unknown option #{inspect(key)}"
+    end
   end
 
   defp opt(options, keys, default) do

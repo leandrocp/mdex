@@ -1368,7 +1368,7 @@ defmodule MDEx.Document do
       "11"
 
       iex> MDEx.new(rendr: [unsafe: true])
-      ** (ArgumentError) unknown option :rendr. Did you mean :render?
+      ** (NimbleOptions.ValidationError) unknown option :rendr. Did you mean :render?
 
   """
   @spec register_options(t(), [atom()]) :: t()
@@ -1410,6 +1410,8 @@ defmodule MDEx.Document do
   end
 
   def put_options(%MDEx.Document{} = document, options) when is_list(options) do
+    unless Keyword.keyword?(options), do: raise_not_keyword!(options)
+
     Enum.reduce(options, document, fn
       {name, options}, acc when name in @built_in_options ->
         put_built_in_options(acc, [{name, options}])
@@ -1417,6 +1419,13 @@ defmodule MDEx.Document do
       {name, value}, acc ->
         put_user_options(acc, [{name, value}])
     end)
+  end
+
+  def put_options(%MDEx.Document{}, options), do: raise_not_keyword!(options)
+
+  @spec raise_not_keyword!(MDEx.InvalidInputError.input()) :: no_return()
+  defp raise_not_keyword!(options) do
+    raise NimbleOptions.ValidationError, value: options, message: "expected options to be a keyword list, got: #{inspect(options)}"
   end
 
   @doc false
@@ -1474,10 +1483,10 @@ defmodule MDEx.Document do
     else
       case did_you_mean(Atom.to_string(name), registered) do
         {similar, score} when score > 0.8 ->
-          raise ArgumentError, "unknown option #{inspect(name)}. Did you mean :#{similar}?"
+          raise NimbleOptions.ValidationError, key: name, message: "unknown option #{inspect(name)}. Did you mean :#{similar}?"
 
         _ ->
-          raise ArgumentError, "unknown option #{inspect(name)}"
+          raise NimbleOptions.ValidationError, key: name, message: "unknown option #{inspect(name)}"
       end
     end
   end
@@ -1789,17 +1798,38 @@ defmodule MDEx.Document do
   def put_codefence_renderers(%MDEx.Document{}, renderers), do: raise_invalid_option!(:codefence_renderers, renderers)
 
   defp attach_plugin(plugin, doc) when is_atom(plugin) do
-    {:module, _} = Code.ensure_loaded(plugin)
+    ensure_plugin!(plugin)
     plugin.attach(doc)
   end
 
   defp attach_plugin({plugin, opts}, doc) when is_atom(plugin) do
-    {:module, _} = Code.ensure_loaded(plugin)
+    ensure_plugin!(plugin)
     plugin.attach(doc, opts)
   end
 
   defp attach_plugin(plugin, doc) when is_function(plugin, 1) do
     plugin.(doc)
+  end
+
+  defp attach_plugin(plugin, _doc) do
+    raise NimbleOptions.ValidationError,
+      key: :plugins,
+      value: plugin,
+      message: "expected a plugin module or a {module, options} tuple, got: #{inspect(plugin)}"
+  end
+
+  @spec ensure_plugin!(module()) :: :ok
+  defp ensure_plugin!(plugin) do
+    case Code.ensure_loaded(plugin) do
+      {:module, _module} ->
+        :ok
+
+      {:error, reason} ->
+        raise NimbleOptions.ValidationError,
+          key: :plugins,
+          value: plugin,
+          message: "plugin #{inspect(plugin)} is not available: #{inspect(reason)}"
+    end
   end
 
   @doc """
