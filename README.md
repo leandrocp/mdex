@@ -351,7 +351,7 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 
 Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine.
 
-When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 3 µs per call on the small input, about 12% of the call. A parser saves under 1 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
+When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 3 µs per call on the small input, about 12% of the call. A parser saves about 1 to 2 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
 
 ```elixir
 gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]
