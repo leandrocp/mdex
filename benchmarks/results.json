@@ -1,24 +1,4 @@
 {
-  "inputs": [
-    {
-      "name": "small",
-      "file": "small.md",
-      "description": "Handwritten release note: headings, list, task item, links, code block, table, quote",
-      "bytes": 540
-    },
-    {
-      "name": "medium",
-      "file": "medium.md",
-      "description": "MDEx README.md (a typical README)",
-      "bytes": 13339
-    },
-    {
-      "name": "large",
-      "file": "large.md",
-      "description": "CommonMark Spec 0.31.2 spec.txt, by John MacFarlane, CC BY-SA 4.0",
-      "bytes": 205025
-    }
-  ],
   "libraries": [
     {
       "name": "mdex",
@@ -28,14 +8,16 @@
           "input": "small",
           "reductions": 146.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 16028,
+              "partner_median_ns": 15399,
+              "samples": 108695
+            }
+          },
           "operation": "html",
           "median_ns": 14845.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 16028,
-            "native_median_ns": 15399,
-            "samples": 108695
-          },
           "ips": 62431.23100904848,
           "note": null,
           "average_ns": 16017.6242537179,
@@ -48,14 +30,16 @@
           "input": "medium",
           "reductions": 710.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 130007,
+              "partner_median_ns": 129088,
+              "samples": 17049
+            }
+          },
           "operation": "html",
           "median_ns": 130631.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 130007,
-            "native_median_ns": 129088,
-            "samples": 17049
-          },
           "ips": 7005.311490754701,
           "note": null,
           "average_ns": 142748.8272748122,
@@ -68,14 +52,16 @@
           "input": "large",
           "reductions": 14057.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 3682907,
+              "partner_median_ns": 3676400,
+              "samples": 694
+            }
+          },
           "operation": "html",
           "median_ns": 3077571.5,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 3682907,
-            "native_median_ns": 3676400,
-            "samples": 694
-          },
           "ips": 307.60840866962826,
           "note": null,
           "average_ns": 3250886.4251302085,
@@ -86,106 +72,84 @@
         },
         {
           "input": "small",
-          "reductions": 1578.0,
+          "reductions": 1551.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 27704,
+              "partner_median_ns": 24394,
+              "samples": 88181
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 56864.0,
+          "median_ns": 26327.0,
           "library": "mdex",
-          "ips": 17349.314454351825,
+          "ips": 31847.175990578497,
           "note": null,
-          "average_ns": 57639.16508811473,
-          "p99_ns": 102602.64000000001,
-          "deviation_pct": 36.7215742360275,
-          "sample_size": 85627,
-          "memory_bytes": 8992.0
+          "average_ns": 31399.958360384444,
+          "p99_ns": 74878.88999999998,
+          "deviation_pct": 44.4452312553257,
+          "sample_size": 157110,
+          "memory_bytes": 9032.0
         },
         {
           "input": "medium",
-          "reductions": 2582.0,
+          "reductions": 2359.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 295780,
+              "partner_median_ns": 289255,
+              "samples": 8464
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 316608.0,
+          "median_ns": 303552.0,
           "library": "mdex",
-          "ips": 3085.5852141817168,
+          "ips": 3164.3283096968257,
           "note": null,
-          "average_ns": 324087.63025045657,
-          "p99_ns": 550788.0100000001,
-          "deviation_pct": 26.249255267631167,
-          "sample_size": 15332,
-          "memory_bytes": 8992.0
+          "average_ns": 316022.8339567616,
+          "p99_ns": 567116.5200000001,
+          "deviation_pct": 17.804311664066557,
+          "sample_size": 15773,
+          "memory_bytes": 9032.0
         },
         {
           "input": "large",
-          "reductions": 18658.0,
+          "reductions": 19667.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 4390211,
+              "partner_median_ns": 4387516,
+              "samples": 566
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 4343216.0,
+          "median_ns": 4435318.0,
           "library": "mdex",
-          "ips": 227.22071343030663,
+          "ips": 222.46263083940397,
           "note": null,
-          "average_ns": 4401007.218502203,
-          "p99_ns": 6179662.04,
-          "deviation_pct": 9.752409454539617,
-          "sample_size": 1135,
-          "memory_bytes": 8992.0
-        },
-        {
-          "input": "small",
-          "reductions": 586.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 24323.0,
-          "library": "mdex",
-          "ips": 31485.74147300246,
-          "note": null,
-          "average_ns": 31760.408147206977,
-          "p99_ns": 81428.75999999986,
-          "deviation_pct": 60.239644252931036,
-          "sample_size": 155047,
-          "memory_bytes": 2752.0
-        },
-        {
-          "input": "medium",
-          "reductions": 1510.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 290287.0,
-          "library": "mdex",
-          "ips": 3384.0212593273577,
-          "note": null,
-          "average_ns": 295506.4177696006,
-          "p99_ns": 495593.0,
-          "deviation_pct": 19.91976212443116,
-          "sample_size": 16849,
-          "memory_bytes": 2752.0
-        },
-        {
-          "input": "large",
-          "reductions": 22186.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 4476387.0,
-          "library": "mdex",
-          "ips": 215.3376511049989,
-          "note": null,
-          "average_ns": 4643869.73141264,
-          "p99_ns": 9042945.640000002,
-          "deviation_pct": 21.763307397970248,
-          "sample_size": 1076,
-          "memory_bytes": 2752.0
+          "average_ns": 4495136.98649865,
+          "p99_ns": 6478474.479999998,
+          "deviation_pct": 13.4664285865015,
+          "sample_size": 1111,
+          "memory_bytes": 9032.0
         },
         {
           "input": "small",
           "reductions": 392.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 56473,
+              "partner_median_ns": 55093,
+              "samples": 33728
+            }
+          },
           "operation": "ast",
           "median_ns": 55883.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 56473,
-            "native_median_ns": 55093,
-            "samples": 33728
-          },
           "ips": 17033.516802732553,
           "note": null,
           "average_ns": 58707.78251967191,
@@ -198,14 +162,16 @@
           "input": "medium",
           "reductions": 3.2e3,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 322729,
+              "partner_median_ns": 315473,
+              "samples": 7271
+            }
+          },
           "operation": "ast",
           "median_ns": 363650.5,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 322729,
-            "native_median_ns": 315473,
-            "samples": 7271
-          },
           "ips": 2589.8848230482163,
           "note": null,
           "average_ns": 386117.55669622024,
@@ -218,14 +184,16 @@
           "input": "large",
           "reductions": 23129.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 4205850,
+              "partner_median_ns": 4201390,
+              "samples": 565
+            }
+          },
           "operation": "ast",
           "median_ns": 4238868.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 4205850,
-            "native_median_ns": 4201390,
-            "samples": 565
-          },
           "ips": 228.89326711800496,
           "note": null,
           "average_ns": 4368848.470691164,
@@ -238,14 +206,16 @@
           "input": "small",
           "reductions": 245.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 61634,
+              "partner_median_ns": 59611,
+              "samples": 40444
+            }
+          },
           "operation": "ast_html",
           "median_ns": 59901.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 61634,
-            "native_median_ns": 59611,
-            "samples": 40444
-          },
           "ips": 16481.875720035405,
           "note": null,
           "average_ns": 60672.70600665905,
@@ -258,14 +228,16 @@
           "input": "medium",
           "reductions": 1229.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 292626,
+              "partner_median_ns": 292673,
+              "samples": 7935
+            }
+          },
           "operation": "ast_html",
           "median_ns": 319550.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 292626,
-            "native_median_ns": 292673,
-            "samples": 7935
-          },
           "ips": 2939.418112137944,
           "note": null,
           "average_ns": 340203.38783061533,
@@ -278,14 +250,16 @@
           "input": "large",
           "reductions": 18497.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 4711872,
+              "partner_median_ns": 4700078,
+              "samples": 542
+            }
+          },
           "operation": "ast_html",
           "median_ns": 4619367.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 4711872,
-            "native_median_ns": 4700078,
-            "samples": 542
-          },
           "ips": 220.94492821887792,
           "note": null,
           "average_ns": 4526014.731640979,
@@ -298,14 +272,16 @@
           "input": "small",
           "reductions": 1426.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 229994,
+              "partner_median_ns": 220789,
+              "samples": 10894
+            }
+          },
           "operation": "highlight",
           "median_ns": 210541.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 229994,
-            "native_median_ns": 220789,
-            "samples": 10894
-          },
           "ips": 4595.977134022075,
           "note": null,
           "average_ns": 217581.5872967302,
@@ -318,14 +294,16 @@
           "input": "medium",
           "reductions": 11820.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 2824572,
+              "partner_median_ns": 2784621,
+              "samples": 877
+            }
+          },
           "operation": "highlight",
           "median_ns": 2835103.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 2824572,
-            "native_median_ns": 2784621,
-            "samples": 877
-          },
           "ips": 345.44863746177856,
           "note": null,
           "average_ns": 2894786.348985507,
@@ -338,14 +316,16 @@
           "input": "large",
           "reductions": 161080.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 36325234,
+              "partner_median_ns": 37313804,
+              "samples": 68
+            }
+          },
           "operation": "highlight",
           "median_ns": 36423374.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 36325234,
-            "native_median_ns": 37313804,
-            "samples": 68
-          },
           "ips": 27.24250705119152,
           "note": null,
           "average_ns": 36707341.1459854,
@@ -358,14 +338,16 @@
           "input": "small",
           "reductions": 798.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 107551,
+              "partner_median_ns": 100787,
+              "samples": 22552
+            }
+          },
           "operation": "sanitize",
           "median_ns": 121988.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 107551,
-            "native_median_ns": 100787,
-            "samples": 22552
-          },
           "ips": 8038.944993049655,
           "note": null,
           "average_ns": 124394.43246154617,
@@ -378,14 +360,16 @@
           "input": "medium",
           "reductions": 3082.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 747777,
+              "partner_median_ns": 724793,
+              "samples": 3301
+            }
+          },
           "operation": "sanitize",
           "median_ns": 741869.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 747777,
-            "native_median_ns": 724793,
-            "samples": 3301
-          },
           "ips": 1294.536238887208,
           "note": null,
           "average_ns": 772477.4092532216,
@@ -398,14 +382,16 @@
           "input": "large",
           "reductions": 44718.0,
           "status": "ok",
+          "paired": {
+            "native": {
+              "median_ns": 10931116,
+              "partner_median_ns": 10945772,
+              "samples": 230
+            }
+          },
           "operation": "sanitize",
           "median_ns": 10882889.0,
           "library": "mdex",
-          "paired": {
-            "mdex_median_ns": 10931116,
-            "native_median_ns": 10945772,
-            "samples": 230
-          },
           "ips": 93.29611977130666,
           "note": null,
           "average_ns": 10718559.383297645,
@@ -506,12 +492,12 @@
         }
       ],
       "url": "https://hex.pm/packages/mdex",
-      "implementation": "Elixir on top of mdex_native (Rust NIF)",
       "versions": {
         "mdex": "0.15.2",
         "mdex_core": "0.1.0-dev",
         "mdex_native": "0.4.0"
-      }
+      },
+      "implementation": "Elixir on top of mdex_native (Rust NIF)"
     },
     {
       "name": "mdex_native",
@@ -609,93 +595,69 @@
         },
         {
           "input": "small",
-          "reductions": 239.0,
+          "reductions": 192.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 20189,
+              "partner_median_ns": 19222,
+              "samples": 91822
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 47493.0,
+          "median_ns": 19254.0,
           "library": "mdex_native",
-          "ips": 20665.143857024876,
+          "ips": 48461.68530342287,
           "note": null,
-          "average_ns": 48390.66240809457,
-          "p99_ns": 85303.0,
-          "deviation_pct": 25.605445715340284,
-          "sample_size": 101599,
-          "memory_bytes": 2256.0
+          "average_ns": 20634.85810984311,
+          "p99_ns": 59531.0,
+          "deviation_pct": 56.41197150161028,
+          "sample_size": 237557,
+          "memory_bytes": 2296.0
         },
         {
           "input": "medium",
-          "reductions": 1191.0,
+          "reductions": 1228.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 299852,
+              "partner_median_ns": 298029,
+              "samples": 8195
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 278744.0,
+          "median_ns": 277935.0,
           "library": "mdex_native",
-          "ips": 3577.9869916453436,
+          "ips": 3626.1828241259163,
           "note": null,
-          "average_ns": 279486.7623429084,
-          "p99_ns": 490292.5,
-          "deviation_pct": 21.253220701649077,
-          "sample_size": 17824,
-          "memory_bytes": 2256.0
+          "average_ns": 275772.085551436,
+          "p99_ns": 482813.0799999993,
+          "deviation_pct": 18.82515257551093,
+          "sample_size": 18071,
+          "memory_bytes": 2296.0
         },
         {
           "input": "large",
-          "reductions": 17704.0,
+          "reductions": 15021.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 4193114,
+              "partner_median_ns": 4170090,
+              "samples": 614
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 4501680.0,
+          "median_ns": 4399651.5,
           "library": "mdex_native",
-          "ips": 229.08913303770797,
+          "ips": 227.03515188560067,
           "note": null,
-          "average_ns": 4365113.206113537,
-          "p99_ns": 6029501.259999997,
-          "deviation_pct": 12.33295161603057,
-          "sample_size": 1145,
-          "memory_bytes": 2256.0
-        },
-        {
-          "input": "small",
-          "reductions": 73.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 16521.0,
-          "library": "mdex_native",
-          "ips": 53524.985477905044,
-          "note": null,
-          "average_ns": 18682.86354627405,
-          "p99_ns": 45965.439999999944,
-          "deviation_pct": 68.27892493605148,
-          "sample_size": 261356,
-          "memory_bytes": 112.0
-        },
-        {
-          "input": "medium",
-          "reductions": 1057.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 293115.0,
-          "library": "mdex_native",
-          "ips": 3225.2450765980143,
-          "note": null,
-          "average_ns": 310053.9575289575,
-          "p99_ns": 521433.93,
-          "deviation_pct": 22.160647380139846,
-          "sample_size": 16058,
-          "memory_bytes": 112.0
-        },
-        {
-          "input": "large",
-          "reductions": 17631.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 4344122.0,
-          "library": "mdex_native",
-          "ips": 232.50905866707737,
-          "note": null,
-          "average_ns": 4300907.696813093,
-          "p99_ns": 6662317.24,
-          "deviation_pct": 17.20995548826814,
-          "sample_size": 1161,
-          "memory_bytes": 112.0
+          "average_ns": 4404604.272486772,
+          "p99_ns": 6538819.8500000015,
+          "deviation_pct": 14.201986702374347,
+          "sample_size": 1134,
+          "memory_bytes": 2296.0
         },
         {
           "input": "small",
@@ -879,10 +841,10 @@
         }
       ],
       "url": "https://hex.pm/packages/mdex_native",
-      "implementation": "Rust NIF (comrak, ammonia, lumis)",
       "versions": {
         "mdex_native": "0.4.0"
-      }
+      },
+      "implementation": "Rust NIF (comrak, ammonia, lumis)"
     },
     {
       "name": "mdex_pure",
@@ -980,93 +942,69 @@
         },
         {
           "input": "small",
-          "reductions": 16499.0,
+          "reductions": 16454.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 238094,
+              "partner_median_ns": 236149,
+              "samples": 10277
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 260797.0,
+          "median_ns": 261971.0,
           "library": "mdex_pure",
-          "ips": 3747.434237139921,
+          "ips": 3606.4556173122537,
           "note": null,
-          "average_ns": 266849.24583578814,
-          "p99_ns": 433638.2799999997,
-          "deviation_pct": 20.400140934971446,
-          "sample_size": 18671,
-          "memory_bytes": 244712.0
+          "average_ns": 277280.55079886434,
+          "p99_ns": 518615.72000000055,
+          "deviation_pct": 24.761579689343517,
+          "sample_size": 17963,
+          "memory_bytes": 244912.0
         },
         {
           "input": "medium",
-          "reductions": 266921.0,
+          "reductions": 267813.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 4875710,
+              "partner_median_ns": 4870733,
+              "samples": 509
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 3576164.5,
+          "median_ns": 4294925.0,
           "library": "mdex_pure",
-          "ips": 263.48203575566026,
+          "ips": 227.76820923686446,
           "note": null,
-          "average_ns": 3795325.161854103,
-          "p99_ns": 5406754.679999996,
-          "deviation_pct": 13.059540371294808,
-          "sample_size": 1316,
-          "memory_bytes": 4040088.0
+          "average_ns": 4390428.33655536,
+          "p99_ns": 6623488.009999999,
+          "deviation_pct": 17.768263428937768,
+          "sample_size": 1138,
+          "memory_bytes": 4056632.0
         },
         {
           "input": "large",
-          "reductions": 2954961.0,
+          "reductions": 2953401.0,
           "status": "ok",
+          "paired": {
+            "validated": {
+              "median_ns": 80288904,
+              "partner_median_ns": 80393970,
+              "samples": 32
+            }
+          },
           "operation": "html_keyword",
-          "median_ns": 59645152.5,
+          "median_ns": 61305799.5,
           "library": "mdex_pure",
-          "ips": 16.69943743394407,
+          "ips": 16.21475729743664,
           "note": null,
-          "average_ns": 59882256.75,
-          "p99_ns": 70711512.0,
-          "deviation_pct": 8.767619392028502,
-          "sample_size": 84,
-          "memory_bytes": 45744112.0
-        },
-        {
-          "input": "small",
-          "reductions": 16242.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 256833.0,
-          "library": "mdex_pure",
-          "ips": 3753.7081703547537,
-          "note": null,
-          "average_ns": 266403.2350457048,
-          "p99_ns": 431759.3999999992,
-          "deviation_pct": 18.24639902062694,
-          "sample_size": 18707,
-          "memory_bytes": 241224.0
-        },
-        {
-          "input": "medium",
-          "reductions": 267491.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 4296967.0,
-          "library": "mdex_pure",
-          "ips": 236.03545357897883,
-          "note": null,
-          "average_ns": 4236651.675996607,
-          "p99_ns": 6120050.400000002,
-          "deviation_pct": 15.874727030122315,
-          "sample_size": 1179,
-          "memory_bytes": 4037464.0
-        },
-        {
-          "input": "large",
-          "reductions": 2957674.0,
-          "status": "ok",
-          "operation": "html_validated",
-          "median_ns": 61162963.0,
-          "library": "mdex_pure",
-          "ips": 16.087990695000133,
-          "note": null,
-          "average_ns": 62158166.2345679,
-          "p99_ns": 89468028.0,
-          "deviation_pct": 10.541379451595404,
-          "sample_size": 81,
-          "memory_bytes": 45740672.0
+          "average_ns": 61672215.1097561,
+          "p99_ns": 99758661.0,
+          "deviation_pct": 11.455049118617694,
+          "sample_size": 82,
+          "memory_bytes": 45673104.0
         },
         {
           "input": "small",
@@ -1160,11 +1098,11 @@
         }
       ],
       "url": "https://github.com/leandrocp/mdex_pure",
-      "implementation": "Elixir (port of comrak)",
       "versions": {
         "mdex_core": "0.1.0-dev",
         "mdex_pure": "0.1.0-dev"
-      }
+      },
+      "implementation": "Elixir (port of comrak)"
     },
     {
       "name": "cmark",
@@ -1217,10 +1155,10 @@
         }
       ],
       "url": "https://hex.pm/packages/cmark",
-      "implementation": "C NIF (cmark)",
       "versions": {
         "cmark": "0.10.0"
-      }
+      },
+      "implementation": "C NIF (cmark)"
     },
     {
       "name": "earmark",
@@ -1363,10 +1301,10 @@
         }
       ],
       "url": "https://hex.pm/packages/earmark",
-      "implementation": "Elixir",
       "versions": {
         "earmark": "1.4.50"
-      }
+      },
+      "implementation": "Elixir"
     },
     {
       "name": "md",
@@ -1509,10 +1447,10 @@
         }
       ],
       "url": "https://hex.pm/packages/md",
-      "implementation": "Elixir",
       "versions": {
         "md": "0.15.1"
-      }
+      },
+      "implementation": "Elixir"
     },
     {
       "name": "markdownz",
@@ -1610,10 +1548,10 @@
         }
       ],
       "url": "https://hex.pm/packages/markdownz",
-      "implementation": "Erlang",
       "versions": {
         "markdownz": "1.1.0"
-      }
+      },
+      "implementation": "Erlang"
     },
     {
       "name": "erlang-markdown",
@@ -1658,10 +1596,10 @@
         }
       ],
       "url": "https://github.com/WhatsApp/erlang-markdown",
-      "implementation": "Erlang",
       "versions": {
         "markdown": "1.0.0"
-      }
+      },
+      "implementation": "Erlang"
     },
     {
       "name": "markerl",
@@ -1759,10 +1697,10 @@
         }
       ],
       "url": "https://hex.pm/packages/markerl",
-      "implementation": "Erlang",
       "versions": {
         "marker": "0.1.0"
-      }
+      },
+      "implementation": "Erlang"
     },
     {
       "name": "esperanto",
@@ -1791,10 +1729,10 @@
         }
       ],
       "url": "https://hex.pm/packages/esperanto",
-      "implementation": "Elixir",
       "versions": {
         "esperanto": "0.1.0"
-      }
+      },
+      "implementation": "Elixir"
     },
     {
       "name": "panpipe",
@@ -1892,10 +1830,10 @@
         }
       ],
       "url": "https://hex.pm/packages/panpipe",
-      "implementation": "Elixir wrapper around the pandoc executable",
       "versions": {
         "panpipe": "0.3.3"
-      }
+      },
+      "implementation": "Elixir wrapper around the pandoc executable"
     },
     {
       "name": "pandex",
@@ -1948,10 +1886,10 @@
         }
       ],
       "url": "https://hex.pm/packages/pandex",
-      "implementation": "Elixir wrapper around the pandoc executable",
       "versions": {
         "pandex": "0.2.0"
-      }
+      },
+      "implementation": "Elixir wrapper around the pandoc executable"
     },
     {
       "error": "One of the crate directories specified for compilation does not exist.",
@@ -1959,8 +1897,8 @@
       "status": "install failed",
       "rows": [],
       "url": "https://hex.pm/packages/markdownif",
-      "implementation": "Rust NIF (pulldown-cmark)",
-      "versions": {}
+      "versions": {},
+      "implementation": "Rust NIF (pulldown-cmark)"
     },
     {
       "error": "Unchecked dependencies for environment prod: * html_entities (Hex package)",
@@ -1968,8 +1906,8 @@
       "status": "install failed",
       "rows": [],
       "url": "https://hex.pm/packages/markdown",
-      "implementation": "Elixir/Rust (comrak)",
-      "versions": {}
+      "versions": {},
+      "implementation": "Elixir/Rust (comrak)"
     },
     {
       "error": "error: undefined variable \"escript_config\"",
@@ -1977,8 +1915,8 @@
       "status": "install failed",
       "rows": [],
       "url": "https://hex.pm/packages/kramit",
-      "implementation": "Elixir",
-      "versions": {}
+      "versions": {},
+      "implementation": "Elixir"
     }
   ],
   "operations": {
@@ -1988,11 +1926,30 @@
     "html": "Markdown → HTML",
     "html_keyword": "Markdown → HTML, GFM options as a keyword list",
     "html_mdex_options": "Markdown → HTML, MDEx's options",
-    "html_validated": "Markdown → HTML, GFM options validated once",
     "sanitize": "Markdown → HTML + sanitizing",
     "sigil": "~MD sigil expansion (compile time)",
     "stream": "Streaming, 128-byte chunks, HTML for every update"
   },
+  "inputs": [
+    {
+      "name": "small",
+      "file": "small.md",
+      "description": "Handwritten release note: headings, list, task item, links, code block, table, quote",
+      "bytes": 540
+    },
+    {
+      "name": "medium",
+      "file": "medium.md",
+      "description": "MDEx README.md (a typical README)",
+      "bytes": 13339
+    },
+    {
+      "name": "large",
+      "file": "large.md",
+      "description": "CommonMark Spec 0.31.2 spec.txt, by John MacFarlane, CC BY-SA 4.0",
+      "bytes": 205025
+    }
+  ],
   "environment": {
     "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
     "date": "2026-12-17 18:22 EST",
