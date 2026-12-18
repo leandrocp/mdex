@@ -1838,6 +1838,19 @@ defmodule MDExTest do
       assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
     end
+
+    test "a map of another shape runs no plugin step" do
+      test_pid = self()
+      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
+      end
+
+      refute_received :step_ran
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
+      assert_received :step_ran
+    end
   end
 
   describe "to_json" do
