@@ -632,7 +632,7 @@ defmodule MDEx.DeltaIntegrationTest do
 
     test "to_delta! raises on invalid input" do
       assert_raise MDEx.InvalidInputError, fn ->
-        MDEx.to_delta!(%{invalid: "input"})
+        MDEx.to_delta!({:invalid, "input"})
       end
     end
 
