@@ -332,37 +332,42 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Benchmark
 
-The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-18 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
+A [benchmark](benchmark.exs) is available to compare existing libs:
 
-| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
-|---|---|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 10 µs | 176 µs | 18x | 1.12x |
-| | medium (13 KB) | 115 µs | 2.44 ms | 21x | 1.01x |
-| | large (204 KB) | 2.06 ms | 43.1 ms | 21x | 1.00x |
-| Markdown → HTML, GFM options | small | 19 µs | 215 µs | 11x | 1.40x |
-| | medium | 176 µs | 3.62 ms | 21x | 1.04x |
-| | large | 2.39 ms | 49.3 ms | 21x | 1.01x |
-| Markdown → AST | small | 23 µs | 117 µs | 5.1x | 1.04x |
-| | medium | 196 µs | 2.03 ms | 10x | 1.00x |
-| | large | 2.59 ms | 33.7 ms | 13x | 1.00x |
-| AST → HTML | small | 30 µs | 66 µs | 2.2x | 1.04x |
-| | medium | 242 µs | 588 µs | 2.4x | 1.00x |
-| | large | 3.13 ms | 11.3 ms | 3.6x | 1.00x |
+```text
+Name                      ips        average  deviation         median         99th %
+cmark                 8681.81       0.115 ms    ±50.21%       0.111 ms       0.161 ms
+mdex_native           6560.90       0.152 ms     ±7.26%       0.149 ms       0.199 ms
+mdex                   395.26        2.53 ms    ±10.58%        2.49 ms        2.98 ms
+md                     278.94        3.59 ms     ±8.62%        3.55 ms        3.91 ms
+earmark                 69.86       14.32 ms     ±6.02%       14.24 ms       15.41 ms
+erlang-markdown          4.80      208.43 ms     ±0.75%      208.19 ms      213.13 ms
 
-Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 4% to the AST rows, and 12% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.5 µs on the small input: about 2.6 µs for `MDEx.new/1` and about 2.8 µs to convert the options for the parser on every call.
+Comparison:
+cmark                 8681.81
+mdex_native           6560.90 - 1.32x slower +0.0372 ms
+mdex                   395.26 - 21.96x slower +2.41 ms
+md                     278.94 - 31.12x slower +3.47 ms
+earmark                 69.86 - 124.28x slower +14.20 ms
+erlang-markdown          4.80 - 1809.56x slower +208.32 ms
 
-When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 2.6 µs per call on the small input, about 13% of the call. A parser saves under 1 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
+Memory usage statistics:
 
-```elixir
-gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]
+Name                    average  deviation         median         99th %
+cmark                0.00006 MB     ±0.00%     0.00006 MB     0.00006 MB
+mdex_native          0.00008 MB     ±0.00%     0.00008 MB     0.00008 MB
+mdex                    2.36 MB     ±0.00%        2.36 MB        2.36 MB
+md                     11.77 MB     ±0.00%       11.77 MB       11.77 MB
+earmark                 7.91 MB     ±0.00%        7.91 MB        7.91 MB
+erlang-markdown       956.16 MB     ±0.00%      956.16 MB      956.16 MB
 
-# MDEx: build the document with its options once, then put each Markdown into it
-document = MDEx.new(gfm)
-document |> MDEx.Document.put_markdown(markdown) |> MDEx.to_html()
-
-# A parser directly: validate_options!/1 returns options it doesn't check again
-options = MDExNative.validate_options!(gfm)
-MDExNative.markdown_to_html(markdown, options)
+Comparison:
+cmark                0.00006 MB
+mdex_native          0.00008 MB - 1.38x memory usage +0.00002 MB
+mdex                    2.36 MB - 38615.38x memory usage +2.36 MB
+md                     11.77 MB - 192838.89x memory usage +11.77 MB
+earmark                 7.91 MB - 129581.63x memory usage +7.91 MB
+erlang-markdown       956.16 MB - 15665687.31x memory usage +956.16 MB
 ```
 
 The most performance gain is using the `~MD` sigil to compile the Markdown instead of parsing it at runtime,
