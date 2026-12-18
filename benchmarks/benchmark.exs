@@ -501,6 +501,7 @@ defmodule Bench.Worker do
       {"html", fn -> MDEx.to_html(md) end},
       {"html_keyword", fn -> MDEx.to_html(md, @gfm) end},
       {"validated_html_keyword", fn -> gfm |> MDEx.Document.put_markdown(md) |> MDEx.to_html() end},
+      {"native_html_keyword", fn -> MDExNative.markdown_to_html(md, @gfm) end},
       {"native_html", fn -> MDExNative.markdown_to_html(md, plain) end},
       {"ast", fn -> MDEx.parse_document(md) end},
       {"native_ast", fn -> MDExNative.parse_document(md, plain) end},
@@ -629,7 +630,7 @@ defmodule Bench.Report do
 
     - Machine: #{env.cpu}, #{env.logical_cpus} logical CPUs, #{env.memory_gb} GB RAM, #{env.os}
     - Elixir #{env.elixir}, Erlang/OTP #{env.otp} (erts #{env.erts}#{if env.jit, do: ", JIT"})#{if env.pandoc, do: ", #{env.pandoc}"}
-    - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM.
+    - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM, so rows of two libraries come from different BEAMs and times. To compare MDEx with mdex_native, read "MDEx and mdex_native with the same options".
     - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on this shared VM doesn't decide a row.
     - Before a row is benchmarked, one call runs on its own: a call over #{env.timeout_s} s is a **timeout**, a call that raises or returns an error is an **error**.
     - ips is calls per second (higher is better). Memory is what Benchee measures on the BEAM process heap, so it leaves out memory a NIF or an external program allocates.
@@ -657,7 +658,7 @@ defmodule Bench.Report do
     #{Enum.map_join(Bench.Spec.operations(), "\n", &operation_section(&1, inputs, rows))}
     ## MDEx and mdex_native with the same options
 
-    MDEx's throughput as a share of the raw mdex_native call with the options MDEx passes (`MDEx.Document.rust_options!/1`), from median call times. The two calls alternate one by one in the same BEAM: timings of small calls shift between BEAM processes and between consecutive Benchee runs on this machine, so the tables above can't give a fair ratio.
+    MDEx's throughput as a share of the raw mdex_native call, from median call times. The mdex_native call gets the options MDEx passes (`MDEx.Document.rust_options!/1`), and the GFM row passes the same keyword list to both. The two calls alternate one by one in the same BEAM. MDEx calls mdex_native, so it can't be faster: a share over 100% is noise. The tables above can't compare MDEx with mdex_native, because each library's rows come from its own BEAM at another time, and on this machine that moves a median by up to 20%.
 
     | Operation | #{Enum.map_join(inputs, " | ", & &1.name)} |
     |---|#{Enum.map_join(inputs, "|", fn _ -> "---:" end)}|
@@ -763,7 +764,7 @@ defmodule Bench.Report do
     "| #{library} | #{format_ips(row.ips)} | #{relative} | #{format_time(row.median_ns)} | #{format_time(row.p99_ns)} | ±#{format_float(row.deviation_pct)}% | #{format_bytes(row.memory_bytes)} | #{format_int(round(row.reductions))} |"
   end
 
-  @pairs ["html", "highlight", "sanitize", "ast", "ast_html"]
+  @pairs ["html", "html_keyword", "highlight", "sanitize", "ast", "ast_html"]
 
   defp same_options_table(inputs, rows) do
     find = fn lib, op, input -> Enum.find(rows, &(&1.library == lib and &1.operation == op and &1.input == input and &1.status == "ok")) end
