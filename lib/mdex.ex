@@ -726,7 +726,6 @@ defmodule MDEx do
     markdown
     |> maybe_auto_close(document)
     |> parser.to_xml(__rust_options__(document.options, parser))
-    |> maybe_trim()
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
@@ -1206,21 +1205,6 @@ defmodule MDEx do
   @spec traverse_and_update(MDEx.Document.t(), any(), (MDEx.Document.md_node() -> MDEx.Document.md_node())) :: MDEx.Document.t()
   def traverse_and_update(ast, acc, fun), do: Document.Traversal.traverse_and_update(ast, acc, fun)
 
-  defp maybe_trim({:ok, result}), do: {:ok, trim_trailing(result)}
-  defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
-  defp maybe_trim(error), do: error
-
-  # Trims line endings only, since trailing spaces can carry meaning, such as
-  # the "> " of an empty block quote with greentext; "\r\n" is one grapheme to :string.
-  defp trim_trailing(result) do
-    size = byte_size(result) - 2
-
-    case result do
-      <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c"\n\r"])
-    end
-  end
-
   @spec run_pipeline(Document.t(), Document.options(), atom(), atom() | nil) ::
           {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
   defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
@@ -1235,9 +1219,7 @@ defmodule MDEx do
 
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        parser
-        |> apply(markdown_converter, [markdown, __rust_options__(document.options, parser)])
-        |> maybe_trim()
+        apply(parser, markdown_converter, [markdown, __rust_options__(document.options, parser)])
 
       :error ->
         with {:ok, document} <- run_result(document) do
@@ -1251,7 +1233,7 @@ defmodule MDEx do
   end
 
   defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
-  defp document_result(result, _document), do: maybe_trim(result)
+  defp document_result(result, _document), do: result
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
