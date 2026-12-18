@@ -36,6 +36,23 @@ defmodule MDEx.StreamTest do
     |> Map.get(:nodes)
   end
 
+  test "keeps the blank lines that end an HTML block between runs" do
+    for {chunks, html} <- [
+          {["<pre>a\n\n", "b"], "<pre>a\n\nb"},
+          {["<!-- a\n\n", "b"], "<!-- a\n\nb"},
+          {["<script>\nx\n\n\n", "y\n"], "<script>\nx\n\n\ny"}
+        ],
+        auto_close <- [false, true] do
+      document =
+        Enum.reduce(chunks, MDEx.new(render: [unsafe: true], auto_close: auto_close), fn chunk, document ->
+          [chunk] |> Enum.into(document) |> Document.run()
+        end)
+
+      assert {chunks, auto_close, MDEx.to_html!(document)} == {chunks, auto_close, html}
+      assert MDEx.to_html!(Enum.join(chunks), render: [unsafe: true]) == html
+    end
+  end
+
   test "build gradually with complete chunks" do
     chunks = [
       "# Title\n",
