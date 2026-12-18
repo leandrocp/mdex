@@ -2131,7 +2131,7 @@ defmodule MDEx.Document do
 
     parser = MDEx.ParserChoice.parser()
 
-    case parser.document_to_commonmark(nodes_only, MDEx.__rust_options__(document.options, parser)) do
+    case parser.to_markdown(nodes_only, MDEx.__rust_options__(document.options, parser)) do
       {:ok, markdown} -> {:ok, markdown}
       {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}

@@ -468,7 +468,7 @@ defmodule MDEx do
   end
 
   def to_html(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, :document_to_html, :markdown_to_html)
+    run_pipeline(document, options, :to_html, :to_html)
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -725,12 +725,12 @@ defmodule MDEx do
 
     markdown
     |> maybe_auto_close(document)
-    |> parser.markdown_to_xml(__rust_options__(document.options, parser))
+    |> parser.to_xml(__rust_options__(document.options, parser))
     |> maybe_trim()
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, :document_to_xml)
+    run_pipeline(document, options, :to_xml)
   end
 
   def to_xml(source, options) do
@@ -1099,7 +1099,7 @@ defmodule MDEx do
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
   def to_markdown(%Document{} = document, options \\ []) do
-    run_pipeline(document, options, :document_to_commonmark)
+    run_pipeline(document, options, :to_markdown)
   end
 
   @doc """

@@ -8,10 +8,10 @@ defmodule MDEx.ParserTest do
     ebin = compile_lib(tmp_dir)
 
     stub = fn name ->
-      "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def markdown_to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
+      "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
     end
 
-    old = fn name -> "defmodule #{name}, do: (def markdown_to_html(_, _), do: {:ok, \"old\"})" end
+    old = fn name -> "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})" end
 
     old_message = ["MDExNative does not export validate_options/1", ~s({:mdex_native, "~> 0.4.1"}), "mix deps.update mdex_native"]
 

@@ -36,7 +36,7 @@ defmodule MDEx.OptionsFuzzTest do
 
   property "HTML rendering has Markdown and Document input parity" do
     check all({markdown, options} <- fuzz_case()) do
-      expected = MDExNative.markdown_to_html!(markdown, native_options(options))
+      expected = MDExNative.to_html!(markdown, native_options(options))
       document = MDEx.parse_document!(markdown, options)
 
       assert html_tree(MDEx.to_html!(document)) == html_tree(expected)
@@ -65,7 +65,7 @@ defmodule MDEx.OptionsFuzzTest do
       expected =
         markdown
         |> MDExNative.parse_document!(native_options)
-        |> MDExNative.document_to_commonmark!(native_options)
+        |> MDExNative.to_markdown!(native_options)
         |> String.trim_trailing("\n")
 
       document = MDEx.parse_document!(markdown, options)
