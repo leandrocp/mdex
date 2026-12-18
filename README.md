@@ -332,26 +332,26 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Benchmark
 
-The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-17 on an Intel Xeon @ 2.60GHz with 2 logical CPUs, Elixir 1.18.3 and Erlang/OTP 27:
+The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-18 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
 
 | Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
 |---|---|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 1.13x |
-| | medium (13 KB) | 145 µs | 3.04 ms | 21x | 1.05x |
-| | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 1.01x |
-| Markdown → HTML, GFM options | small | 19 µs | 262 µs | 14x | 1.47x |
-| | medium | 278 µs | 4.29 ms | 15x | 1.05x |
-| | large | 4.40 ms | 61.3 ms | 14x | 1.02x |
-| Markdown → AST | small | 53 µs | 140 µs | 2.6x | 1.03x |
-| | medium | 310 µs | 2.05 ms | 6.6x | 1.02x |
-| | large | 4.16 ms | 42.4 ms | 10x | 1.00x |
-| AST → HTML | small | 56 µs | 54 µs | 1.0x | 1.03x |
-| | medium | 326 µs | 524 µs | 1.6x | 1.00x |
-| | large | 4.57 ms | 11.7 ms | 2.6x | 1.00x |
+| Markdown → HTML, defaults | small (540 B) | 10 µs | 176 µs | 18x | 1.12x |
+| | medium (13 KB) | 115 µs | 2.44 ms | 21x | 1.01x |
+| | large (204 KB) | 2.06 ms | 43.1 ms | 21x | 1.00x |
+| Markdown → HTML, GFM options | small | 19 µs | 215 µs | 11x | 1.40x |
+| | medium | 176 µs | 3.62 ms | 21x | 1.04x |
+| | large | 2.39 ms | 49.3 ms | 21x | 1.01x |
+| Markdown → AST | small | 23 µs | 117 µs | 5.1x | 1.04x |
+| | medium | 196 µs | 2.03 ms | 10x | 1.00x |
+| | large | 2.59 ms | 33.7 ms | 13x | 1.00x |
+| AST → HTML | small | 30 µs | 66 µs | 2.2x | 1.04x |
+| | medium | 242 µs | 588 µs | 2.4x | 1.00x |
+| | large | 3.13 ms | 11.3 ms | 3.6x | 1.00x |
 
-Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 2% or less. On the small input it adds 3% to the AST rows, and 13% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 8 µs on the small input: about 4 µs for `MDEx.new/1` and about 4 µs to convert the options for the parser on every call.
+Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 4% to the AST rows, and 12% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.5 µs on the small input: about 2.6 µs for `MDEx.new/1` and about 2.8 µs to convert the options for the parser on every call.
 
-When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 4 µs per call on the small input, about 13% of the call. A parser saves about 1 to 2 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
+When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 2.6 µs per call on the small input, about 13% of the call. A parser saves under 1 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
 
 ```elixir
 gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]
