@@ -286,7 +286,7 @@ defmodule MDEx do
       {:error, %DecodeError{error: error}}
   end
 
-  def parse_document(_source, options) when not is_list(options), do: {:error, Document.not_keyword_error(options)}
+  def parse_document(source, options), do: invalid_source(source, options)
 
   defp json_to_node(json) do
     {node_type, node} = Map.pop!(json, :node_type)
@@ -390,8 +390,11 @@ defmodule MDEx do
       {:ok, %MDEx.HtmlBlock{nodes: [], block_type: 6, literal: "<h1>Elixir</h1>", sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 15}}}}
 
   """
-  @spec parse_fragment(String.t(), MDEx.Document.options()) :: {:ok, Document.md_node()} | {:error, NimbleOptions.ValidationError.t()} | nil
-  def parse_fragment(markdown, options \\ []) when is_binary(markdown) do
+  @spec parse_fragment(String.t(), MDEx.Document.options()) ::
+          {:ok, Document.md_node()} | {:error, NimbleOptions.ValidationError.t() | InvalidInputError.t()} | nil
+  def parse_fragment(markdown, options \\ [])
+
+  def parse_fragment(markdown, options) when is_binary(markdown) do
     case parse_document(markdown, options) do
       {:ok, %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}} -> {:ok, node}
       {:ok, %Document{nodes: [node]}} -> {:ok, node}
@@ -399,6 +402,8 @@ defmodule MDEx do
       _ -> nil
     end
   end
+
+  def parse_fragment(source, options), do: invalid_source(source, options)
 
   @doc """
   Same as `parse_fragment/2` but raises if the parsing fails or returns `nil`.
@@ -409,7 +414,7 @@ defmodule MDEx do
 
   """
   @spec parse_fragment!(String.t(), MDEx.Document.options()) :: Document.md_node()
-  def parse_fragment!(markdown, options \\ []) when is_binary(markdown) do
+  def parse_fragment!(markdown, options \\ []) do
     case parse_fragment(markdown, options) do
       {:ok, fragment} -> fragment
       {:error, error} -> raise error
@@ -1110,20 +1115,23 @@ defmodule MDEx do
 
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) ::
-          {:ok, String.t()} | {:error, NimbleOptions.ValidationError.t()} | {:error, MDEx.DecodeError.t()}
+          {:ok, String.t()}
+          | {:error, NimbleOptions.ValidationError.t()}
+          | {:error, MDEx.DecodeError.t()}
+          | {:error, MDEx.InvalidInputError.t()}
   def to_markdown(document, options \\ [])
 
   def to_markdown(%Document{} = document, options) when is_list(options) do
     run_pipeline(document, options, :to_markdown)
   end
 
-  def to_markdown(%Document{}, options), do: {:error, Document.not_keyword_error(options)}
+  def to_markdown(source, options), do: invalid_source(source, options)
 
   @doc """
   Same as `to_markdown/1` but raises `MDEx.DecodeError` if the conversion fails.
   """
   @spec to_markdown!(Document.t(), MDEx.Document.options()) :: String.t()
-  def to_markdown!(%Document{} = document, options \\ []) do
+  def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md
       {:error, error} -> raise error
@@ -1274,7 +1282,13 @@ defmodule MDEx do
     error in NimbleOptions.ValidationError -> {:error, error}
   end
 
-  @spec keyword_options(list()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
+  @spec invalid_source(InvalidInputError.input(), Document.options() | InvalidInputError.input()) ::
+          {:error, NimbleOptions.ValidationError.t() | InvalidInputError.t()}
+  defp invalid_source(source, options) do
+    with :ok <- keyword_options(options), do: {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+  end
+
+  @spec keyword_options(Document.options() | InvalidInputError.input()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
   defp keyword_options(options) do
     if Keyword.keyword?(options), do: :ok, else: {:error, Document.not_keyword_error(options)}
   end

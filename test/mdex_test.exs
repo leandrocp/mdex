@@ -1322,6 +1322,23 @@ defmodule MDExTest do
       assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("```elixir\na\n```", options) end
     end
 
+    test "a source of the wrong type returns InvalidInputError, after the options are checked" do
+      for {function, source} <- [
+            {:parse_document, 123},
+            {:parse_fragment, nil},
+            {:to_markdown, "# Hi"},
+            {:to_html, 123},
+            {:to_xml, :x},
+            {:to_json, 1.5},
+            {:to_delta, []},
+            {:to_slack, {:x}}
+          ] do
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source} = error} = apply(MDEx, function, [source, []])
+        assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, []]) end
+        assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, :x])
+      end
+    end
+
     test "an exception raised by a plugin step keeps raising" do
       assert_raise ArgumentError, "from a step", fn -> MDEx.to_html("# Hi", plugins: [RaisingStepPlugin]) end
     end
