@@ -1424,8 +1424,12 @@ defmodule MDEx.Document do
   def put_options(%MDEx.Document{}, options), do: raise_not_keyword!(options)
 
   @spec raise_not_keyword!(MDEx.InvalidInputError.input()) :: no_return()
-  defp raise_not_keyword!(options) do
-    raise NimbleOptions.ValidationError, value: options, message: "expected options to be a keyword list, got: #{inspect(options)}"
+  defp raise_not_keyword!(options), do: raise(not_keyword_error(options))
+
+  @doc false
+  @spec not_keyword_error(MDEx.InvalidInputError.input()) :: NimbleOptions.ValidationError.t()
+  def not_keyword_error(options) do
+    %NimbleOptions.ValidationError{value: options, message: "expected options to be a keyword list, got: #{inspect(options)}"}
   end
 
   @doc false

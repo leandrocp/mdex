@@ -1284,6 +1284,49 @@ defmodule MDExTest do
     end
   end
 
+  describe "invalid options" do
+    defmodule RaisingStepPlugin do
+      def attach(document), do: MDEx.Document.append_steps(document, boom: fn _document -> raise ArgumentError, "from a step" end)
+    end
+
+    test "non-bang functions return them as NimbleOptions.ValidationError, which the bang functions raise" do
+      document = MDEx.parse_document!("# Hi")
+
+      calls =
+        for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :parse_document, :parse_fragment] do
+          {function, "# Hi"}
+        end ++ for(function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown], do: {function, document})
+
+      for {function, source} <- calls,
+          {options, message} <- [
+            {[extension: [nope: true]], ~r/unknown options \[:nope\]/},
+            {[render: [unsafe: 1]], ~r/expected boolean, got: 1/},
+            {:x, "expected options to be a keyword list, got: :x"},
+            {[1], "expected options to be a keyword list, got: [1]"},
+            {[unknown_top: 1], "unknown option :unknown_top"},
+            {[rendr: [unsafe: true]], "unknown option :rendr. Did you mean :render?"},
+            {[plugins: [:not_a_module]], "plugin :not_a_module is not available: :nofile"}
+          ] do
+        assert {:error, %NimbleOptions.ValidationError{} = error} = apply(MDEx, function, [source, options])
+        assert {function, options, Exception.message(error) =~ message} == {function, options, true}
+        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, options]) end
+      end
+    end
+
+    @tag :syntax_highlight
+    test "Lumis opts the parser does not know return NimbleOptions.ValidationError" do
+      options = [syntax_highlight: [engine: :lumis, opts: [nope: 1]]]
+
+      assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight} = error} = MDEx.to_html("```elixir\na\n```", options)
+      assert Exception.message(error) =~ "unknown option :nope"
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("```elixir\na\n```", options) end
+    end
+
+    test "an exception raised by a plugin step keeps raising" do
+      assert_raise ArgumentError, "from a step", fn -> MDEx.to_html("# Hi", plugins: [RaisingStepPlugin]) end
+    end
+  end
+
   describe "safe html" do
     @tag :sanitize
     test "sanitize" do
