@@ -283,17 +283,25 @@ defmodule Bench.Orchestrator do
     }
   end
 
+  # Linux has /proc; macOS has sysctl.
   defp cpu do
     with {:ok, info} <- File.read("/proc/cpuinfo") do
       info |> String.split("\n") |> Enum.find_value(&(&1 =~ ~r/^model name/ && &1 |> String.split(":", parts: 2) |> List.last() |> String.trim()))
     else
-      _ -> nil
+      _ -> sysctl("machdep.cpu.brand_string")
     end
   end
 
   defp memory_gb do
     case File.read("/proc/meminfo") do
       {:ok, "MemTotal:" <> rest} -> rest |> String.split() |> hd() |> String.to_integer() |> Kernel./(1024 * 1024) |> Float.round(1)
+      _ -> if bytes = sysctl("hw.memsize"), do: Float.round(String.to_integer(bytes) / (1024 * 1024 * 1024), 1)
+    end
+  end
+
+  defp sysctl(key) do
+    case System.find_executable("sysctl") && System.cmd("sysctl", ["-n", key], stderr_to_stdout: true) do
+      {value, 0} -> String.trim(value)
       _ -> nil
     end
   end
@@ -631,7 +639,7 @@ defmodule Bench.Report do
     - Machine: #{env.cpu}, #{env.logical_cpus} logical CPUs, #{env.memory_gb} GB RAM, #{env.os}
     - Elixir #{env.elixir}, Erlang/OTP #{env.otp} (erts #{env.erts}#{if env.jit, do: ", JIT"})#{if env.pandoc, do: ", #{env.pandoc}"}
     - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM, so rows of two libraries come from different BEAMs and times. To compare MDEx with mdex_native, read "MDEx and mdex_native with the same options".
-    - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on this shared VM doesn't decide a row.
+    - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on the machine doesn't decide a row.
     - Before a row is benchmarked, one call runs on its own: a call over #{env.timeout_s} s is a **timeout**, a call that raises or returns an error is an **error**.
     - ips is calls per second (higher is better). Memory is what Benchee measures on the BEAM process heap, so it leaves out memory a NIF or an external program allocates.
 
