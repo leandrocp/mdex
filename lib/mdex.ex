@@ -1321,10 +1321,9 @@ defmodule MDEx do
     %Document{nodes: nodes, sourcepos: sourcepos} |> convert.(options) |> document_result(map)
   end
 
-  defp map_result(map, options, convert) do
-    with {:ok, _result} <- %Document{} |> convert.(options) |> document_result(map) do
-      {:error, %DecodeError{document: map, error: nil}}
-    end
+  defp map_result(map, options, _convert) do
+    _document = MDEx.new(options)
+    {:error, %DecodeError{document: map, error: nil}}
   end
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
