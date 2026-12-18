@@ -42,7 +42,7 @@ defmodule Bench.Spec do
         apps: [:mdex, :mdex_core, :mdex_native],
         url: "https://hex.pm/packages/mdex",
         implementation: "Elixir on top of mdex_native (Rust NIF)",
-        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "native-parser"}, {:lumis_wasm_elixir, "~> 0.26"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "rename-to-mdex"}, {:lumis_wasm_elixir, "~> 0.26"}],
         config: [mdex_native: [syntax_highlighter: :lumis]]
       },
       %{
@@ -51,7 +51,7 @@ defmodule Bench.Spec do
         url: "https://hex.pm/packages/mdex_native",
         implementation: "Rust NIF (comrak, ammonia, lumis)",
         # MDEx is installed to pass its exact options to the NIF.
-        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "native-parser"}, {:lumis_wasm_elixir, "~> 0.26"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "rename-to-mdex"}, {:lumis_wasm_elixir, "~> 0.26"}],
         config: [mdex_native: [syntax_highlighter: :lumis]]
       },
       %{
@@ -497,16 +497,16 @@ defmodule Bench.Worker do
     [
       {"html", fn -> MDEx.to_html(md) end},
       {"html_keyword", fn -> MDEx.to_html(md, @gfm) end},
-      {"native_html_keyword", fn -> MDExNative.markdown_to_html(md, @gfm) end},
-      {"native_html", fn -> MDExNative.markdown_to_html(md) end},
+      {"native_html_keyword", fn -> MDExNative.to_html(md, @gfm) end},
+      {"native_html", fn -> MDExNative.to_html(md) end},
       {"ast", fn -> MDEx.parse_document(md) end},
       {"native_ast", fn -> MDExNative.parse_document(md, plain) end},
       {"ast_html", fn -> MDEx.to_html(document) end},
-      {"native_ast_html", fn -> MDExNative.document_to_html(native_document, plain) end},
+      {"native_ast_html", fn -> MDExNative.to_html(native_document, plain) end},
       {"highlight", fn -> MDEx.to_html(md, @highlight) end},
-      {"native_highlight", fn -> MDExNative.markdown_to_html(md, highlight) end},
+      {"native_highlight", fn -> MDExNative.to_html(md, highlight) end},
       {"sanitize", fn -> MDEx.to_html(md, sanitize) end},
-      {"native_sanitize", fn -> MDExNative.markdown_to_html(md, sanitize_native) end}
+      {"native_sanitize", fn -> MDExNative.to_html(md, sanitize_native) end}
     ]
   end
 
@@ -519,13 +519,13 @@ defmodule Bench.Worker do
     {:ok, document} = MDExNative.parse_document(md, plain)
 
     [
-      {"html", fn -> MDExNative.markdown_to_html(md) end},
-      {"html_mdex_options", fn -> MDExNative.markdown_to_html(md, plain) end},
-      {"html_keyword", fn -> MDExNative.markdown_to_html(md, @gfm) end},
+      {"html", fn -> MDExNative.to_html(md) end},
+      {"html_mdex_options", fn -> MDExNative.to_html(md, plain) end},
+      {"html_keyword", fn -> MDExNative.to_html(md, @gfm) end},
       {"ast", fn -> MDExNative.parse_document(md, plain) end},
-      {"ast_html", fn -> MDExNative.document_to_html(document, plain) end},
-      {"highlight", fn -> MDExNative.markdown_to_html(md, highlight) end},
-      {"sanitize", fn -> MDExNative.markdown_to_html(md, sanitize) end}
+      {"ast_html", fn -> MDExNative.to_html(document, plain) end},
+      {"highlight", fn -> MDExNative.to_html(md, highlight) end},
+      {"sanitize", fn -> MDExNative.to_html(md, sanitize) end}
     ]
   end
 
@@ -534,11 +534,11 @@ defmodule Bench.Worker do
     {:ok, document} = MDExPure.parse_document(md, plain)
 
     [
-      {"html", fn -> MDExPure.markdown_to_html(md) end},
-      {"html_mdex_options", fn -> MDExPure.markdown_to_html(md, plain) end},
-      {"html_keyword", fn -> MDExPure.markdown_to_html(md, @gfm) end},
+      {"html", fn -> MDExPure.to_html(md) end},
+      {"html_mdex_options", fn -> MDExPure.to_html(md, plain) end},
+      {"html_keyword", fn -> MDExPure.to_html(md, @gfm) end},
       {"ast", fn -> MDExPure.parse_document(md, plain) end},
-      {"ast_html", fn -> MDExPure.document_to_html(document, plain) end}
+      {"ast_html", fn -> MDExPure.to_html(document, plain) end}
     ]
   end
 
@@ -660,20 +660,20 @@ defmodule Bench.Report do
       "sanitize" => "`MDEx.to_html(md, sanitize: MDEx.default_sanitize_options())`"
     },
     "mdex_native" => %{
-      "html" => "`MDExNative.markdown_to_html(md)`, Comrak's defaults",
-      "html_mdex_options" => "`markdown_to_html(md, options)`",
-      "html_keyword" => "`markdown_to_html(md, gfm)`",
+      "html" => "`MDExNative.to_html(md)`, Comrak's defaults",
+      "html_mdex_options" => "`to_html(md, options)`",
+      "html_keyword" => "`to_html(md, gfm)`",
       "ast" => "`parse_document(md, options)`",
-      "ast_html" => "`document_to_html(document, options)`",
-      "highlight" => "`markdown_to_html(md, options)` with Lumis",
-      "sanitize" => "`markdown_to_html(md, options)` with ammonia"
+      "ast_html" => "`to_html(document, options)`",
+      "highlight" => "`to_html(md, options)` with Lumis",
+      "sanitize" => "`to_html(md, options)` with ammonia"
     },
     "mdex_pure" => %{
-      "html" => "`MDExPure.markdown_to_html(md)`, its defaults",
-      "html_mdex_options" => "`markdown_to_html(md, options)`",
-      "html_keyword" => "`markdown_to_html(md, gfm)`",
+      "html" => "`MDExPure.to_html(md)`, its defaults",
+      "html_mdex_options" => "`to_html(md, options)`",
+      "html_keyword" => "`to_html(md, gfm)`",
       "ast" => "`parse_document(md, options)`",
-      "ast_html" => "`document_to_html(document, options)`"
+      "ast_html" => "`to_html(document, options)`"
     }
   }
 
