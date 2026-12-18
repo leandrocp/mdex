@@ -471,9 +471,6 @@ defmodule MDEx do
   end
 
   def to_html(markdown, options) when is_binary(markdown) and is_list(options) do
-    {document, options} = Keyword.pop(options, :document, nil)
-    markdown = document || markdown
-
     with :ok <- keyword_options(options),
          {:ok, document} <- new_with_options([markdown: markdown] ++ options) do
       to_html(document)
@@ -730,10 +727,10 @@ defmodule MDEx do
   def to_xml(source, options \\ [])
 
   def to_xml(markdown, options) when is_binary(markdown) and is_list(options) do
-    {document, options} = Keyword.pop(options, :document, nil)
-    markdown = document || markdown
-
-    with {:ok, document} <- put_call_options(MDEx.new(), options) do
+    with :ok <- keyword_options(options),
+         {document, options} = Keyword.pop(options, :document, nil),
+         {:ok, markdown} <- document_markdown(document || markdown),
+         {:ok, document} <- put_call_options(MDEx.new(), options) do
       parser = MDEx.ParserChoice.parser()
 
       markdown
@@ -808,18 +805,19 @@ defmodule MDEx do
   def to_json(source, options \\ [])
 
   def to_json(source, options) when is_binary(source) and is_list(options) do
-    {_document_opt, options} = pop_deprecated_document_option(options)
-
-    with {:ok, document} <- parse_document(source, options) do
+    with :ok <- keyword_options(options),
+         {_document_opt, options} = pop_deprecated_document_option(options),
+         {:ok, document} <- parse_document(source, options) do
       Jason.encode(document)
     end
   end
 
   def to_json(%Document{} = document, options) when is_list(options) do
-    {document_opt, options} = pop_deprecated_document_option(options)
-
-    with {:ok, document} <- put_call_options(document, options),
-         {:ok, document} <- document |> maybe_apply_document_option(document_opt) |> run_result() do
+    with :ok <- keyword_options(options),
+         {document_opt, options} = pop_deprecated_document_option(options),
+         {:ok, document} <- put_call_options(document, options),
+         {:ok, document} <- maybe_apply_document_option(document, document_opt),
+         {:ok, document} <- run_result(document) do
       case Jason.encode(document) do
         {:ok, json} -> {:ok, json}
         {:error, error} -> {:error, %DecodeError{document: document, error: error}}
@@ -1006,9 +1004,10 @@ defmodule MDEx do
            options
            |> Keyword.take([:custom_converters])
            |> NimbleOptions.validate(custom_converters: [type: :map, default: %{}]),
-         validated_options = Keyword.put(validated_options, :unsafe, get_in(options, [:render, :unsafe]) || false),
          {:ok, document} <- put_call_options(document, Keyword.drop(options, [:custom_converters])),
-         {:ok, document} <- document |> maybe_apply_document_option(document_opt) |> run_result() do
+         validated_options = Keyword.put(validated_options, :unsafe, get_in(options, [:render, :unsafe]) || false),
+         {:ok, document} <- maybe_apply_document_option(document, document_opt),
+         {:ok, document} <- run_result(document) do
       case MDEx.DeltaConverter.convert(document, validated_options) do
         {:ok, ops} -> {:ok, ops}
         {:error, reason} -> {:error, %DecodeError{document: document, error: reason}}
@@ -1061,12 +1060,12 @@ defmodule MDEx do
   end
 
   def to_slack(%Document{} = document, options) when is_list(options) do
-    {document_opt, options} = pop_deprecated_document_option(options)
-    unsafe = get_in(options, [:render, :unsafe]) || false
-
-    with {:ok, document} <- put_call_options(document, options),
-         {:ok, document} <- document |> maybe_apply_document_option(document_opt) |> run_result() do
-      SlackConverter.convert(document, unsafe: unsafe)
+    with :ok <- keyword_options(options),
+         {document_opt, options} = pop_deprecated_document_option(options),
+         {:ok, document} <- put_call_options(document, options),
+         {:ok, document} <- maybe_apply_document_option(document, document_opt),
+         {:ok, document} <- run_result(document) do
+      SlackConverter.convert(document, unsafe: get_in(options, [:render, :unsafe]) || false)
     end
   end
 
@@ -1086,8 +1085,12 @@ defmodule MDEx do
     # Slack mrkdwn renders strikethrough as ~text~, so enable the GFM
     # strikethrough extension by default when parsing. A caller can still
     # disable it explicitly via `extension: [strikethrough: false]`.
-    extension = Keyword.merge([strikethrough: true], options[:extension] || [])
-    parse_options = Keyword.put(options, :extension, extension)
+    extension = options[:extension] || []
+
+    parse_options =
+      if Keyword.keyword?(extension),
+        do: Keyword.put(options, :extension, Keyword.merge([strikethrough: true], extension)),
+        else: options
 
     with {:ok, document} <- parse_document(source, parse_options) do
       to_slack(document, options)
@@ -1234,12 +1237,11 @@ defmodule MDEx do
   @spec run_pipeline(Document.t(), Document.options(), atom(), atom() | nil) ::
           {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
   defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
-    {document_opt, options} = pop_deprecated_document_option(options)
-
-    with {:ok, document} <- put_call_options(document, options) do
-      document
-      |> maybe_apply_document_option(document_opt)
-      |> render_pipeline(converter, markdown_converter)
+    with :ok <- keyword_options(options),
+         {document_opt, options} = pop_deprecated_document_option(options),
+         {:ok, document} <- put_call_options(document, options),
+         {:ok, document} <- maybe_apply_document_option(document, document_opt) do
+      render_pipeline(document, converter, markdown_converter)
     end
   end
 
@@ -1400,7 +1402,7 @@ defmodule MDEx do
             escape: [content: boolean(), curly_braces_in_code: boolean()]
           ]
         ) :: String.t()
-  def safe_html(unsafe_html, options \\ []) when is_binary(unsafe_html) and is_list(options) do
+  def safe_html(unsafe_html, options \\ []) when is_binary(unsafe_html) do
     options = validate_keys!(options, [:sanitize, :escape])
 
     escape =
@@ -1567,6 +1569,8 @@ defmodule MDEx do
   """
   @spec new(keyword()) :: Document.t()
   def new(options \\ []) do
+    unless Keyword.keyword?(options), do: raise(Document.not_keyword_error(options))
+
     if Keyword.has_key?(options, :streaming) do
       IO.warn("the :streaming option is deprecated; use :auto_close instead")
     end
@@ -1577,7 +1581,10 @@ defmodule MDEx do
     markdown = document || markdown || ""
 
     unless is_binary(markdown) do
-      raise ArgumentError, ":markdown option must be a binary, got: #{inspect(markdown)}"
+      raise NimbleOptions.ValidationError,
+        key: if(document, do: :document, else: :markdown),
+        value: markdown,
+        message: "invalid value for #{inspect(if(document, do: :document, else: :markdown))} option: expected string, got: #{inspect(markdown)}"
     end
 
     default_document()
@@ -1946,6 +1953,7 @@ defmodule MDEx do
   def dangerous_url?(url), do: MDEx.ParserChoice.parser().dangerous_url?(url)
 
   # TODO: remove in v1.0
+  @spec pop_deprecated_document_option(Document.options()) :: {String.t() | Document.t() | nil | InvalidInputError.input(), Document.options()}
   defp pop_deprecated_document_option(options) do
     {document, options} = Keyword.pop(options, :document)
 
@@ -1957,20 +1965,39 @@ defmodule MDEx do
   end
 
   # TODO: remove in v1.0
+  @spec maybe_apply_document_option(Document.t(), String.t() | Document.t() | nil | InvalidInputError.input()) ::
+          {:ok, Document.t()} | {:error, NimbleOptions.ValidationError.t()}
   defp maybe_apply_document_option(document, markdown) when markdown in [nil, ""] do
-    document
+    {:ok, document}
   end
 
   defp maybe_apply_document_option(document, markdown) when is_binary(markdown) do
-    Document.put_markdown(document, markdown)
+    {:ok, Document.put_markdown(document, markdown)}
   end
 
   defp maybe_apply_document_option(document, %Document{} = new_document) do
-    %{document | nodes: new_document.nodes}
+    {:ok, %{document | nodes: new_document.nodes}}
   end
 
   defp maybe_apply_document_option(_document, other) do
-    raise ArgumentError, "option :document must be a binary or %MDEx.Document{}, got: #{inspect(other)}"
+    {:error,
+     %NimbleOptions.ValidationError{
+       key: :document,
+       value: other,
+       message: "invalid value for :document option: expected string or %MDEx.Document{}, got: #{inspect(other)}"
+     }}
+  end
+
+  @spec document_markdown(String.t() | InvalidInputError.input()) :: {:ok, String.t()} | {:error, NimbleOptions.ValidationError.t()}
+  defp document_markdown(markdown) when is_binary(markdown), do: {:ok, markdown}
+
+  defp document_markdown(other) do
+    {:error,
+     %NimbleOptions.ValidationError{
+       key: :document,
+       value: other,
+       message: "invalid value for :document option: expected string, got: #{inspect(other)}"
+     }}
   end
 
   @doc false
