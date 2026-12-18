@@ -2490,71 +2490,7 @@ defmodule MDEx.Document do
   def options_schema, do: @options_schema
 
   @doc false
-  def fragment?([fragment | _]), do: fragment?(fragment)
-
-  def fragment?(%node{}) do
-    node in [
-      MDEx.FrontMatter,
-      MDEx.BlockQuote,
-      MDEx.List,
-      MDEx.ListItem,
-      MDEx.DescriptionList,
-      MDEx.DescriptionItem,
-      MDEx.DescriptionTerm,
-      MDEx.DescriptionDetails,
-      MDEx.CodeBlock,
-      MDEx.HtmlBlock,
-      MDEx.Paragraph,
-      MDEx.Heading,
-      MDEx.ThematicBreak,
-      MDEx.FootnoteDefinition,
-      MDEx.FootnoteReference,
-      MDEx.Table,
-      MDEx.TableRow,
-      MDEx.TableCell,
-      MDEx.Text,
-      MDEx.TaskItem,
-      MDEx.SoftBreak,
-      MDEx.LineBreak,
-      MDEx.Code,
-      MDEx.HtmlInline,
-      MDEx.Raw,
-      MDEx.Emph,
-      MDEx.Strong,
-      MDEx.Strikethrough,
-      MDEx.Highlight,
-      MDEx.Insert,
-      MDEx.Superscript,
-      MDEx.Link,
-      MDEx.Image,
-      MDEx.ShortCode,
-      MDEx.Math,
-      MDEx.MultilineBlockQuote,
-      MDEx.Escaped,
-      MDEx.WikiLink,
-      MDEx.Underline,
-      MDEx.Subscript,
-      MDEx.SpoileredText,
-      MDEx.Subtext,
-      MDEx.EscapedTag,
-      MDEx.Alert,
-      MDEx.Callout,
-      MDEx.CalloutTitle,
-      MDEx.CommentInline,
-      MDEx.MultilineComment,
-      MDEx.BlockId,
-      MDEx.LinkReferenceDefinition,
-      MDEx.GridTable,
-      MDEx.GridTableRow,
-      MDEx.GridTableCell,
-      MDEx.MathBlock,
-      MDEx.BlockDirective,
-      MDEx.HeexBlock,
-      MDEx.HeexInline
-    ]
-  end
-
-  def fragment?(_), do: false
+  def fragment?(source), do: MDEx.Parser.fragment?(source)
 
   @doc """
   Wraps nodes in a `MDEx.Document`.
