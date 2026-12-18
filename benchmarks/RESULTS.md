@@ -44,13 +44,13 @@ Vendored in [`inputs/`](inputs).
 
 | Operation | Libraries | What runs |
 |---|---|---|
-| Markdown → HTML | mdex, mdex_native, mdex_pure, cmark, earmark, md, markdownz, erlang-markdown, markerl, esperanto, panpipe, pandex | mdex: `MDEx.to_html(md)`; mdex_native: `MDExNative.markdown_to_html(md)`, Comrak's defaults; mdex_pure: `MDExPure.markdown_to_html(md)`, its defaults |
-| Markdown → HTML, MDEx's options | mdex_native, mdex_pure | mdex_native: `markdown_to_html(md, options)`; mdex_pure: `markdown_to_html(md, options)` |
-| Markdown → HTML, GFM options as a keyword list | mdex, mdex_native, mdex_pure | mdex: `MDEx.to_html(md, gfm)`; mdex_native: `markdown_to_html(md, gfm)`; mdex_pure: `markdown_to_html(md, gfm)` |
+| Markdown → HTML | mdex, mdex_native, mdex_pure, cmark, earmark, md, markdownz, erlang-markdown, markerl, esperanto, panpipe, pandex | mdex: `MDEx.to_html(md)`; mdex_native: `MDExNative.to_html(md)`, Comrak's defaults; mdex_pure: `MDExPure.to_html(md)`, its defaults |
+| Markdown → HTML, MDEx's options | mdex_native, mdex_pure | mdex_native: `to_html(md, options)`; mdex_pure: `to_html(md, options)` |
+| Markdown → HTML, GFM options as a keyword list | mdex, mdex_native, mdex_pure | mdex: `MDEx.to_html(md, gfm)`; mdex_native: `to_html(md, gfm)`; mdex_pure: `to_html(md, gfm)` |
 | Markdown → AST | mdex, mdex_native, mdex_pure, earmark, md, markdownz, markerl, panpipe | mdex: `MDEx.parse_document(md)`; mdex_native: `parse_document(md, options)`; mdex_pure: `parse_document(md, options)` |
-| AST → HTML | mdex, mdex_native, mdex_pure, earmark, md | mdex: `MDEx.to_html(document)`; mdex_native: `document_to_html(document, options)`; mdex_pure: `document_to_html(document, options)` |
-| Markdown → HTML + syntax highlighting | mdex, mdex_native | mdex: `MDEx.to_html(md, syntax_highlight: [engine: :lumis])`; mdex_native: `markdown_to_html(md, options)` with Lumis |
-| Markdown → HTML + sanitizing | mdex, mdex_native | mdex: `MDEx.to_html(md, sanitize: MDEx.default_sanitize_options())`; mdex_native: `markdown_to_html(md, options)` with ammonia |
+| AST → HTML | mdex, mdex_native, mdex_pure, earmark, md | mdex: `MDEx.to_html(document)`; mdex_native: `to_html(document, options)`; mdex_pure: `to_html(document, options)` |
+| Markdown → HTML + syntax highlighting | mdex, mdex_native | mdex: `MDEx.to_html(md, syntax_highlight: [engine: :lumis])`; mdex_native: `to_html(md, options)` with Lumis |
+| Markdown → HTML + sanitizing | mdex, mdex_native | mdex: `MDEx.to_html(md, sanitize: MDEx.default_sanitize_options())`; mdex_native: `to_html(md, options)` with ammonia |
 
 ## Markdown → HTML
 
