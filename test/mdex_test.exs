@@ -1385,6 +1385,13 @@ defmodule MDExTest do
         assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source} = error} = apply(MDEx, function, [source, []])
         assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, []]) end
         assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, :x])
+
+        valid = if function == :to_markdown, do: MDEx.parse_document!("x"), else: "x"
+
+        for options <- [[nope: 1], [render: [nope: 1]], [extension: [nope: true]], [render: [unsafe: 1]], [extension: :x]] do
+          assert {function, options, apply(MDEx, function, [source, options])} == {function, options, apply(MDEx, function, [valid, options])}
+          assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, options])
+        end
       end
     end
 
@@ -1475,6 +1482,8 @@ defmodule MDExTest do
       for {options, key, message} <- [
             {[escape_content: false], :escape_content, "unknown option :escape_content"},
             {[escape: [unknown: true]], :unknown, "unknown option :unknown"},
+            {[escape: false], nil, "expected options to be a keyword list, got: false"},
+            {[escape: true], nil, "expected options to be a keyword list, got: true"},
             {[escape: [:curly_braces_in_code]], nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
           ] do
         error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options]) end
@@ -1993,6 +2002,19 @@ defmodule MDExTest do
 
       assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
+    end
+
+    test "a map of another shape runs no plugin step" do
+      test_pid = self()
+      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
+      end
+
+      refute_received :step_ran
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
+      assert_received :step_ran
     end
   end
 

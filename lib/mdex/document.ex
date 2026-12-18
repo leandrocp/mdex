@@ -2338,7 +2338,8 @@ defmodule MDEx.Document do
   @spec put_markdown(t(), String.t() | [String.t()], position :: :top | :bottom) :: t()
   def put_markdown(document, markdown, position \\ :bottom)
 
-  def put_markdown(%MDEx.Document{nodes: []} = document, "", _position), do: %{document | buffer: ["" | document.buffer]}
+  def put_markdown(%MDEx.Document{nodes: [], sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = document, "", _position),
+    do: %{document | buffer: ["" | document.buffer]}
 
   def put_markdown(%MDEx.Document{} = document, markdown, _position) when markdown in [nil, ""] do
     document
