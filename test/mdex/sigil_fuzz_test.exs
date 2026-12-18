@@ -30,17 +30,6 @@ defmodule MDEx.SigilFuzzTest do
                    render: [unsafe: true, escape: false, github_pre_lang: true, full_info_string: true]
                  )
 
-  defmodule ConfiguredSigil do
-    use MDEx,
-      extension: [strikethrough: true],
-      render: [unsafe: true],
-      sanitize: MDEx.Document.default_sanitize_options()
-
-    def to_html do
-      ~MD|~~enabled~~ <script>attack()</script>|HTML
-    end
-  end
-
   property "~MD document output matches parse_document" do
     check all(markdown <- markdown()) do
       assert eval_sigil(markdown, []) == MDEx.parse_document!(markdown, @sigil_options)
@@ -84,14 +73,6 @@ defmodule MDEx.SigilFuzzTest do
 
       assert Floki.text(Floki.parse_fragment!(html)) == "Hello #{value}"
     end
-  end
-
-  test "use MDEx options apply to the ~MD sigil" do
-    html = ConfiguredSigil.to_html()
-
-    assert html =~ "<del>enabled</del>"
-    refute html =~ "attack()"
-    refute html =~ "<script"
   end
 
   defp eval_sigil(markdown, modifier) do

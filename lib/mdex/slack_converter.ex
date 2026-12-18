@@ -215,7 +215,7 @@ defmodule MDEx.SlackConverter do
       # Slack reads `<!...>`, `<@...>` and `<#...>` as broadcasts, mentions and channel links.
       String.starts_with?(String.trim_leading(url), ["!", "@", "#"]) -> nil
       context.unsafe -> url
-      MDExNative.Comrak.dangerous_url?(url) -> nil
+      MDEx.ParserChoice.parser().dangerous_url?(url) -> nil
       true -> url
     end
   end
