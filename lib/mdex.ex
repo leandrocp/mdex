@@ -1879,6 +1879,24 @@ defmodule MDEx do
   @spec anchorize(String.t()) :: String.t()
   def anchorize(text), do: MDEx.ParserChoice.parser().anchorize(text)
 
+  @doc """
+  Returns `true` for a URL, such as `javascript:alert(1)`, that MDEx leaves out of Delta and Slack output
+  unless `render: [unsafe: true]` is set. The selected parser decides, with comrak's rules.
+
+  ## Examples
+
+      iex> MDEx.dangerous_url?("javascript:alert(1)")
+      true
+
+      iex> MDEx.dangerous_url?("https://elixir-lang.org")
+      false
+
+      iex> MDEx.dangerous_url?("data:image/png;base64,AAAA")
+      false
+  """
+  @spec dangerous_url?(String.t()) :: boolean()
+  def dangerous_url?(url), do: MDEx.ParserChoice.parser().dangerous_url?(url)
+
   # TODO: remove in v1.0
   defp pop_deprecated_document_option(options) do
     {document, options} = Keyword.pop(options, :document)

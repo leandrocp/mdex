@@ -10,6 +10,10 @@
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
 - `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
 
+### Features
+
+- Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
