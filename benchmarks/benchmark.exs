@@ -502,7 +502,7 @@ defmodule Bench.Worker do
       {"html_keyword", fn -> MDEx.to_html(md, @gfm) end},
       {"validated_html_keyword", fn -> gfm |> MDEx.Document.put_markdown(md) |> MDEx.to_html() end},
       {"native_html_keyword", fn -> MDExNative.markdown_to_html(md, @gfm) end},
-      {"native_html", fn -> MDExNative.markdown_to_html(md, plain) end},
+      {"native_html", fn -> MDExNative.markdown_to_html(md) end},
       {"ast", fn -> MDEx.parse_document(md) end},
       {"native_ast", fn -> MDExNative.parse_document(md, plain) end},
       {"ast_html", fn -> MDEx.to_html(document) end},
@@ -658,7 +658,7 @@ defmodule Bench.Report do
     #{Enum.map_join(Bench.Spec.operations(), "\n", &operation_section(&1, inputs, rows))}
     ## MDEx and mdex_native with the same options
 
-    MDEx's throughput as a share of the raw mdex_native call, from median call times. The mdex_native call gets the options MDEx passes (`MDEx.Document.rust_options!/1`), and the GFM row passes the same keyword list to both. The two calls alternate one by one in the same BEAM. MDEx calls mdex_native, so it can't be faster: a share over 100% is noise. The tables above can't compare MDEx with mdex_native, because each library's rows come from its own BEAM at another time, and on this machine that moves a median by up to 20%.
+    MDEx's throughput as a share of the raw mdex_native call, from median call times. Each mdex_native call is the one in mdex_native's row of the same table above: the Markdown → HTML row passes no options, the GFM row passes the same keyword list to both, and the other rows pass the options MDEx passes (`MDEx.Document.rust_options!/1`). The two calls alternate one by one in the same BEAM. MDEx calls mdex_native, so it can't be faster: a share over 100% is noise. The tables above place MDEx under mdex_native with this ratio, because each library's Benchee rows come from its own BEAM at another time, and the load on the machine moves a median between them.
 
     | Operation | #{Enum.map_join(inputs, " | ", & &1.name)} |
     |---|#{Enum.map_join(inputs, "|", fn _ -> "---:" end)}|
@@ -744,7 +744,7 @@ defmodule Bench.Report do
   defp input_table(input, op_rows) do
     rows = Enum.filter(op_rows, &(&1.input == input.name))
     {ok, failed} = Enum.split_with(rows, &(&1.status == "ok"))
-    ok = Enum.sort_by(ok, & &1.ips, :desc)
+    ok = ok |> Enum.sort_by(& &1.ips, :desc) |> below_mdex_native()
     fastest = List.first(ok)
 
     """
@@ -756,9 +756,21 @@ defmodule Bench.Report do
     """
   end
 
-  defp ok_row(row, fastest) do
-    relative = if row == fastest, do: "fastest", else: "#{format_float(fastest.ips / row.ips)}x slower"
+  defp below_mdex_native(rows) do
+    {mdex, rest} = Enum.split_with(rows, &(&1.library == "mdex" and is_map_key(&1[:paired] || %{}, :native)))
 
+    case {mdex, Enum.find_index(rest, &(&1.library == "mdex_native"))} do
+      {[row], index} when is_integer(index) -> List.insert_at(rest, index + 1, row)
+      _ -> rows
+    end
+  end
+
+  defp ok_row(%{library: "mdex", paired: %{native: %{median_ns: mdex, partner_median_ns: native}}} = row, fastest) when row != fastest,
+    do: row_line(row, "#{format_float(mdex / native)}x mdex_native (paired)")
+
+  defp ok_row(row, fastest), do: row_line(row, if(row == fastest, do: "fastest", else: "#{format_float(fastest.ips / row.ips)}x slower"))
+
+  defp row_line(row, relative) do
     library = if row[:note], do: "#{row.library} (#{escape(row.note)})", else: row.library
 
     "| #{library} | #{format_ips(row.ips)} | #{relative} | #{format_time(row.median_ns)} | #{format_time(row.p99_ns)} | ±#{format_float(row.deviation_pct)}% | #{format_bytes(row.memory_bytes)} | #{format_int(round(row.reductions))} |"

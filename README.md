@@ -336,9 +336,9 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 
 | Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
 |---|---|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 1.04x |
-| | medium (13 KB) | 145 µs | 3.04 ms | 21x | 1.01x |
-| | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 1.00x |
+| Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 1.13x |
+| | medium (13 KB) | 145 µs | 3.04 ms | 21x | 1.05x |
+| | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 1.01x |
 | Markdown → HTML, GFM options | small | 19 µs | 262 µs | 14x | 1.47x |
 | | medium | 278 µs | 4.29 ms | 15x | 1.05x |
 | | large | 4.40 ms | 61.3 ms | 14x | 1.02x |
@@ -349,7 +349,7 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 | | medium | 326 µs | 524 µs | 1.6x | 1.00x |
 | | large | 4.57 ms | 11.7 ms | 2.6x | 1.00x |
 
-Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times the two alternating call by call in one BEAM with the same options: MDEx adds 3% to 4% on the small input and under 1% on the large one. With GFM options as a keyword list, validating them through `MDEx.new/1` on every call adds about 8 µs on the small input.
+Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 2% or less. On the small input it adds 3% to the AST rows, and 13% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 8 µs on the small input: about 4 µs for `MDEx.new/1` and about 4 µs to convert the options for the parser on every call.
 
 When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 4 µs per call on the small input, about 13% of the call. A parser saves about 1 to 2 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
 
