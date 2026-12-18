@@ -1944,17 +1944,27 @@ defmodule MDExTest do
              ) == "<h1>Up</h1>"
     end
 
-    test "a map of another shape returns the DecodeError of the parser, with the map as given" do
+    test "a map of another shape returns a DecodeError with the map as given" do
       for map <- [
             %{nodes: [@heading]},
             %{nodes: [@heading], sourcepos: nil},
+            %{nodes: [@heading], sourcepos: {1, 1}},
             %{nodes: :x, sourcepos: @sourcepos},
             %{"nodes" => [@heading], "sourcepos" => @sourcepos},
+            %{invalid: "input"},
             %{}
           ],
-          function <- [:to_html, :to_xml, :to_markdown] do
-        assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx, function, [map, []])
-        assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
+          function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {function, apply(MDEx, function, [map, []])} == {function, {:error, %MDEx.DecodeError{document: map, error: nil}}}
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{function}!", [map, []]) end
+
+        if function in [:to_html, :to_xml, :to_markdown] do
+          assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
+        end
+      end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:ok, _result} = apply(MDEx, function, [%{nodes: [], sourcepos: @sourcepos}, []])
       end
 
       assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
