@@ -10,9 +10,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 16028,
-              "partner_median_ns": 15399,
-              "samples": 108695
+              "median_ns": 13693,
+              "partner_median_ns": 12070,
+              "samples": 149573
             }
           },
           "operation": "html",
@@ -32,9 +32,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 130007,
-              "partner_median_ns": 129088,
-              "samples": 17049
+              "median_ns": 143031,
+              "partner_median_ns": 136156,
+              "samples": 16592
             }
           },
           "operation": "html",
@@ -54,9 +54,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 3682907,
-              "partner_median_ns": 3676400,
-              "samples": 694
+              "median_ns": 3765006,
+              "partner_median_ns": 3737839,
+              "samples": 653
             }
           },
           "operation": "html",
