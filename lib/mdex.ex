@@ -1173,7 +1173,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_markdown(options)
-      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+      true -> invalid_source(source, options)
     end
   end
 
@@ -1322,8 +1322,7 @@ defmodule MDEx do
   end
 
   defp map_result(map, options, _convert) do
-    _document = MDEx.new(options)
-    {:error, %DecodeError{document: map, error: nil}}
+    with :ok <- check_options(options), do: {:error, %DecodeError{document: map, error: nil}}
   end
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
