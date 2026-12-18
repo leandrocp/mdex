@@ -1156,8 +1156,14 @@ defmodule MDEx.ParseTest do
     end
 
     test "document root" do
-      assert {:ok, document} = MDEx.parse_document("hello\n")
-      assert %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}} = document.sourcepos
+      for {markdown, sourcepos} <- [
+            {"hello\n", %MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}},
+            {"", %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}},
+            {"a\n\nb\n\n\n", %MDEx.Sourcepos{start: {1, 1}, end: {5, 0}}}
+          ] do
+        assert {:ok, document} = MDEx.parse_document(markdown)
+        assert {markdown, document.sourcepos} == {markdown, sourcepos}
+      end
     end
   end
 
