@@ -262,11 +262,6 @@ defmodule MDEx do
     parse_document({:markdown, source}, options)
   end
 
-  def parse_document({:markdown, ""}, options) when is_list(options) do
-    document = MDEx.new(options)
-    run_result(%{document | buffer: ["" | document.buffer]})
-  end
-
   def parse_document({:markdown, markdown}, []) when is_binary(markdown) do
     markdown |> new_document() |> run_result()
   end
@@ -1642,9 +1637,9 @@ defmodule MDEx do
     # TODO: remove :document in v1.0
     {document, options} = Keyword.pop(options, :document, nil)
     {markdown, options} = Keyword.pop(options, :markdown, nil)
-    markdown = document || markdown || ""
+    markdown = document || markdown
 
-    unless is_binary(markdown) do
+    unless is_nil(markdown) or is_binary(markdown) do
       raise NimbleOptions.ValidationError,
         key: if(document, do: :document, else: :markdown),
         value: markdown,
