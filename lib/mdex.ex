@@ -1109,15 +1109,20 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert `MDEx.Document` to Markdown using default options.
+  Convert `MDEx.Document`, a node or a non-empty list of nodes to Markdown using default options.
 
   ## Example
 
       iex> MDEx.to_markdown(%MDEx.Document{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "Hello"}], level: 3, setext: false}]})
       {:ok, "### Hello"}
 
+  Fragments of a document are also supported:
+
+      iex> MDEx.to_markdown(%MDEx.Heading{nodes: [%MDEx.Text{literal: "Hello"}], level: 3, setext: false})
+      {:ok, "### Hello"}
+
   """
-  @spec to_markdown(Document.t(), MDEx.Document.options()) ::
+  @spec to_markdown(Document.t() | MDEx.Parser.fragment(), MDEx.Document.options()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
@@ -1128,12 +1133,18 @@ defmodule MDEx do
     run_pipeline(document, options, :to_markdown)
   end
 
-  def to_markdown(source, options), do: invalid_source(source, options)
+  def to_markdown(source, options) do
+    cond do
+      not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
+      fragment?(source) -> source |> Document.wrap() |> to_markdown(options)
+      true -> {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
+    end
+  end
 
   @doc """
-  Same as `to_markdown/1` but raises `MDEx.DecodeError` if the conversion fails.
+  Same as `to_markdown/2` but raises `MDEx.DecodeError` or `MDEx.InvalidInputError` if the conversion fails.
   """
-  @spec to_markdown!(Document.t(), MDEx.Document.options()) :: String.t()
+  @spec to_markdown!(Document.t() | MDEx.Parser.fragment(), MDEx.Document.options()) :: String.t()
   def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md
