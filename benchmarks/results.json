@@ -75,10 +75,15 @@
           "reductions": 1551.0,
           "status": "ok",
           "paired": {
+            "native": {
+              "median_ns": 24778,
+              "partner_median_ns": 16835,
+              "samples": 106345
+            },
             "validated": {
-              "median_ns": 27704,
-              "partner_median_ns": 24394,
-              "samples": 88181
+              "median_ns": 27931,
+              "partner_median_ns": 24346,
+              "samples": 87435
             }
           },
           "operation": "html_keyword",
@@ -97,10 +102,15 @@
           "reductions": 2359.0,
           "status": "ok",
           "paired": {
+            "native": {
+              "median_ns": 299141,
+              "partner_median_ns": 285583,
+              "samples": 8123
+            },
             "validated": {
-              "median_ns": 295780,
-              "partner_median_ns": 289255,
-              "samples": 8464
+              "median_ns": 280557,
+              "partner_median_ns": 276138,
+              "samples": 9121
             }
           },
           "operation": "html_keyword",
@@ -119,10 +129,15 @@
           "reductions": 19667.0,
           "status": "ok",
           "paired": {
+            "native": {
+              "median_ns": 4310626,
+              "partner_median_ns": 4239375,
+              "samples": 596
+            },
             "validated": {
-              "median_ns": 4390211,
-              "partner_median_ns": 4387516,
-              "samples": 566
+              "median_ns": 4364982,
+              "partner_median_ns": 4343551,
+              "samples": 572
             }
           },
           "operation": "html_keyword",
@@ -274,9 +289,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 229994,
-              "partner_median_ns": 220789,
-              "samples": 10894
+              "median_ns": 120205,
+              "partner_median_ns": 113342,
+              "samples": 20189
             }
           },
           "operation": "highlight",
@@ -296,9 +311,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 2824572,
-              "partner_median_ns": 2784621,
-              "samples": 877
+              "median_ns": 2864467,
+              "partner_median_ns": 2818189,
+              "samples": 859
             }
           },
           "operation": "highlight",
@@ -318,9 +333,9 @@
           "status": "ok",
           "paired": {
             "native": {
-              "median_ns": 36325234,
-              "partner_median_ns": 37313804,
-              "samples": 68
+              "median_ns": 33967124,
+              "partner_median_ns": 33150348,
+              "samples": 73
             }
           },
           "operation": "highlight",

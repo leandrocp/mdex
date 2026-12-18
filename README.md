@@ -345,24 +345,24 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-17 on an Intel Xeon @ 2.60GHz with 2 logical CPUs, Elixir 1.18.3 and Erlang/OTP 27:
 
-| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx on mdex_native |
+| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
 |---|---|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 15 µs |
-| | medium (13 KB) | 145 µs | 3.04 ms | 21x | 131 µs |
-| | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 3.08 ms |
-| Markdown → HTML, GFM options | small | 19 µs | 262 µs | 14x | 26 µs |
-| | medium | 278 µs | 4.29 ms | 15x | 304 µs |
-| | large | 4.40 ms | 61.3 ms | 14x | 4.44 ms |
-| Markdown → AST | small | 53 µs | 140 µs | 2.6x | 56 µs |
-| | medium | 310 µs | 2.05 ms | 6.6x | 364 µs |
-| | large | 4.16 ms | 42.4 ms | 10x | 4.24 ms |
-| AST → HTML | small | 56 µs | 54 µs | 1.0x | 60 µs |
-| | medium | 326 µs | 524 µs | 1.6x | 320 µs |
-| | large | 4.57 ms | 11.7 ms | 2.6x | 4.62 ms |
+| Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 1.04x |
+| | medium (13 KB) | 145 µs | 3.04 ms | 21x | 1.01x |
+| | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 1.00x |
+| Markdown → HTML, GFM options | small | 19 µs | 262 µs | 14x | 1.47x |
+| | medium | 278 µs | 4.29 ms | 15x | 1.05x |
+| | large | 4.40 ms | 61.3 ms | 14x | 1.02x |
+| Markdown → AST | small | 53 µs | 140 µs | 2.6x | 1.03x |
+| | medium | 310 µs | 2.05 ms | 6.6x | 1.02x |
+| | large | 4.16 ms | 42.4 ms | 10x | 1.00x |
+| AST → HTML | small | 56 µs | 54 µs | 1.0x | 1.03x |
+| | medium | 326 µs | 524 µs | 1.6x | 1.00x |
+| | large | 4.57 ms | 11.7 ms | 2.6x | 1.00x |
 
-Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine.
+Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine. MDEx calls mdex_native, so the last column times the two alternating call by call in one BEAM with the same options: MDEx adds 3% to 4% on the small input and under 1% on the large one. With GFM options as a keyword list, validating them through `MDEx.new/1` on every call adds about 8 µs on the small input.
 
-When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 3 µs per call on the small input, about 12% of the call. A parser saves about 1 to 2 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
+When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 4 µs per call on the small input, about 13% of the call. A parser saves about 1 to 2 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
 
 ```elixir
 gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]
