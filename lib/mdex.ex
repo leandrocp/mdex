@@ -1508,9 +1508,9 @@ defmodule MDEx do
     # TODO: remove :document in v1.0
     {document, options} = Keyword.pop(options, :document, nil)
     {markdown, options} = Keyword.pop(options, :markdown, nil)
-    markdown = document || markdown || ""
+    markdown = document || markdown
 
-    unless is_binary(markdown) do
+    unless is_nil(markdown) or is_binary(markdown) do
       raise ArgumentError, ":markdown option must be a binary, got: #{inspect(markdown)}"
     end
 

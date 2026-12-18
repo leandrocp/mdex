@@ -1156,8 +1156,31 @@ defmodule MDEx.ParseTest do
     end
 
     test "document root" do
-      assert {:ok, document} = MDEx.parse_document("hello\n")
-      assert %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}} = document.sourcepos
+      for {markdown, sourcepos} <- [
+            {"hello\n", %MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}},
+            {"", %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}},
+            {"a\n\nb\n\n\n", %MDEx.Sourcepos{start: {1, 1}, end: {5, 0}}}
+          ] do
+        assert {:ok, document} = MDEx.parse_document(markdown)
+        assert {markdown, document.sourcepos} == {markdown, sourcepos}
+        assert {markdown, MDEx.new(markdown: markdown) |> MDEx.Document.run() |> Map.get(:sourcepos)} == {markdown, sourcepos}
+      end
+
+      empty = %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}
+      assert %MDEx.Document{nodes: [], sourcepos: ^empty} = MDEx.parse_document!("", markdown: "# Other")
+      assert %MDEx.Document{sourcepos: ^empty} = MDEx.new() |> MDEx.Document.put_markdown("") |> MDEx.Document.run()
+      assert %MDEx.Document{sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = MDEx.new() |> MDEx.Document.run()
+
+      bad_option = fn markdown ->
+        try do
+          {:error, error} = MDEx.parse_document(markdown, render: [nope: 1])
+          {:error, error.__struct__}
+        rescue
+          error -> {:raise, error.__struct__}
+        end
+      end
+
+      assert bad_option.("") == bad_option.("x")
     end
   end
 
