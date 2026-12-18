@@ -488,7 +488,7 @@ defmodule MDEx do
   end
 
   def to_html(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_html(options) |> document_result(source)
+    map_result(source, options, &to_html/2)
   end
 
   def to_html(source, options) do
@@ -745,7 +745,7 @@ defmodule MDEx do
   end
 
   def to_xml(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_xml(options) |> document_result(source)
+    map_result(source, options, &to_xml/2)
   end
 
   def to_xml(source, options) do
@@ -833,7 +833,7 @@ defmodule MDEx do
   end
 
   def to_json(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_json(options) |> document_result(source)
+    map_result(source, options, &to_json/2)
   end
 
   def to_json(source, options) do
@@ -1015,7 +1015,7 @@ defmodule MDEx do
   end
 
   def to_delta(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_delta(options) |> document_result(source)
+    map_result(source, options, &to_delta/2)
   end
 
   def to_delta(source, options) do
@@ -1094,7 +1094,7 @@ defmodule MDEx do
   end
 
   def to_slack(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_slack(options) |> document_result(source)
+    map_result(source, options, &to_slack/2)
   end
 
   def to_slack(source, options) do
@@ -1137,7 +1137,7 @@ defmodule MDEx do
   end
 
   def to_markdown(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_markdown(options) |> document_result(source)
+    map_result(source, options, &to_markdown/2)
   end
 
   @doc """
@@ -1274,11 +1274,20 @@ defmodule MDEx do
   defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
   defp document_result(result, _document), do: result
 
+  @spec map_result(map(), Document.options(), (Document.t(), Document.options() -> {:ok, String.t() | [map()]} | {:error, Exception.t()})) ::
+          {:ok, String.t() | [map()]} | {:error, Exception.t()}
+  defp map_result(%{nodes: nodes, sourcepos: %MDEx.Sourcepos{} = sourcepos} = map, options, convert) when is_list(nodes) do
+    %Document{nodes: nodes, sourcepos: sourcepos} |> convert.(options) |> document_result(map)
+  end
+
+  defp map_result(map, options, convert) do
+    with {:ok, _result} <- %Document{} |> convert.(options) |> document_result(map) do
+      {:error, %DecodeError{document: map, error: nil}}
+    end
+  end
+
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
-  @spec map_document(map()) :: Document.t()
-  defp map_document(map), do: %Document{nodes: Map.get(map, :nodes), sourcepos: Map.get(map, :sourcepos)}
-
   defp run_result(document) do
     case Document.run(document) do
       {%Document{}, exception} -> {:error, exception}
