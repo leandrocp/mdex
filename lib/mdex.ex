@@ -726,7 +726,6 @@ defmodule MDEx do
     markdown
     |> maybe_auto_close(document)
     |> parser.to_xml(__rust_options__(document.options, parser))
-    |> maybe_trim()
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
@@ -1206,21 +1205,6 @@ defmodule MDEx do
   @spec traverse_and_update(MDEx.Document.t(), any(), (MDEx.Document.md_node() -> MDEx.Document.md_node())) :: MDEx.Document.t()
   def traverse_and_update(ast, acc, fun), do: Document.Traversal.traverse_and_update(ast, acc, fun)
 
-  defp maybe_trim({:ok, result}), do: {:ok, trim_trailing(result)}
-  defp maybe_trim(result) when is_binary(result), do: {:ok, trim_trailing(result)}
-  defp maybe_trim(error), do: error
-
-  # Trims line endings only, since trailing spaces can carry meaning, such as
-  # the "> " of an empty block quote with greentext; "\r\n" is one grapheme to :string.
-  defp trim_trailing(result) do
-    size = byte_size(result) - 2
-
-    case result do
-      <<_::binary-size(^size), ">\n">> -> binary_part(result, 0, size + 1)
-      _ -> :string.trim(result, :trailing, [~c"\r\n" | ~c"\n\r"])
-    end
-  end
-
   @spec run_pipeline(Document.t(), Document.options(), atom(), atom() | nil) ::
           {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
   defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
@@ -1235,9 +1219,7 @@ defmodule MDEx do
 
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        parser
-        |> apply(markdown_converter, [markdown, __rust_options__(document.options, parser)])
-        |> maybe_trim()
+        apply(parser, markdown_converter, [markdown, __rust_options__(document.options, parser)])
 
       :error ->
         with {:ok, document} <- run_result(document) do
@@ -1251,7 +1233,7 @@ defmodule MDEx do
   end
 
   defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
-  defp document_result(result, _document), do: maybe_trim(result)
+  defp document_result(result, _document), do: result
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
@@ -1349,18 +1331,27 @@ defmodule MDEx do
         - `keyword` - `t:sanitize_options/0`
         - `false` - do not sanitize output.
 
-    - `:escape` - which entities should be escaped. Defaults to `[:content, :curly_braces_in_code]`.
+    - `:escape` - a keyword list of booleans, which entities to escape. Defaults to `[content: true, curly_braces_in_code: true]`.
         - `:content` - escape common chars like `<`, `>`, `&`, and others in the HTML content;
         - `:curly_braces_in_code` - escape `{` and `}` only inside `<code>` tags, particularly useful for compiling HTML in LiveView;
+
+  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
   """
   @spec safe_html(
           String.t(),
           options :: [
             sanitize: MDEx.Document.sanitize_options() | nil | false,
-            escape: [atom()]
+            escape: [content: boolean(), curly_braces_in_code: boolean()]
           ]
         ) :: String.t()
   def safe_html(unsafe_html, options \\ []) when is_binary(unsafe_html) and is_list(options) do
+    options = Keyword.validate!(options, [:sanitize, :escape])
+
+    escape =
+      (options[:escape] || [])
+      |> Keyword.validate!(content: true, curly_braces_in_code: true)
+      |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
+
     sanitize =
       options
       |> opt([:sanitize], Document.default_sanitize_options())
@@ -1375,15 +1366,7 @@ defmodule MDEx do
           MDEx.Document.adapt_sanitize_options(options)
       end
 
-    escape_content = opt(options, [:escape, :content], true)
-    escape_curly_braces_in_code = opt(options, [:escape, :curly_braces_in_code], true)
-
-    MDEx.ParserChoice.parser().safe_html(
-      unsafe_html,
-      sanitize: sanitize,
-      escape_content: escape_content,
-      escape_curly_braces_in_code: escape_curly_braces_in_code
-    )
+    MDEx.ParserChoice.parser().safe_html(unsafe_html, sanitize: sanitize, escape: escape)
   end
 
   defp opt(options, keys, default) do
@@ -1877,6 +1860,24 @@ defmodule MDEx do
   """
   @spec anchorize(String.t()) :: String.t()
   def anchorize(text), do: MDEx.ParserChoice.parser().anchorize(text)
+
+  @doc """
+  Returns `true` for a URL, such as `javascript:alert(1)`, that MDEx leaves out of Delta and Slack output
+  unless `render: [unsafe: true]` is set. The selected parser decides, with comrak's rules.
+
+  ## Examples
+
+      iex> MDEx.dangerous_url?("javascript:alert(1)")
+      true
+
+      iex> MDEx.dangerous_url?("https://elixir-lang.org")
+      false
+
+      iex> MDEx.dangerous_url?("data:image/png;base64,AAAA")
+      false
+  """
+  @spec dangerous_url?(String.t()) :: boolean()
+  def dangerous_url?(url), do: MDEx.ParserChoice.parser().dangerous_url?(url)
 
   # TODO: remove in v1.0
   defp pop_deprecated_document_option(options) do
