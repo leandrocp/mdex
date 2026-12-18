@@ -14,7 +14,11 @@ defmodule MDEx.ParserChoice do
   @spec installed() :: module()
   defp installed do
     Application.ensure_loaded(:mdex)
-    Application.get_env(:mdex, :parser) || :global.trans({@key, self()}, &detect_once/0, [node()])
+
+    case Application.get_env(:mdex, :parser) do
+      nil -> :global.trans({@key, self()}, &detect_once/0, [node()])
+      parser -> implemented!(parser)
+    end
   end
 
   @spec detect_once() :: module()
