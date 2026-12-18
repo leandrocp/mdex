@@ -261,6 +261,11 @@ defmodule MDEx do
     parse_document({:markdown, source}, options)
   end
 
+  def parse_document({:markdown, ""}, options) when is_list(options) do
+    document = MDEx.new(options)
+    run_result(%{document | buffer: ["" | document.buffer]})
+  end
+
   def parse_document({:markdown, markdown}, []) when is_binary(markdown) do
     markdown |> new_document() |> run_result()
   end

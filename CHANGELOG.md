@@ -8,6 +8,7 @@
 - An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
 - A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
+- `document.sourcepos` from `MDEx.parse_document/2` now holds the root position, as comrak returns it, such as `%MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}` for `"hello\n"`, where it was `{0, 0}`. A `%MDEx.Document{}` built by hand or parsed from JSON keeps `{0, 0}`.
 - `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
 
 ### Features

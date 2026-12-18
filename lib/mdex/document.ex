@@ -2121,7 +2121,7 @@ defmodule MDEx.Document do
     parser = MDEx.ParserChoice.parser()
 
     case parser.parse_document(buffer, MDEx.__rust_options__(document.options, parser)) do
-      {:ok, %{nodes: nodes}} -> %{document | nodes: nodes, buffer: []}
+      {:ok, %{nodes: nodes, sourcepos: sourcepos}} -> %{document | nodes: nodes, sourcepos: sourcepos, buffer: []}
       {:error, error} -> halt(document, error)
     end
   end
