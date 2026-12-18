@@ -488,7 +488,7 @@ defmodule MDEx do
   end
 
   def to_html(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_html(options) |> with_map_source(source)
+    source |> map_document() |> to_html(options) |> document_result(source)
   end
 
   def to_html(source, options) do
@@ -745,7 +745,7 @@ defmodule MDEx do
   end
 
   def to_xml(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_xml(options) |> with_map_source(source)
+    source |> map_document() |> to_xml(options) |> document_result(source)
   end
 
   def to_xml(source, options) do
@@ -833,7 +833,7 @@ defmodule MDEx do
   end
 
   def to_json(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_json(options) |> with_map_source(source)
+    source |> map_document() |> to_json(options) |> document_result(source)
   end
 
   def to_json(source, options) do
@@ -1015,7 +1015,7 @@ defmodule MDEx do
   end
 
   def to_delta(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_delta(options) |> with_map_source(source)
+    source |> map_document() |> to_delta(options) |> document_result(source)
   end
 
   def to_delta(source, options) do
@@ -1094,7 +1094,7 @@ defmodule MDEx do
   end
 
   def to_slack(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_slack(options) |> with_map_source(source)
+    source |> map_document() |> to_slack(options) |> document_result(source)
   end
 
   def to_slack(source, options) do
@@ -1137,7 +1137,7 @@ defmodule MDEx do
   end
 
   def to_markdown(source, options) when is_map(source) and not is_struct(source) do
-    source |> map_document() |> to_markdown(options) |> with_map_source(source)
+    source |> map_document() |> to_markdown(options) |> document_result(source)
   end
 
   @doc """
@@ -1278,11 +1278,6 @@ defmodule MDEx do
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
   @spec map_document(map()) :: Document.t()
   defp map_document(map), do: %Document{nodes: Map.get(map, :nodes), sourcepos: Map.get(map, :sourcepos)}
-
-  @spec with_map_source({:ok, result} | {:error, Exception.t()}, map()) :: {:ok, result} | {:error, Exception.t()}
-        when result: String.t() | [map()]
-  defp with_map_source({:error, %DecodeError{} = error}, map), do: {:error, %{error | document: map}}
-  defp with_map_source(result, _map), do: result
 
   defp run_result(document) do
     case Document.run(document) do
