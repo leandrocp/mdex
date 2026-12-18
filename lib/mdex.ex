@@ -729,11 +729,11 @@ defmodule MDEx do
   def to_xml(markdown, options) when is_binary(markdown) and is_list(options) do
     with :ok <- keyword_options(options),
          {document, options} = Keyword.pop(options, :document, nil),
-         {:ok, markdown} <- document_markdown(document || markdown),
+         {:ok, source} <- xml_source(document || markdown),
          {:ok, document} <- put_call_options(MDEx.new(), options) do
       parser = MDEx.ParserChoice.parser()
 
-      markdown
+      source
       |> maybe_auto_close(document)
       |> parser.to_xml(__rust_options__(document.options, parser))
     end
@@ -752,7 +752,7 @@ defmodule MDEx do
   end
 
   defp maybe_auto_close(markdown, document) do
-    if Document.get_private(document, :auto_close, false) do
+    if is_binary(markdown) and Document.get_private(document, :auto_close, false) do
       # Hold back a trailing `<` as the other renderers do, since it may start a tag.
       options = [preserve_pending_html: true] ++ Keyword.take(document.options, [:extension, :parse, :auto_close])
       MDEx.FragmentParser.complete(markdown, options)
@@ -1988,15 +1988,16 @@ defmodule MDEx do
      }}
   end
 
-  @spec document_markdown(String.t() | InvalidInputError.input()) :: {:ok, String.t()} | {:error, NimbleOptions.ValidationError.t()}
-  defp document_markdown(markdown) when is_binary(markdown), do: {:ok, markdown}
+  @spec xml_source(String.t() | Document.t() | InvalidInputError.input()) ::
+          {:ok, String.t() | Document.t()} | {:error, NimbleOptions.ValidationError.t()}
+  defp xml_source(source) when is_binary(source) or is_struct(source, Document), do: {:ok, source}
 
-  defp document_markdown(other) do
+  defp xml_source(other) do
     {:error,
      %NimbleOptions.ValidationError{
        key: :document,
        value: other,
-       message: "invalid value for :document option: expected string, got: #{inspect(other)}"
+       message: "invalid value for :document option: expected string or %MDEx.Document{}, got: #{inspect(other)}"
      }}
   end
 

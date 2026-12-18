@@ -1304,6 +1304,9 @@ defmodule MDExTest do
             {:x, "expected options to be a keyword list, got: :x"},
             {[1], "expected options to be a keyword list, got: [1]"},
             {[{:extension, []} | :x], "expected options to be a keyword list, got: [{:extension, []} | :x]"},
+            {[extension: [{:table, true} | :x]], "expected a keyword list for :extension, got: [{:table, true} | :x]"},
+            {[render: [{:unsafe, true} | :x]], "expected a keyword list for :render, got: [{:unsafe, true} | :x]"},
+            {[sanitize: [{:add_tags, []} | :x]], "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"},
             {[extension: :x], "invalid value for :extension option: expected keyword list, got: :x"},
             {[extension: %{table: true}], "invalid value for :extension option: expected keyword list, got: %{table: true}"},
             {[unknown_top: 1], "unknown option :unknown_top"},
@@ -1321,7 +1324,7 @@ defmodule MDExTest do
 
       for {function, source, value} <- [
             {:to_html, "# Hi", document},
-            {:to_xml, "# Hi", document},
+            {:to_xml, "# Hi", :x},
             {:parse_document, "# Hi", :x},
             {:to_html, document, :x},
             {:to_xml, document, :x},
@@ -1336,12 +1339,26 @@ defmodule MDExTest do
       end
     end
 
+    test "to_xml/2 with Markdown renders a :document option that is an MDEx.Document" do
+      document = MDEx.parse_document!("## Other *x*")
+
+      assert MDEx.to_xml("# Hi", document: document) == MDEx.to_xml(document)
+    end
+
     test "new/1 and safe_html/2 raise NimbleOptions.ValidationError, as Document.put_options/2 does" do
       for options <- [:x, [{:extension, []} | :x]] do
         message = "expected options to be a keyword list, got: #{inspect(options)}"
         assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.Document.put_options(MDEx.new(), options) end
         assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new(options) end
         assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.safe_html("<b>x</b>", options) end
+      end
+
+      for group <- [:extension, :parse, :render, :sanitize] do
+        message = "expected a keyword list for #{inspect(group)}, got: [{:x, true} | :x]"
+        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new([{group, [{:x, true} | :x]}]) end
+
+        assert {:error, %NimbleOptions.ValidationError{key: ^group, message: ^message}} =
+                 MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{group, [{:x, true} | :x]}])
       end
     end
 

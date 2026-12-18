@@ -1535,6 +1535,16 @@ defmodule MDEx.Document do
   def normalize_assigns!(assigns), do: raise_invalid_option!(:assigns, assigns)
 
   # Reports an invalid top-level value the way `@options_schema` would, naming the option.
+  @spec raise_invalid_option!(atom(), MDEx.InvalidInputError.input()) :: no_return()
+  defp raise_invalid_option!(name, value) when is_list(value) do
+    if List.improper?(value) do
+      raise NimbleOptions.ValidationError, key: name, value: value, message: "expected a keyword list for #{inspect(name)}, got: #{inspect(value)}"
+    end
+
+    {:error, error} = NimbleOptions.validate([{name, value}], Keyword.take(@options_schema, [name]))
+    raise error
+  end
+
   defp raise_invalid_option!(name, value) do
     {:error, error} = NimbleOptions.validate([{name, value}], Keyword.take(@options_schema, [name]))
     raise error
