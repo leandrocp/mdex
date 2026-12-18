@@ -14,6 +14,7 @@
 ### Features
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+- `MDEx.to_html/2`, `to_xml/2`, `to_markdown/2`, `to_json/2`, `to_delta/2`, `to_slack/2` and their bang functions accept the map with `:nodes` and `:sourcepos` that a parser's `parse_document/2` returns, and render it as an `MDEx.Document` with those nodes and that root position.
 
 ### Dependencies
 

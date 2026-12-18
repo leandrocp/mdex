@@ -1909,6 +1909,59 @@ defmodule MDExTest do
     end
   end
 
+  describe "a parser's document map" do
+    @heading %MDEx.Heading{
+      level: 1,
+      nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
+      sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+    }
+    @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+
+    test "renders as an MDEx.Document with its :nodes and :sourcepos, and ignores other keys" do
+      map = %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
+      document = %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack], options <- [[], [render: [sourcepos: true]]] do
+        assert {:ok, result} = apply(MDEx, function, [map, options])
+        assert {function, options, result} == {function, options, elem(apply(MDEx, function, [document, options]), 1)}
+        assert apply(MDEx, :"#{function}!", [map, options]) == result
+      end
+
+      assert MDEx.to_xml!(map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+
+      assert MDEx.to_html!(map,
+               plugins: [
+                 fn document ->
+                   MDEx.Document.append_steps(document,
+                     up:
+                       &MDEx.traverse_and_update(&1, fn
+                         %MDEx.Text{} = text -> %{text | literal: "Up"}
+                         node -> node
+                       end)
+                   )
+                 end
+               ]
+             ) == "<h1>Up</h1>"
+    end
+
+    test "a map of another shape returns the DecodeError of the parser, with the map as given" do
+      for map <- [
+            %{nodes: [@heading]},
+            %{nodes: [@heading], sourcepos: nil},
+            %{nodes: :x, sourcepos: @sourcepos},
+            %{"nodes" => [@heading], "sourcepos" => @sourcepos},
+            %{}
+          ],
+          function <- [:to_html, :to_xml, :to_markdown] do
+        assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx, function, [map, []])
+        assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
+      end
+
+      assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
+    end
+  end
+
   describe "to_json" do
     test "converts fragment to json" do
       frag = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "test"}]}
