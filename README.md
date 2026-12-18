@@ -349,21 +349,7 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 | | medium | 217 µs | 594 µs | 2.7x | 1.01x |
 | | large | 2.89 ms | 11.9 ms | 4.1x | 1.00x |
 
-On the small input a mdex_native call reads on one of two levels about 6 µs apart, depending on the BEAM process that calls it, even on an idle machine, so the small rows of the `mdex_native` column and their `mdex_pure / mdex_native` ratios carry that 6 µs. On the medium and large inputs, a Benchee median differs by up to 10% between runs on the same build. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 2% and 5% to the AST rows, and 11% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.8 µs on the small input: about 2.7 µs for `MDEx.new/1` and about 3 µs to convert the options for the parser on every call.
-
-When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 2.7 µs per call on the small input, about 13% of the call. A parser saves under 1 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
-
-```elixir
-gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]
-
-# MDEx: build the document with its options once, then put each Markdown into it
-document = MDEx.new(gfm)
-document |> MDEx.Document.put_markdown(markdown) |> MDEx.to_html()
-
-# A parser directly: validate_options!/1 returns options it doesn't check again
-options = MDExNative.validate_options!(gfm)
-MDExNative.markdown_to_html(markdown, options)
-```
+On the small input a mdex_native call reads on one of two levels about 6 µs apart, depending on the BEAM process that calls it, even on an idle machine, so the small rows of the `mdex_native` column and their `mdex_pure / mdex_native` ratios carry that 6 µs. On the medium and large inputs, a Benchee median differs by up to 10% between runs on the same build. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 2% and 5% to the AST rows, and 11% with defaults, because MDEx passes mdex_native its full options while `MDExNative.markdown_to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.8 µs on the small input, because it validates the keyword list and converts it for the parser on every call.
 
 The most performance gain is using the `~MD` sigil to compile the Markdown instead of parsing it at runtime,
 prefer using it when possible.
