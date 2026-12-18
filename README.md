@@ -350,12 +350,9 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 | Markdown → HTML, defaults | small (540 B) | 14 µs | 201 µs | 14x | 15 µs |
 | | medium (13 KB) | 145 µs | 3.04 ms | 21x | 131 µs |
 | | large (204 KB) | 3.72 ms | 50.5 ms | 14x | 3.08 ms |
-| Markdown → HTML, GFM keyword options | small | 48 µs | 261 µs | 5.5x | 57 µs |
-| | medium | 279 µs | 3.58 ms | 13x | 317 µs |
-| | large | 4.50 ms | 59.6 ms | 13x | 4.34 ms |
-| Markdown → HTML, GFM options validated once | small | 17 µs | 257 µs | 16x | 24 µs |
-| | medium | 293 µs | 4.30 ms | 15x | 290 µs |
-| | large | 4.34 ms | 61.2 ms | 14x | 4.48 ms |
+| Markdown → HTML, GFM options | small | 19 µs | 262 µs | 14x | 26 µs |
+| | medium | 278 µs | 4.29 ms | 15x | 304 µs |
+| | large | 4.40 ms | 61.3 ms | 14x | 4.44 ms |
 | Markdown → AST | small | 53 µs | 140 µs | 2.6x | 56 µs |
 | | medium | 310 µs | 2.05 ms | 6.6x | 364 µs |
 | | large | 4.16 ms | 42.4 ms | 10x | 4.24 ms |
@@ -363,7 +360,9 @@ The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the oth
 | | medium | 326 µs | 524 µs | 1.6x | 320 µs |
 | | large | 4.57 ms | 11.7 ms | 2.6x | 4.62 ms |
 
-When the same options convert many documents, validate them once and reuse the result:
+Each library runs in its own BEAM, so ratios between libraries on small inputs move with the load on the machine.
+
+When the same options convert many documents, validate them once and reuse the result. With MDEx, building the document once saves about 3 µs per call on the small input, about 12% of the call. A parser saves under 1 µs per call, and on larger inputs the difference is lost in the conversion. [RESULTS.md](benchmarks/RESULTS.md) has the paired timings.
 
 ```elixir
 gfm = [extension: [table: true, strikethrough: true], render: [unsafe: true]]

@@ -46,7 +46,6 @@ Vendored in [`inputs/`](inputs).
 | Markdown → HTML | mdex, mdex_native, mdex_pure, cmark, earmark, md, markdownz, erlang-markdown, markerl, esperanto, panpipe, pandex | mdex: `MDEx.to_html(md)`; mdex_native: `MDExNative.markdown_to_html(md)`, Comrak's defaults; mdex_pure: `MDExPure.markdown_to_html(md)`, its defaults |
 | Markdown → HTML, MDEx's options | mdex_native, mdex_pure | mdex_native: `markdown_to_html(md, options)`; mdex_pure: `markdown_to_html(md, options)` |
 | Markdown → HTML, GFM options as a keyword list | mdex, mdex_native, mdex_pure | mdex: `MDEx.to_html(md, gfm)`; mdex_native: `markdown_to_html(md, gfm)`; mdex_pure: `markdown_to_html(md, gfm)` |
-| Markdown → HTML, GFM options validated once | mdex, mdex_native, mdex_pure | mdex: `document = MDEx.new(gfm)` once, then `document |> MDEx.Document.put_markdown(md) |> MDEx.to_html()`; mdex_native: `options = MDExNative.validate_options!(gfm)` once, then `markdown_to_html(md, options)`; mdex_pure: `options = MDExPure.validate_options!(gfm)` once, then `markdown_to_html(md, options)` |
 | Markdown → AST | mdex, mdex_native, mdex_pure, earmark, md, markdownz, markerl, panpipe | mdex: `MDEx.parse_document(md)`; mdex_native: `parse_document(md, options)`; mdex_pure: `parse_document(md, options)` |
 | AST → HTML | mdex, mdex_native, mdex_pure, earmark, md | mdex: `MDEx.to_html(document)`; mdex_native: `document_to_html(document, options)`; mdex_pure: `document_to_html(document, options)` |
 | Markdown → HTML + syntax highlighting | mdex, mdex_native | mdex: `MDEx.to_html(md, syntax_highlight: [engine: :lumis])`; mdex_native: `markdown_to_html(md, options)` with Lumis |
@@ -138,52 +137,25 @@ Vendored in [`inputs/`](inputs).
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mdex_native | 20,665 | fastest | 47.49 µs | 85.30 µs | ±25.61% | 2.20 KB | 239 |
-| mdex | 17,349 | 1.19x slower | 56.86 µs | 103 µs | ±36.72% | 8.78 KB | 1,578 |
-| mdex_pure | 3,747 | 5.51x slower | 261 µs | 434 µs | ±20.40% | 239 KB | 16,499 |
+| mdex_native | 48,462 | fastest | 19.25 µs | 59.53 µs | ±56.41% | 2.24 KB | 192 |
+| mdex | 31,847 | 1.52x slower | 26.33 µs | 74.88 µs | ±44.45% | 8.82 KB | 1,551 |
+| mdex_pure | 3,606 | 13.44x slower | 262 µs | 519 µs | ±24.76% | 239 KB | 16,454 |
 
 ### medium (13,339 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mdex_native | 3,578 | fastest | 279 µs | 490 µs | ±21.25% | 2.20 KB | 1,191 |
-| mdex | 3,086 | 1.16x slower | 317 µs | 551 µs | ±26.25% | 8.78 KB | 2,582 |
-| mdex_pure | 263 | 13.58x slower | 3.58 ms | 5.41 ms | ±13.06% | 3.85 MB | 266,921 |
+| mdex_native | 3,626 | fastest | 278 µs | 483 µs | ±18.83% | 2.24 KB | 1,228 |
+| mdex | 3,164 | 1.15x slower | 304 µs | 567 µs | ±17.80% | 8.82 KB | 2,359 |
+| mdex_pure | 228 | 15.92x slower | 4.29 ms | 6.62 ms | ±17.77% | 3.87 MB | 267,813 |
 
 ### large (205,025 B)
 
 | Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| mdex_native | 229 | fastest | 4.50 ms | 6.03 ms | ±12.33% | 2.20 KB | 17,704 |
-| mdex | 227 | 1.01x slower | 4.34 ms | 6.18 ms | ±9.75% | 8.78 KB | 18,658 |
-| mdex_pure | 17 | 13.72x slower | 59.65 ms | 70.71 ms | ±8.77% | 43.62 MB | 2,954,961 |
-
-
-## Markdown → HTML, GFM options validated once
-
-### small (540 B)
-
-| Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| mdex_native | 53,525 | fastest | 16.52 µs | 45.97 µs | ±68.28% | 112 B | 73 |
-| mdex | 31,486 | 1.70x slower | 24.32 µs | 81.43 µs | ±60.24% | 2.69 KB | 586 |
-| mdex_pure | 3,754 | 14.26x slower | 257 µs | 432 µs | ±18.25% | 236 KB | 16,242 |
-
-### medium (13,339 B)
-
-| Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| mdex | 3,384 | fastest | 290 µs | 496 µs | ±19.92% | 2.69 KB | 1,510 |
-| mdex_native | 3,225 | 1.05x slower | 293 µs | 521 µs | ±22.16% | 112 B | 1,057 |
-| mdex_pure | 236 | 14.34x slower | 4.30 ms | 6.12 ms | ±15.87% | 3.85 MB | 267,491 |
-
-### large (205,025 B)
-
-| Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| mdex_native | 233 | fastest | 4.34 ms | 6.66 ms | ±17.21% | 112 B | 17,631 |
-| mdex | 215 | 1.08x slower | 4.48 ms | 9.04 ms | ±21.76% | 2.69 KB | 22,186 |
-| mdex_pure | 16 | 14.45x slower | 61.16 ms | 89.47 ms | ±10.54% | 43.62 MB | 2,957,674 |
+| mdex_native | 227 | fastest | 4.40 ms | 6.54 ms | ±14.20% | 2.24 KB | 15,021 |
+| mdex | 222 | 1.02x slower | 4.44 ms | 6.48 ms | ±13.47% | 8.82 KB | 19,667 |
+| mdex_pure | 16 | 14.00x slower | 61.31 ms | 99.76 ms | ±11.46% | 43.56 MB | 2,953,401 |
 
 
 ## Markdown → AST
@@ -362,3 +334,13 @@ MDEx's throughput as a share of the raw mdex_native call with the options MDEx p
 | Markdown → HTML + sanitizing | 94% (108 µs vs 101 µs) | 97% (748 µs vs 725 µs) | 100% (10.93 ms vs 10.95 ms) |
 | Markdown → AST | 98% (56.47 µs vs 55.09 µs) | 98% (323 µs vs 315 µs) | 100% (4.21 ms vs 4.20 ms) |
 | AST → HTML | 97% (61.63 µs vs 59.61 µs) | 100% (293 µs vs 293 µs) | 100% (4.71 ms vs 4.70 ms) |
+
+## Options validated once
+
+Median time of `html_keyword`, which passes the GFM keyword list on every call, against the same call with options validated once: `MDEx.new(gfm)` once and then `put_markdown/2` and `MDEx.to_html/1` for MDEx, and `validate_options!(gfm)` once for mdex_native and mdex_pure. The two calls alternate one by one in the same BEAM. A positive difference is the time validating once saves per call.
+
+| Library | small | medium | large |
+|---|---:|---:|---:|
+| mdex | +3.31 µs (27.70 µs vs 24.39 µs) | +6.53 µs (296 µs vs 289 µs) | +2.69 µs (4.39 ms vs 4.39 ms) |
+| mdex_native | +0.97 µs (20.19 µs vs 19.22 µs) | +1.82 µs (300 µs vs 298 µs) | +23.02 µs (4.19 ms vs 4.17 ms) |
+| mdex_pure | +1.95 µs (238 µs vs 236 µs) | +4.98 µs (4.88 ms vs 4.87 ms) | −105 µs (80.29 ms vs 80.39 ms) |
