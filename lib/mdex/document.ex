@@ -1,5 +1,3 @@
-# based on https://github.com/wojtekmach/easyhtml
-
 defmodule MDEx.Document do
   @moduledoc """
   Document is the core structure to store, manipulate, and render Markdown documents.
