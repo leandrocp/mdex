@@ -4,7 +4,8 @@
 
 ```elixir
 Mix.install([
-  {:mdex, "~> 0.13"},
+  {:mdex, "~> 0.16"},
+  {:mdex_native, "~> 0.4.1"},
   {:lumis, "~> 0.10"},
   {:lumis_wasm_elixir, "~> 0.26"},
   {:lumis_wasm_ruby, "~> 0.26"},

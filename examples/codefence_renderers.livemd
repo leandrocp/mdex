@@ -4,7 +4,8 @@
 
 ```elixir
 Mix.install([
-  {:mdex, ">= 0.11.6"},
+  {:mdex, "~> 0.16"},
+  {:mdex_native, "~> 0.4.1"},
   {:pikchr, "~> 0.5"},
   {:svg_charts, "~> 0.5.0"},
   {:kino, "~> 0.16"}

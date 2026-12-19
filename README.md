@@ -65,15 +65,24 @@
 
 ## Installation
 
-Add `:mdex` dependency:
+Add `:mdex` and a parser. mdex_native parses and renders with [comrak](https://crates.io/crates/comrak):
 
 ```elixir
 def deps do
   [
-    {:mdex, "~> 0.12"}
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.4.1"}
   ]
 end
 ```
+
+Without `config :mdex, parser:`, MDEx uses the parser installed by the application. When both mdex_native and mdex_pure are installed, MDEx uses mdex_native and prints a warning at its first call. With no parser, the first call raises an error that lists both packages. To use another parser, add its package and select it in `config/config.exs`:
+
+```elixir
+config :mdex, parser: MyParser
+```
+
+Set the key in `config/config.exs` or a file it imports. Function calls and `~MD` sigils use it, and Mix compiles the sigils again when it changes. A key set only in `config/runtime.exs` changes the parser of function calls, but `~MD` sigils compile before Mix reads `config/runtime.exs`, so they use the installed mdex_native or mdex_pure. An application with `~MD` sets the key in `config/config.exs`. When `config/runtime.exs` sets a different value, a release of that application stops at start with Elixir's error that the application `:mdex` has a different value set for key `:parser`. Under `mix run`, `mix phx.server` or `mix test`, the same two files give no error: `~MD` sigils use the value from `config/config.exs`, and function calls use the value from `config/runtime.exs`.
 
 Or use [Igniter](https://hexdocs.pm/igniter):
 
@@ -97,7 +106,8 @@ for example to use Lumis:
 ```elixir
 def deps do
   [
-    {:mdex, "~> 0.12"},
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.4.1"},
     # one package per language you highlight, or a `lumis_wasm_bundle_*` package
     {:lumis_wasm_elixir, "~> 0.26"}
   ]
@@ -120,6 +130,7 @@ _Using the `:html_multi_themes` syntax highlighting formatter is not required bu
 Mix.install(
   [
     {:mdex_gfm, "~> 0.1"},
+    {:mdex_native, "~> 0.4.1"},
     {:lumis_wasm_elixir, "~> 0.26"}
   ],
   config: [mdex_native: [syntax_highlighter: :lumis]]
@@ -325,7 +336,7 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 3. GitLab Flavored Markdown
 4. Discord Flavored Markdown
 5. Earmark is currently marked as retired
-6. MDEx depends on [mdex_native](https://hex.pm/packages/mdex_native), which uses Rustler
+6. MDEx is Elixir and parses with the parser installed by the application. [mdex_native](https://hex.pm/packages/mdex_native) uses Rustler
 7. Possible with [earmark_reversal](https://hex.pm/packages/earmark_reversal)
 8. EarmarkParser supports Kramdown-style attributes
 9. No custom plugin API

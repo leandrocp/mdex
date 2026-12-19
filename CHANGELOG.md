@@ -7,12 +7,23 @@
 - `extension`, `parse` and `render` options that are strings which are not valid UTF-8, or a negative `width` or `ol_width`, raise `NimbleOptions.ValidationError` from `MDEx.new/1` and the `put_*_options` functions. To migrate, pass valid UTF-8 and a width of `0` or more.
 - An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
 - A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
+- `MDEx.to_html/2`, `to_xml/2`, `to_json/2`, `to_delta/2`, `to_slack/2`, `to_markdown/2`, `parse_document/2` and `parse_fragment/2` return `{:error, %NimbleOptions.ValidationError{}}` for invalid options, where they raised. This covers an unknown option at any level, a wrong value, options that are not a keyword list, a `:document` option that is neither a string nor an `MDEx.Document` and a plugin that is not a module. `parse_document/2`, `parse_fragment/2` and `to_markdown/2` return `{:error, %MDEx.InvalidInputError{reason: :invalid_type}}` for a source of the wrong type, where they raised `FunctionClauseError`, as the other functions already did. `MDEx.new/1`, the `MDEx.Document.put_*_options` functions, `MDEx.stream/2`, `MDEx.safe_html/2` and the bang functions still raise, and raise `NimbleOptions.ValidationError` for an unknown top-level option, options that are not a keyword list and a `:markdown` option of `MDEx.new/1` that is not a string, where they raised `ArgumentError` or `FunctionClauseError`. To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, and rescue `NimbleOptions.ValidationError` instead of `ArgumentError`.
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
-- `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
+- `document.sourcepos` from `MDEx.parse_document/2` now holds the root position, as comrak returns it, such as `%MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}` for `"hello\n"`, where it was `{0, 0}`. A `%MDEx.Document{}` built by hand or parsed from JSON keeps `{0, 0}`.
+- `MDEx.safe_html/2` raises `NimbleOptions.ValidationError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
 
 ### Features
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+- `MDEx.to_html/2`, `to_xml/2`, `to_markdown/2`, `to_json/2`, `to_delta/2`, `to_slack/2` and their bang functions accept the map with `:nodes` and `:sourcepos` that a parser's `parse_document/2` returns, and render it as an `MDEx.Document` with those nodes and that root position.
+
+### Bug Fixes
+
+- `MDEx.to_json/2` and `MDEx.to_slack/2` return `MDEx.DecodeError` when a document's `nodes`, at any depth, is not a list of nodes, where they raised or encoded it. The bang functions raise it.
+- `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
+- `MDEx.to_xml/2` runs the steps of its plugins for a Markdown string, where it attached them and rendered the Markdown without running them.
+- `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name`, `emoji` or `url`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples and for an `MDEx.Sourcepos` whose `start` or `end` is not a `{line, column}` tuple, where both raised. `MDEx.to_json/2` with a Markdown source wraps an encoding error in `MDEx.DecodeError`, where it returned `Jason.EncodeError`.
+- `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
 
 ### Dependencies
 
