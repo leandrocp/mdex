@@ -4,11 +4,17 @@
 
 - Require Elixir 1.16 or later.
 - `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
-- Require mdex_native 0.4.0. When a conversion passes mdex_native an option it refuses, such as a negative `width` or a `header_ids` that is not valid UTF-8, the conversion function returns `{:error, %NimbleOptions.ValidationError{}}` and the bang function raises it, where both raised `ArgumentError`. A conversion that never calls mdex_native, such as `MDEx.to_delta("", render: [width: -1])`, still returns `{:ok, []}`. To migrate, pass valid options.
 
-### Dependencies
+## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
-- Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
+### Breaking Changes
+
+- Options that mdex_native rejects, such as a negative `width`, now return `{:error, %NimbleOptions.ValidationError{}}` instead of raising `ArgumentError`, and bang functions raise it. To migrate, fix the option based on the error message.
+
+### Bug Fixes
+
+- Keep an empty block quote with greentext in to_markdown in [\#522](https://github.com/leandrocp/mdex/pull/522)
+- Require mdex_native 0.4.0 in [\#538](https://github.com/leandrocp/mdex/pull/538)
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
