@@ -632,7 +632,7 @@ defmodule MDEx.DeltaIntegrationTest do
 
     test "to_delta! raises on invalid input" do
       assert_raise MDEx.InvalidInputError, fn ->
-        MDEx.to_delta!(%{invalid: "input"})
+        MDEx.to_delta!({:invalid, "input"})
       end
     end
 
@@ -646,6 +646,18 @@ defmodule MDEx.DeltaIntegrationTest do
                %{"insert" => "Hello world"},
                %{"insert" => "\n"}
              ]
+    end
+
+    test "checks custom_converters before the Markdown is parsed" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      for {source, options} <- [{<<255>>, [custom_converters: :bad]}, {"hi", [plugins: [plugin], custom_converters: :bad]}] do
+        assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(source, options)
+        assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(source, options) end
+      end
+
+      refute_received :attached
     end
 
     test "paragraph spacing preserves blank lines" do

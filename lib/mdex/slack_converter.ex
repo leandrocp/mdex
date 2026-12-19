@@ -6,13 +6,17 @@ defmodule MDEx.SlackConverter do
   @typedoc "Conversion options"
   @type options :: keyword()
 
-  @spec convert(Document.t(), options()) :: {:ok, String.t()} | {:error, term()}
+  @spec convert(Document.t(), options()) :: {:ok, String.t()} | {:error, :invalid_nodes}
   def convert(%Document{nodes: nodes}, options) do
     context = %{list_depth: 0, link_label: false, quoted: false, unsafe: Keyword.get(options, :unsafe, false), styles: MapSet.new()}
     {:ok, nodes |> render_nodes(context) |> IO.iodata_to_binary()}
+  catch
+    :invalid_nodes -> {:error, :invalid_nodes}
   end
 
-  defp render_nodes(nodes, context), do: Enum.map(nodes, &render_node(&1, context))
+  defp render_nodes([], _context), do: []
+  defp render_nodes([node | nodes], context), do: [render_node(node, context) | render_nodes(nodes, context)]
+  defp render_nodes(_nodes, _context), do: throw(:invalid_nodes)
 
   defp render_node(node, context)
 
@@ -25,7 +29,7 @@ defmodule MDEx.SlackConverter do
 
   # Slack ends a code block at the next ``` anywhere, so split backtick runs with a zero-width space.
   defp render_node(%MDEx.CodeBlock{literal: code}, _context) do
-    code = code |> String.trim_trailing("\n") |> escape_text() |> IO.iodata_to_binary() |> String.replace("``", "`\u200B`")
+    code = code |> escape_text() |> IO.iodata_to_binary() |> String.trim_trailing("\n") |> String.replace("``", "`\u200B`")
     ["```\n", code, "\n```\n"]
   end
 
@@ -88,9 +92,10 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.HeexBlock{literal: heex}, _context), do: [escape_text(heex), "\n"]
   defp render_node(%MDEx.HeexInline{literal: heex}, _context), do: escape_text(heex)
   defp render_node(%MDEx.Raw{literal: content}, _context), do: escape_text(content)
-  defp render_node(%MDEx.ShortCode{emoji: emoji}, _context), do: emoji
+  defp render_node(%MDEx.ShortCode{emoji: emoji}, _context) when is_binary(emoji), do: emoji
+  defp render_node(%MDEx.ShortCode{}, _context), do: throw(:invalid_nodes)
   defp render_node(%MDEx.Math{literal: math}, _context), do: escape_text(math)
-  defp render_node(%MDEx.MathBlock{literal: math}, _context), do: [escape_text(String.trim_trailing(math, "\n")), "\n"]
+  defp render_node(%MDEx.MathBlock{literal: math}, _context), do: [math |> escape_text() |> IO.iodata_to_binary() |> String.trim_trailing("\n"), "\n"]
   defp render_node(%MDEx.BlockId{}, _context), do: ""
   defp render_node(%MDEx.LinkReferenceDefinition{}, _context), do: ""
   defp render_node(%MDEx.CommentInline{}, _context), do: ""
@@ -100,10 +105,10 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.FootnoteDefinition{nodes: nodes}, context), do: render_nodes(nodes, context)
   defp render_node(%MDEx.Alert{title: title, nodes: nodes}, context), do: render_alert(title, nodes, context)
   defp render_node(%MDEx.Table{nodes: rows}, context), do: render_nodes(rows, context)
-  defp render_node(%MDEx.TableRow{nodes: cells}, context), do: [cells |> Enum.map(&render_node(&1, context)) |> Enum.intersperse(" | "), "\n"]
+  defp render_node(%MDEx.TableRow{nodes: cells}, context), do: [cells |> render_nodes(context) |> Enum.intersperse(" | "), "\n"]
   defp render_node(%MDEx.TableCell{nodes: nodes}, context), do: render_nodes(nodes, context)
   defp render_node(%MDEx.GridTable{nodes: rows}, context), do: render_nodes(rows, context)
-  defp render_node(%MDEx.GridTableRow{nodes: cells}, context), do: [cells |> Enum.map(&render_node(&1, context)) |> Enum.intersperse(" | "), "\n"]
+  defp render_node(%MDEx.GridTableRow{nodes: cells}, context), do: [cells |> render_nodes(context) |> Enum.intersperse(" | "), "\n"]
 
   # Grid table cells hold blocks; join them onto the row's line.
   defp render_node(%MDEx.GridTableCell{nodes: nodes}, context) do
@@ -118,9 +123,14 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.EscapedTag{literal: literal}, _context), do: escape_text(literal)
   defp render_node(%MDEx.BlockDirective{info: info, nodes: nodes}, context), do: ["*", escape_text(info), "*\n", render_nodes(nodes, context)]
 
-  defp render_node(%{literal: literal}, _context) when is_binary(literal), do: escape_text(literal)
-  defp render_node(%{nodes: nodes}, context) when is_list(nodes), do: render_nodes(nodes, context)
-  defp render_node(_node, _context), do: ""
+  defp render_node(node, context) do
+    cond do
+      not Document.fragment?(node) or not is_struct(node) -> throw(:invalid_nodes)
+      is_binary(Map.get(node, :literal)) -> escape_text(node.literal)
+      Map.has_key?(node, :nodes) -> render_nodes(node.nodes, context)
+      true -> ""
+    end
+  end
 
   # Every quote level prefixes each non-empty line of its content with "> ". Quotes nested in a quote
   # return `{:quote, iodata}` and the outermost quote expands them in one pass, instead of
@@ -156,17 +166,18 @@ defmodule MDEx.SlackConverter do
     [title, render_quote(nodes, context)]
   end
 
-  defp render_list(items, context) do
-    items
-    |> Enum.with_index(1)
-    |> Enum.map(fn
-      {%MDEx.ListItem{list_type: :ordered} = item, index} -> render_list_item(item, context, "#{index}. ")
-      {item, _index} -> render_node(item, context)
-    end)
-  end
+  defp render_list(items, context), do: render_list(items, 1, context)
+
+  defp render_list([], _index, _context), do: []
+
+  defp render_list([%MDEx.ListItem{list_type: :ordered} = item | items], index, context),
+    do: [render_list_item(item, context, "#{index}. ") | render_list(items, index + 1, context)]
+
+  defp render_list([item | items], index, context), do: [render_node(item, context) | render_list(items, index + 1, context)]
+  defp render_list(_items, _index, _context), do: throw(:invalid_nodes)
 
   defp render_list_item(%{nodes: children}, context, marker) do
-    {content, nested_lists} = Enum.split_with(children, &(not match?(%MDEx.List{}, &1)))
+    {content, nested_lists} = split_lists(children, [], [])
     indent = String.duplicate("  ", context.list_depth)
 
     text =
@@ -182,6 +193,11 @@ defmodule MDEx.SlackConverter do
     [indent, marker, text, "\n", nested]
   end
 
+  defp split_lists([], content, lists), do: {Enum.reverse(content), Enum.reverse(lists)}
+  defp split_lists([%MDEx.List{} = list | nodes], content, lists), do: split_lists(nodes, content, [list | lists])
+  defp split_lists([node | nodes], content, lists), do: split_lists(nodes, [node | content], lists)
+  defp split_lists(_nodes, _content, _lists), do: throw(:invalid_nodes)
+
   defp render_style(style, marker, nodes, context) do
     if context.link_label or MapSet.member?(context.styles, style) do
       render_nodes(nodes, context)
@@ -191,7 +207,8 @@ defmodule MDEx.SlackConverter do
     end
   end
 
-  defp escape_text(text), do: escape_text(text, [])
+  defp escape_text(text) when is_binary(text), do: escape_text(text, [])
+  defp escape_text(_text), do: throw(:invalid_nodes)
 
   defp escape_text(<<>>, acc), do: Enum.reverse(acc)
   defp escape_text(<<"&", rest::binary>>, acc), do: escape_text(rest, ["&amp;" | acc])
@@ -199,7 +216,7 @@ defmodule MDEx.SlackConverter do
   defp escape_text(<<">", rest::binary>>, acc), do: escape_text(rest, ["&gt;" | acc])
   defp escape_text(<<char, rest::binary>>, acc), do: escape_text(rest, [<<char>> | acc])
 
-  defp escape_link_part(text), do: text |> to_string() |> escape_link_part([])
+  defp escape_link_part(text), do: escape_link_part(text, [])
 
   defp escape_link_part(<<>>, acc), do: Enum.reverse(acc)
   defp escape_link_part(<<"&", rest::binary>>, acc), do: escape_link_part(rest, ["&amp;" | acc])
@@ -220,7 +237,7 @@ defmodule MDEx.SlackConverter do
     end
   end
 
-  defp render_url(url, _context), do: url
+  defp render_url(_url, _context), do: throw(:invalid_nodes)
 
   # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
   # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.

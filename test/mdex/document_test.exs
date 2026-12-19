@@ -1448,14 +1448,24 @@ defmodule MDEx.DocumentTest do
     test "validate registered options", %{document: document} do
       document = Document.register_options(document, [:test])
 
-      assert_raise ArgumentError, "unknown option :testt. Did you mean :test?", fn ->
+      assert_raise NimbleOptions.ValidationError, "unknown option :testt. Did you mean :test?", fn ->
         Document.put_options(document, testt: 1)
       end
     end
 
     test "validate built-in options", %{document: document} do
-      assert_raise ArgumentError, fn ->
+      assert_raise NimbleOptions.ValidationError, "unknown option :invalid", fn ->
         Document.put_options(document, invalid: 1)
+      end
+
+      for options <- [:x, [1], [{"render", []}]] do
+        assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: #{inspect(options)}", fn ->
+          Document.put_options(document, options)
+        end
+      end
+
+      for plugin <- [:not_a_module, "MDExGFM"] do
+        assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, plugins: [plugin]) end
       end
 
       assert_raise NimbleOptions.ValidationError, fn ->
