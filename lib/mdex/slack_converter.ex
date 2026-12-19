@@ -29,7 +29,7 @@ defmodule MDEx.SlackConverter do
 
   # Slack ends a code block at the next ``` anywhere, so split backtick runs with a zero-width space.
   defp render_node(%MDEx.CodeBlock{literal: code}, _context) do
-    code = code |> String.trim_trailing("\n") |> escape_text() |> IO.iodata_to_binary() |> String.replace("``", "`\u200B`")
+    code = code |> escape_text() |> IO.iodata_to_binary() |> String.trim_trailing("\n") |> String.replace("``", "`\u200B`")
     ["```\n", code, "\n```\n"]
   end
 
@@ -92,9 +92,10 @@ defmodule MDEx.SlackConverter do
   defp render_node(%MDEx.HeexBlock{literal: heex}, _context), do: [escape_text(heex), "\n"]
   defp render_node(%MDEx.HeexInline{literal: heex}, _context), do: escape_text(heex)
   defp render_node(%MDEx.Raw{literal: content}, _context), do: escape_text(content)
-  defp render_node(%MDEx.ShortCode{emoji: emoji}, _context), do: emoji
+  defp render_node(%MDEx.ShortCode{emoji: emoji}, _context) when is_binary(emoji), do: emoji
+  defp render_node(%MDEx.ShortCode{}, _context), do: throw(:invalid_nodes)
   defp render_node(%MDEx.Math{literal: math}, _context), do: escape_text(math)
-  defp render_node(%MDEx.MathBlock{literal: math}, _context), do: [escape_text(String.trim_trailing(math, "\n")), "\n"]
+  defp render_node(%MDEx.MathBlock{literal: math}, _context), do: [math |> escape_text() |> IO.iodata_to_binary() |> String.trim_trailing("\n"), "\n"]
   defp render_node(%MDEx.BlockId{}, _context), do: ""
   defp render_node(%MDEx.LinkReferenceDefinition{}, _context), do: ""
   defp render_node(%MDEx.CommentInline{}, _context), do: ""
@@ -206,7 +207,8 @@ defmodule MDEx.SlackConverter do
     end
   end
 
-  defp escape_text(text), do: escape_text(text, [])
+  defp escape_text(text) when is_binary(text), do: escape_text(text, [])
+  defp escape_text(_text), do: throw(:invalid_nodes)
 
   defp escape_text(<<>>, acc), do: Enum.reverse(acc)
   defp escape_text(<<"&", rest::binary>>, acc), do: escape_text(rest, ["&amp;" | acc])
