@@ -14,6 +14,10 @@
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
 
+### Bug Fixes
+
+- `MDEx.stream/2` raises the exception that a plugin step gives to `MDEx.Document.halt/2`, where it emitted `{id, {document, exception}}`.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
