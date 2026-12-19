@@ -1777,6 +1777,94 @@ defmodule MDExTest do
     end
   end
 
+  describe "hand-built documents" do
+    test "return DecodeError for a node outside the parent its format needs, and render it inside that parent" do
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}
+
+      nest = fn modules ->
+        modules
+        |> Enum.reverse()
+        |> Enum.reduce([paragraph], fn module, nodes -> [struct(module, nodes: nodes)] end)
+        |> hd()
+      end
+
+      cases = [
+        {:to_html, [MDEx.TableCell], :error},
+        {:to_html, [MDEx.TableRow, MDEx.TableCell], :error},
+        {:to_html, [MDEx.Table, MDEx.TableCell], :error},
+        {:to_html, [MDEx.Table, MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_html, [MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.Paragraph, MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.GridTableRow, MDEx.GridTableCell], :ok},
+        {:to_xml, [MDEx.TableCell], :error},
+        {:to_xml, [MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_xml, [MDEx.Table, MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_markdown, [MDEx.ListItem], :error},
+        {:to_markdown, [MDEx.List, MDEx.ListItem], :ok},
+        {:to_markdown, [MDEx.DescriptionDetails], :error},
+        {:to_markdown, [MDEx.DescriptionItem, MDEx.DescriptionDetails], :error},
+        {:to_markdown, [MDEx.DescriptionList, MDEx.DescriptionItem, MDEx.DescriptionDetails], :ok},
+        {:to_markdown, [MDEx.Escaped, MDEx.ListItem], :ok},
+        {:to_markdown, [MDEx.Heading, MDEx.Escaped, MDEx.ListItem], :ok}
+      ]
+
+      for {function, modules, expected} <- cases do
+        document = %Document{nodes: [nest.(modules)]}
+        result = apply(MDEx, function, [document, []])
+
+        case expected do
+          :ok -> assert {:ok, _} = result, "#{function} #{inspect(modules)}"
+          :error -> assert {:error, %MDEx.DecodeError{document: ^document}} = result, "#{function} #{inspect(modules)}"
+        end
+      end
+    end
+
+    test "return DecodeError for an improper list of nodes" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "a"}]}
+
+      for function <- [:to_html, :to_xml, :to_markdown],
+          source <- [[heading | :x], %Document{nodes: [heading | :x]}, %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "a"} | :x]}]}] do
+        assert {:error, %MDEx.DecodeError{}} = apply(MDEx, function, [source, []]), "#{function} #{inspect(source)}"
+      end
+    end
+
+    test "render a table with missing alignments or grid columns" do
+      cell = fn s -> %MDEx.TableCell{nodes: [%Text{literal: s}]} end
+      rows = [%MDEx.TableRow{header: true, nodes: [cell.("a"), cell.("b")]}, %MDEx.TableRow{nodes: [cell.("c"), cell.("d")]}]
+      grid_cell = fn s, column -> %MDEx.GridTableCell{column: column, nodes: [%MDEx.Paragraph{nodes: [%Text{literal: s}]}]} end
+
+      assert MDEx.to_html(%MDEx.Table{nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows})
+
+      assert xml =~
+               "<table_header>\n      <table_cell align=\"center\">\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n"
+
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{nodes: rows})
+      refute xml =~ "align="
+
+      assert MDEx.to_html(%MDEx.GridTable{nodes: [%MDEx.GridTableRow{nodes: [grid_cell.("a", 0)]}]}) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.GridTable{
+               columns: [%MDEx.GridTableColumn{}],
+               nodes: [%MDEx.GridTableRow{nodes: [grid_cell.("a", 0), grid_cell.("b", 1)]}]
+             }) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+  end
+
   describe "to_json" do
     test "converts fragment to json" do
       frag = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "test"}]}
