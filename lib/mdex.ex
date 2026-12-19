@@ -1368,7 +1368,7 @@ defmodule MDEx do
       |> opt([:sanitize], Document.default_sanitize_options())
       |> case do
         false ->
-          nil
+          false
 
         options ->
           Document.validate_keyword_list!(options, :sanitize)
