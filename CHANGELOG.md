@@ -14,6 +14,10 @@
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
 
+### Bug Fixes
+
+- `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
