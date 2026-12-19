@@ -1795,6 +1795,41 @@ defmodule MDExTest do
     end
   end
 
+  describe "plugins" do
+    test "to_slack and to_delta attach each plugin and run each step once" do
+      me = self()
+
+      plugin = fn document ->
+        send(me, :attached)
+
+        Document.append_steps(document,
+          bang: fn document ->
+            send(me, :step_ran)
+
+            MDEx.traverse_and_update(document, fn
+              %Text{} = text -> %{text | literal: text.literal <> "!"}
+              node -> node
+            end)
+          end
+        )
+      end
+
+      for source <- ["hi", MDEx.parse_document!("hi")],
+          {fun, expected} <- [
+            to_slack: {:ok, "hi!\n"},
+            to_slack!: "hi!\n",
+            to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
+            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}]
+          ] do
+        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached, "#{fun} #{inspect(source)}"
+        refute_received :step_ran, "#{fun} #{inspect(source)}"
+      end
+    end
+  end
+
   describe "anchorize" do
     test "converts text to anchor" do
       assert MDEx.anchorize("Hello World") == "hello-world"
