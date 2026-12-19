@@ -1,5 +1,3 @@
-# based on https://github.com/wojtekmach/easyhtml
-
 defmodule MDEx.Document do
   @moduledoc """
   Document is the core structure to store, manipulate, and render Markdown documents.
@@ -672,8 +670,6 @@ defmodule MDEx.Document do
   @external_resource @options_contract_path
   {options_contract, _binding} = Code.eval_file(@options_contract_path)
 
-  # The `extension`, `parse` and `render` groups come from the options contract,
-  # with MDEx's two defaults that differ from comrak's and the deprecated `header_ids`.
   mdex_defaults = %{inline_code_attributes: true, relaxed_autolinks: true}
 
   contract_schema = fn group ->
@@ -1289,16 +1285,12 @@ defmodule MDEx.Document do
   def validate_sanitize_options!(options), do: validate_options!(options, :sanitize)
 
   @doc false
-  # The `:custom` type of the contract's string options.
   def validate_utf8(value) when is_binary(value) do
     if String.valid?(value), do: {:ok, value}, else: {:error, "expected a UTF-8 string, got: #{inspect(value)}"}
   end
 
   def validate_utf8(value), do: {:error, "expected a string, got: #{inspect(value)}"}
 
-  # The parser package checks the contract's groups with its own `validate/1`,
-  # which raises the same errors as MDEx's schema. Only the deprecated
-  # `:header_ids` is MDEx's.
   defp validate_options!(options, :extension) do
     refute_repeated_keys!(options, :extension)
     {header_ids, extension} = Enum.split_with(options, &match?({:header_ids, _value}, &1))
@@ -1315,8 +1307,6 @@ defmodule MDEx.Document do
 
   defp validate_options!(options, name), do: validate_by_key!(options, name)
 
-  # The parser package takes the last of a repeated key, but MDEx stores the
-  # options as given and reads the first, so MDEx's schema refuses it.
   defp refute_repeated_keys!(options, group) do
     keys = Keyword.keys(options)
 
@@ -2624,9 +2614,6 @@ defmodule MDEx.Document do
   end
 
   @doc false
-  # The `%Options{}` struct of the parser package, built from MDEx's defaults and
-  # `options`. A group left at its default list is sent empty, so the package
-  # checks only the options given.
   @spec rust_options!(Keyword.t(), module()) :: MDEx.Parser.options()
   def rust_options!(options, parser \\ MDEx.ParserChoice.parser()) do
     validated =
@@ -2703,7 +2690,6 @@ defmodule MDEx.Document do
   defp parse_options(@default_options_parse), do: []
   defp parse_options(parse), do: parse
 
-  # As in a keyword list the last value of a repeated key wins, except `:unsafe`, read first.
   defp render_options(@default_options_render), do: []
 
   defp render_options(render) do
