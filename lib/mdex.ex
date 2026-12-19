@@ -1835,6 +1835,7 @@ defmodule MDEx do
   Convert a given `text` string to a format that can be used as an "anchor", such as in a Table of Contents.
 
   This uses the same algorithm GFM uses for anchor ids, so it can be used reliably.
+  It returns an anchor for every binary, including one that is not valid UTF-8.
 
   > #### Repeated anchors
   > GFM will dedupe multiple repeated anchors with the same value by appending
@@ -1864,6 +1865,7 @@ defmodule MDEx do
   @doc """
   Returns `true` for a URL, such as `javascript:alert(1)`, that MDEx leaves out of Delta and Slack output
   unless `render: [unsafe: true]` is set. The selected parser decides, with comrak's rules.
+  It returns a boolean for every binary, including one that is not valid UTF-8.
 
   ## Examples
 
