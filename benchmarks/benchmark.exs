@@ -281,7 +281,6 @@ defmodule Bench.Orchestrator do
     }
   end
 
-  # Linux has /proc; macOS has sysctl.
   defp cpu do
     with {:ok, info} <- File.read("/proc/cpuinfo") do
       info |> String.split("\n") |> Enum.find_value(&(&1 =~ ~r/^model name/ && &1 |> String.split(":", parts: 2) |> List.last() |> String.trim()))
