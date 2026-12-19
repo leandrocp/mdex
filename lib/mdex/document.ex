@@ -2934,6 +2934,9 @@ defimpl Jason.Encoder, for: MDEx.Sourcepos do
   def encode(%MDEx.Sourcepos{start: {sl, sc}, end: {el, ec}}, opts) do
     Jason.Encode.map(%{"start" => [sl, sc], "end" => [el, ec]}, opts)
   end
+
+  def encode(%MDEx.Sourcepos{} = sourcepos, _opts),
+    do: throw(%Jason.EncodeError{message: "expected :start and :end of MDEx.Sourcepos to be {line, column} tuples, got: #{inspect(sourcepos)}"})
 end
 
 defimpl Jason.Encoder, for: MDEx.Attributes do
@@ -2961,11 +2964,18 @@ defimpl Jason.Encoder, for: MDEx.FootnoteReference do
     map =
       node
       |> Map.from_struct()
-      |> Map.update!(:texts, &Enum.map(&1, fn {text, count} -> [text, count] end))
+      |> Map.update!(:texts, &encode_texts/1)
       |> Map.put("node_type", inspect(MDEx.FootnoteReference))
 
     Jason.Encode.map(map, opts)
   end
+
+  @spec encode_texts([{String.t(), non_neg_integer()}] | MDEx.InvalidInputError.input()) :: [[String.t() | non_neg_integer()]]
+  defp encode_texts([]), do: []
+  defp encode_texts([{text, count} | texts]), do: [[text, count] | encode_texts(texts)]
+
+  defp encode_texts(texts),
+    do: throw(%Jason.EncodeError{message: "expected :texts of MDEx.FootnoteReference to be a list of {text, count} tuples, got: #{inspect(texts)}"})
 end
 
 defimpl Jason.Encoder,
