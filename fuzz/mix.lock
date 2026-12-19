@@ -1,7 +1,7 @@
 %{
   "ex_fuzz": {:hex, :ex_fuzz, "0.2.2", "8ea9366923e3aea9c076d93bbd0fa4abd41ef3af04b503c9d4f012d420a1b00a", [:mix], [{:rustler, "~> 0.38.0", [hex: :rustler, repo: "hexpm", optional: true]}, {:rustler_precompiled, "~> 0.10.1", [hex: :rustler_precompiled, repo: "hexpm", optional: false]}], "hexpm", "36c32c53744c763f0cece0a716ad658d6440066ae18b3edcbd371276b44decd8"},
   "jason": {:hex, :jason, "1.4.5", "2e3a008590b0b8d7388c20293e9dcc9cf3e5d642fd2a114e4cbbb52e595d940a", [:mix], [{:decimal, "~> 1.0 or ~> 2.0 or ~> 3.0", [hex: :decimal, repo: "hexpm", optional: true]}], "hexpm", "b0c823996102bcd0239b3c2444eb00409b72f6a140c1950bc8b457d836b30684"},
-  "mdex_core": {:git, "https://github.com/leandrocp/mdex_core.git", "5f2646e1410cd830f8ff7abdc40e7ff71c2fcceb", []},
+  "mdex_core": {:git, "https://github.com/leandrocp/mdex_core.git", "66ca5e9cd0fd6e149675e0ef2a49ee0af5ba1d65", []},
   "mdex_native": {:git, "https://github.com/leandrocp/mdex_native.git", "25f906f8e8fbec8d3e6fff571ab2d2fdec4e7c74", [branch: "grid-markdown-decode-error"]},
   "nimble_options": {:hex, :nimble_options, "1.2.0", "73e5c5fecb08e59f390e0f59c2320b585d72470dbdd9230a469e06881b9dd4a8", [:mix], [], "hexpm", "3a784a75ef9e407619c8c9e98239b1acd29216deb737044a8c1063e2671ce6d9"},
   "nimble_parsec": {:hex, :nimble_parsec, "1.4.2", "8efba0122db06df95bfaa78f791344a89352ba04baedd3849593bfce4d0dc1c6", [:mix], [], "hexpm", "4b21398942dda052b403bbe1da991ccd03a053668d147d53fb8c4e0efe09c973"},
