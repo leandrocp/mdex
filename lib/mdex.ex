@@ -1014,7 +1014,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_delta(options)
-      true -> invalid_source(source, options)
+      true -> with {:ok, _} <- delta_converter_options(options), do: invalid_source(source, Keyword.delete(options, :custom_converters))
     end
   end
 
