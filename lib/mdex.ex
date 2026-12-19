@@ -721,11 +721,7 @@ defmodule MDEx do
     {document, options} = Keyword.pop(options, :document, nil)
     markdown = document || markdown
     document = Document.put_options(MDEx.new(), options)
-    parser = MDEx.ParserChoice.parser()
-
-    markdown
-    |> maybe_auto_close(document)
-    |> parser.to_xml(__rust_options__(document.options, parser))
+    markdown_to_xml(markdown, document)
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
@@ -738,6 +734,21 @@ defmodule MDEx do
     else
       {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
     end
+  end
+
+  @spec markdown_to_xml(String.t(), Document.t()) :: {:ok, String.t()} | {:error, Exception.t()}
+  defp markdown_to_xml(markdown, %Document{current_steps: []} = document) do
+    parser = MDEx.ParserChoice.parser()
+
+    markdown
+    |> maybe_auto_close(document)
+    |> parser.to_xml(__rust_options__(document.options, parser))
+  end
+
+  defp markdown_to_xml(markdown, document) do
+    document
+    |> Document.put_markdown(markdown)
+    |> run_pipeline([], :to_xml)
   end
 
   defp maybe_auto_close(markdown, document) do
