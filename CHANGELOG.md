@@ -23,6 +23,7 @@
 - `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
 - `MDEx.to_xml/2` runs the steps of its plugins for a Markdown string, where it attached them and rendered the Markdown without running them.
 - `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name`, `emoji` or `url`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples and for an `MDEx.Sourcepos` whose `start` or `end` is not a `{line, column}` tuple, where both raised. `MDEx.to_json/2` with a Markdown source wraps an encoding error in `MDEx.DecodeError`, where it returned `Jason.EncodeError`.
+- `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
 
 ### Dependencies
 
@@ -39,7 +40,6 @@
 
 - Run no steps on an already halted document in [\#508](https://github.com/leandrocp/mdex/pull/508)
 - Return an error for valid JSON that is not a document in [\#511](https://github.com/leandrocp/mdex/pull/511)
-- `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
 - Hold back a trailing \< in to_xml with auto_close in [\#512](https://github.com/leandrocp/mdex/pull/512)
 - Keep trailing Unicode whitespace in rendered output in [\#513](https://github.com/leandrocp/mdex/pull/513)
 - Return errors for invalid input in [\#514](https://github.com/leandrocp/mdex/pull/514)
