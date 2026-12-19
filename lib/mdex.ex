@@ -824,7 +824,8 @@ defmodule MDEx do
   def to_json(source, options) when is_binary(source) and is_list(options) do
     with :ok <- keyword_options(options),
          {_document_opt, options} = pop_deprecated_document_option(options),
-         {:ok, document} <- parse_document(source, options) do
+         {:ok, document} <- parse_document(source, options),
+         :ok <- check_nodes(document) do
       Jason.encode(document)
     end
   end

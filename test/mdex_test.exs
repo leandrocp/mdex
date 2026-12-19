@@ -2093,6 +2093,15 @@ defmodule MDExTest do
         map = %{nodes: [1], sourcepos: sourcepos}
         assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = apply(MDEx, fun, [map, []]), "#{fun}"
       end
+
+      for nodes <- [[heading | :x], :x, [1]], fun <- [:to_json, :to_slack] do
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = apply(MDEx, fun, ["# hi", [plugins: [plugin]]]),
+               "#{fun} #{inspect(nodes)}"
+
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", ["# hi", [plugins: [plugin]]]) end
+      end
     end
 
     test "raises on invalid json with bang version" do
