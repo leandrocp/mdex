@@ -1,7 +1,7 @@
 mdex_path = System.get_env("MDEX_PATH", Path.expand("..", __DIR__))
 
 Mix.install(
-  [{:mdex, path: mdex_path}, {:mdex_native, ">= 0.4.0"}],
+  [{:mdex, path: mdex_path}, {:mdex_native, "~> 0.5"}],
   config: [mdex_native: [syntax_highlighter: :lumis]],
   lockfile: Path.join(mdex_path, "mix.lock")
 )
