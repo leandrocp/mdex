@@ -25,6 +25,7 @@
 - `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name`, `emoji` or `url`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples and for an `MDEx.Sourcepos` whose `start` or `end` is not a `{line, column}` tuple, where both raised. `MDEx.to_json/2` with a Markdown source wraps an encoding error in `MDEx.DecodeError`, where it returned `Jason.EncodeError`.
 - `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
 - `MDEx.stream/2` raises the exception that a plugin step gives to `MDEx.Document.halt/2`, where it emitted `{id, {document, exception}}`.
+- `MDEx.to_html/2`, `MDEx.to_xml/2` and `MDEx.to_markdown/2` return `MDEx.DecodeError` for a hand-built document that stopped mdex_native with `ErlangError`, such as a `MDEx.TableCell` outside a `MDEx.TableRow` of a `MDEx.Table` in HTML, a `MDEx.ListItem` outside a `MDEx.List` in Markdown, or `:nodes` that is an improper list. A hand-built `MDEx.Table` with fewer `alignments` than cells in a row, or a `MDEx.GridTable` with fewer `columns` than its cells read, renders to HTML, and the table also to XML, with no alignment for a missing entry.
 
 ### Dependencies
 
