@@ -2104,6 +2104,43 @@ defmodule MDExTest do
              }) ==
                {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
     end
+
+    test "return DecodeError in Markdown for a grid table its cells do not fit" do
+      cell = fn column, colspan, rowspan ->
+        %MDEx.GridTableCell{column: column, colspan: colspan, rowspan: rowspan, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]}
+      end
+
+      grid = fn alignments, rows ->
+        %Document{
+          nodes: [
+            %MDEx.GridTable{
+              columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+              nodes: Enum.map(rows, fn {section, cells} -> %MDEx.GridTableRow{section: section, nodes: cells} end)
+            }
+          ]
+        }
+      end
+
+      options = [extension: [grid_table: true]]
+
+      invalid = [
+        grid.([:none, :none], [{:body, [cell.(1, 0, 1)]}]),
+        grid.([:none], [{:body, [cell.(0, 1, 0)]}]),
+        grid.([:none, :none], [{:body, [cell.(1, 2, 1)]}]),
+        grid.([:none], [{:body, [cell.(0, 1, 2)]}]),
+        grid.([], [{:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :left], [{:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :right], [{:body, [cell.(0, 1, 1)]}, {:foot, [cell.(0, 1, 1)]}])
+      ]
+
+      for document <- invalid do
+        assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, options), inspect(document)
+      end
+
+      assert MDEx.to_markdown(grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 2, 1)]}]), options) ==
+               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
   end
 
   describe "to_json" do
