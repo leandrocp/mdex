@@ -1284,6 +1284,122 @@ defmodule MDExTest do
     end
   end
 
+  describe "invalid options" do
+    defmodule RaisingStepPlugin do
+      def attach(document), do: MDEx.Document.append_steps(document, boom: fn _document -> raise ArgumentError, "from a step" end)
+    end
+
+    test "non-bang functions return them as NimbleOptions.ValidationError, which the bang functions raise" do
+      document = MDEx.parse_document!("# Hi")
+
+      calls =
+        for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :parse_document, :parse_fragment] do
+          {function, "# Hi"}
+        end ++ for(function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown], do: {function, document})
+
+      for {function, source} <- calls,
+          {options, message} <- [
+            {[extension: [nope: true]], ~r/unknown options \[:nope\]/},
+            {[render: [unsafe: 1]], ~r/expected boolean, got: 1/},
+            {:x, "expected options to be a keyword list, got: :x"},
+            {[1], "expected options to be a keyword list, got: [1]"},
+            {[{:extension, []} | :x], "expected options to be a keyword list, got: [{:extension, []} | :x]"},
+            {[extension: [{:table, true} | :x]], "expected a keyword list for :extension, got: [{:table, true} | :x]"},
+            {[render: [{:unsafe, true} | :x]], "expected a keyword list for :render, got: [{:unsafe, true} | :x]"},
+            {[sanitize: [{:add_tags, []} | :x]], "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"},
+            {[extension: :x], "invalid value for :extension option: expected keyword list, got: :x"},
+            {[extension: %{table: true}], "invalid value for :extension option: expected keyword list, got: %{table: true}"},
+            {[unknown_top: 1], "unknown option :unknown_top"},
+            {[rendr: [unsafe: true]], "unknown option :rendr. Did you mean :render?"},
+            {[plugins: [:not_a_module]], "plugin :not_a_module is not available: :nofile"}
+          ] do
+        assert {:error, %NimbleOptions.ValidationError{} = error} = apply(MDEx, function, [source, options])
+        assert {function, options, Exception.message(error) =~ message} == {function, options, true}
+        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, options]) end
+      end
+    end
+
+    test "a :document option of the wrong type returns NimbleOptions.ValidationError" do
+      document = MDEx.parse_document!("# Hi")
+
+      for {function, source, value} <- [
+            {:to_html, "# Hi", document},
+            {:to_xml, "# Hi", :x},
+            {:parse_document, "# Hi", :x},
+            {:to_html, document, :x},
+            {:to_xml, document, :x},
+            {:to_json, document, :x},
+            {:to_delta, document, :x},
+            {:to_slack, document, :x},
+            {:to_markdown, document, :x}
+          ] do
+        assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = apply(MDEx, function, [source, [document: value]])
+        assert Exception.message(error) =~ "invalid value for :document option: expected string"
+        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, [document: value]]) end
+      end
+    end
+
+    test "to_xml/2 with Markdown renders a :document option that is an MDEx.Document" do
+      document = MDEx.parse_document!("## Other *x*")
+
+      assert MDEx.to_xml("# Hi", document: document) == MDEx.to_xml(document)
+    end
+
+    test "new/1 and safe_html/2 raise NimbleOptions.ValidationError, as Document.put_options/2 does" do
+      for options <- [:x, [{:extension, []} | :x]] do
+        message = "expected options to be a keyword list, got: #{inspect(options)}"
+        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.Document.put_options(MDEx.new(), options) end
+        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new(options) end
+        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.safe_html("<b>x</b>", options) end
+      end
+
+      for group <- [:extension, :parse, :render, :sanitize] do
+        message = "expected a keyword list for #{inspect(group)}, got: [{:x, true} | :x]"
+        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new([{group, [{:x, true} | :x]}]) end
+
+        assert {:error, %NimbleOptions.ValidationError{key: ^group, message: ^message}} =
+                 MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{group, [{:x, true} | :x]}])
+      end
+    end
+
+    @tag :syntax_highlight
+    test "Lumis opts the parser does not know return NimbleOptions.ValidationError" do
+      options = [syntax_highlight: [engine: :lumis, opts: [nope: 1]]]
+
+      assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight} = error} = MDEx.to_html("```elixir\na\n```", options)
+      assert Exception.message(error) =~ "unknown option :nope"
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("```elixir\na\n```", options) end
+    end
+
+    test "a source of the wrong type returns InvalidInputError, after the options are checked" do
+      for {function, source} <- [
+            {:parse_document, 123},
+            {:parse_fragment, nil},
+            {:to_markdown, "# Hi"},
+            {:to_html, 123},
+            {:to_xml, :x},
+            {:to_json, 1.5},
+            {:to_delta, []},
+            {:to_slack, {:x}}
+          ] do
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source} = error} = apply(MDEx, function, [source, []])
+        assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, []]) end
+        assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, :x])
+
+        valid = if function == :to_markdown, do: MDEx.parse_document!("x"), else: "x"
+
+        for options <- [[nope: 1], [render: [nope: 1]], [extension: [nope: true]], [render: [unsafe: 1]], [extension: :x]] do
+          assert {function, options, apply(MDEx, function, [source, options])} == {function, options, apply(MDEx, function, [valid, options])}
+          assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, options])
+        end
+      end
+    end
+
+    test "an exception raised by a plugin step keeps raising" do
+      assert_raise ArgumentError, "from a step", fn -> MDEx.to_html("# Hi", plugins: [RaisingStepPlugin]) end
+    end
+  end
+
   describe "safe html" do
     @tag :sanitize
     test "sanitize" do
@@ -1306,6 +1422,30 @@ defmodule MDExTest do
                sanitize: false,
                escape: [content: false, curly_braces_in_code: false]
              ) == "<script>x</script><b>y</b>"
+    end
+
+    test "sanitize false gives what the parser gives with sanitize: false" do
+      html = "<script>x</script><b>y</b><code>{a}</code>"
+
+      for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
+        expected =
+          MDEx.ParserChoice.parser().safe_html(html, sanitize: false, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+
+        assert {escape, MDEx.safe_html(html, sanitize: false, escape: escape)} == {escape, expected}
+      end
+    end
+
+    @tag :sanitize
+    test "sanitize nil gives what the parser gives with sanitize: nil" do
+      html = "<script>x</script><b>y</b><code>{a}</code>"
+
+      for escape <- [[], [content: false]] do
+        expected =
+          MDEx.ParserChoice.parser().safe_html(html, sanitize: nil, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+
+        assert {escape, MDEx.safe_html(html, sanitize: nil, escape: escape)} == {escape, expected}
+        assert {escape, MDEx.safe_html(html, escape: escape)} == {escape, expected}
+      end
     end
 
     test "sanitize with invalid value" do
@@ -1338,9 +1478,21 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    test "raises on an unknown option, at the top level and inside escape:" do
-      for options <- [[escape_content: false], [escape: [unknown: true]], [escape: [:curly_braces_in_code]]] do
-        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+    test "raises on an unknown option, at the top level and inside escape:, with the key and message of the parser" do
+      for {options, key, message} <- [
+            {[escape_content: false], :escape_content, "unknown option :escape_content"},
+            {[escape: [unknown: true]], :unknown, "unknown option :unknown"},
+            {[escape: false], nil, "expected options to be a keyword list, got: false"},
+            {[escape: true], nil, "expected options to be a keyword list, got: true"},
+            {[escape: [:curly_braces_in_code]], nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
+          ] do
+        error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+
+        parser_error =
+          assert_raise NimbleOptions.ValidationError, fn -> MDEx.ParserChoice.parser().safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+
+        assert {error.key, Exception.message(error)} == {key, message}
+        assert {parser_error.key, Exception.message(parser_error)} == {key, message}
       end
     end
 
@@ -1354,6 +1506,19 @@ defmodule MDExTest do
   end
 
   describe "to_markdown" do
+    test "renders a node or a list of nodes as MDEx.Parser implementations do" do
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}
+
+      for {source, markdown} <- [{heading, "# Hi"}, {[heading, paragraph], "# Hi\n\ntext"}, {%MDEx.Text{literal: "a"}, "a"}] do
+        assert MDEx.to_markdown(source) == {:ok, markdown}
+        assert MDEx.to_markdown!(source) == markdown
+        assert MDEx.ParserChoice.parser().to_markdown(source, []) == {:ok, markdown}
+      end
+
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_markdown([])
+    end
+
     test "document to markdown with default options" do
       assert MDEx.to_markdown!(%Document{nodes: [%Heading{nodes: [%Text{literal: "Test"}]}]}) == "# Test"
     end
@@ -1777,6 +1942,82 @@ defmodule MDExTest do
     end
   end
 
+  describe "a parser's document map" do
+    @heading %MDEx.Heading{
+      level: 1,
+      nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
+      sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+    }
+    @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+
+    test "renders as an MDEx.Document with its :nodes and :sourcepos, and ignores other keys" do
+      map = %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
+      document = %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack], options <- [[], [render: [sourcepos: true]]] do
+        assert {:ok, result} = apply(MDEx, function, [map, options])
+        assert {function, options, result} == {function, options, elem(apply(MDEx, function, [document, options]), 1)}
+        assert apply(MDEx, :"#{function}!", [map, options]) == result
+      end
+
+      assert MDEx.to_xml!(map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+
+      assert MDEx.to_html!(map,
+               plugins: [
+                 fn document ->
+                   MDEx.Document.append_steps(document,
+                     up:
+                       &MDEx.traverse_and_update(&1, fn
+                         %MDEx.Text{} = text -> %{text | literal: "Up"}
+                         node -> node
+                       end)
+                   )
+                 end
+               ]
+             ) == "<h1>Up</h1>"
+    end
+
+    test "a map of another shape returns a DecodeError with the map as given" do
+      for map <- [
+            %{nodes: [@heading]},
+            %{nodes: [@heading], sourcepos: nil},
+            %{nodes: [@heading], sourcepos: {1, 1}},
+            %{nodes: :x, sourcepos: @sourcepos},
+            %{"nodes" => [@heading], "sourcepos" => @sourcepos},
+            %{invalid: "input"},
+            %{}
+          ],
+          function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {function, apply(MDEx, function, [map, []])} == {function, {:error, %MDEx.DecodeError{document: map, error: nil}}}
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{function}!", [map, []]) end
+
+        if function in [:to_html, :to_xml, :to_markdown] do
+          assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
+        end
+      end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:ok, _result} = apply(MDEx, function, [%{nodes: [], sourcepos: @sourcepos}, []])
+      end
+
+      assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
+    end
+
+    test "a map of another shape runs no plugin step" do
+      test_pid = self()
+      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
+      end
+
+      refute_received :step_ran
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
+      assert_received :step_ran
+    end
+  end
+
   describe "to_json" do
     test "converts fragment to json" do
       frag = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "test"}]}
@@ -1795,9 +2036,62 @@ defmodule MDExTest do
     end
   end
 
+  describe "plugins" do
+    test "to_slack, to_delta and to_xml attach each plugin and run each step once" do
+      me = self()
+
+      plugin = fn document ->
+        send(me, :attached)
+
+        Document.append_steps(document,
+          bang: fn document ->
+            send(me, :step_ran)
+
+            MDEx.traverse_and_update(document, fn
+              %Text{} = text -> %{text | literal: text.literal <> "!"}
+              node -> node
+            end)
+          end
+        )
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+
+      xml =
+        MDEx.to_xml!(%Document{
+          nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
+          sourcepos: sourcepos
+        })
+
+      for source <- ["hi", MDEx.parse_document!("hi")],
+          {fun, expected} <- [
+            to_slack: {:ok, "hi!\n"},
+            to_slack!: "hi!\n",
+            to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
+            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}],
+            to_xml: {:ok, xml},
+            to_xml!: xml
+          ] do
+        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached, "#{fun} #{inspect(source)}"
+        refute_received :step_ran, "#{fun} #{inspect(source)}"
+      end
+    end
+  end
+
   describe "anchorize" do
     test "converts text to anchor" do
       assert MDEx.anchorize("Hello World") == "hello-world"
+    end
+
+    test "anchorize and dangerous_url? take invalid UTF-8" do
+      assert MDEx.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+      assert MDEx.anchorize(<<255>>) == "-1"
+      assert MDEx.dangerous_url?("javascript:" <> <<255>>)
+      refute MDEx.dangerous_url?(<<255>>)
+      refute MDEx.dangerous_url?(<<255>> <> "data:text/html")
     end
   end
 
@@ -1837,6 +2131,87 @@ defmodule MDExTest do
       end
     end
 
+    test "to_json and to_slack return a decode error for nodes that are not a list of nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+      for nodes <- [[1], :x, nil, [%{nodes: [], sourcepos: sourcepos}], [heading | :x], [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]],
+          fun <- [:to_json, :to_slack] do
+        document = %Document{nodes: nodes}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = apply(MDEx, fun, [document, []]), "#{fun} #{inspect(nodes)}"
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", [document, []]) end
+      end
+
+      for fun <- [:to_json, :to_slack] do
+        map = %{nodes: [1], sourcepos: sourcepos}
+        assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = apply(MDEx, fun, [map, []]), "#{fun}"
+      end
+
+      for nodes <- [[heading | :x], :x, [1]], fun <- [:to_json, :to_slack] do
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = apply(MDEx, fun, ["# hi", [plugins: [plugin]]]),
+               "#{fun} #{inspect(nodes)}"
+
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", ["# hi", [plugins: [plugin]]]) end
+      end
+    end
+
+    test "to_slack and to_json return a decode error for a node field of the wrong type" do
+      for node <- [
+            %Text{literal: 123},
+            %Text{literal: nil},
+            %MDEx.Code{literal: :x},
+            %MDEx.HtmlInline{literal: 123},
+            %MDEx.Math{literal: nil},
+            %MDEx.Image{url: "u", title: 123, nodes: []},
+            %MDEx.ShortCode{code: "smile", emoji: nil},
+            %MDEx.FootnoteReference{name: 123}
+          ],
+          document <- [%Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}] do
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      for block <- [
+            %MDEx.CodeBlock{literal: 123},
+            %MDEx.MathBlock{literal: :x},
+            %MDEx.Alert{title: 123, nodes: []},
+            %MDEx.BlockDirective{info: nil, nodes: []}
+          ] do
+        document = %Document{nodes: [block]}
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(block)
+      end
+
+      for url <- [nil, 123, :x, ["a"], %{}, {1, 2}, <<1::3>>, ["a" | :x], %MDEx.Sourcepos{}],
+          node <- [
+            %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}
+          ] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
+      document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+
+      for texts <- [123, nil, [1], [{"a", 1} | :x]] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document), inspect(texts)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
+      end
+    end
+
     test "raises on invalid json with bang version" do
       assert_raise MDEx.DecodeError, fn ->
         MDEx.parse_document!({:json, "invalid"})
@@ -1846,7 +2221,7 @@ defmodule MDExTest do
 
   describe "new with invalid markdown option" do
     test "raises on non-binary markdown" do
-      assert_raise ArgumentError, fn ->
+      assert_raise NimbleOptions.ValidationError, "invalid value for :markdown option: expected string, got: :invalid", fn ->
         MDEx.new(markdown: :invalid)
       end
     end
