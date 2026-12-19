@@ -1019,7 +1019,7 @@ defmodule MDEx do
     parse_options = Keyword.drop(options, [:custom_converters])
 
     with {:ok, document} <- parse_document(source, parse_options) do
-      to_delta(document, options)
+      to_delta(document, Keyword.delete(options, :plugins))
     end
   end
 
@@ -1129,7 +1129,7 @@ defmodule MDEx do
         else: options
 
     with {:ok, document} <- parse_document(source, parse_options) do
-      to_slack(document, options)
+      to_slack(document, Keyword.delete(options, :plugins))
     end
   end
 

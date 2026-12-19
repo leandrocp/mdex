@@ -21,6 +21,10 @@
 
 - `MDEx.to_json/2` and `MDEx.to_slack/2` return `MDEx.DecodeError` when a document's `nodes`, at any depth, is not a list of nodes, where they raised or encoded it. The bang functions raise it.
 
+### Bug Fixes
+
+- `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
