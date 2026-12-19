@@ -828,7 +828,6 @@ defmodule MDEx do
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
           | {:error, MDEx.InvalidInputError.t()}
-          | {:error, Jason.EncodeError.t()}
           | {:error, Exception.t()}
   def to_json(source, options \\ [])
 
@@ -837,7 +836,7 @@ defmodule MDEx do
          {_document_opt, options} = pop_deprecated_document_option(options),
          {:ok, document} <- parse_document(source, options),
          :ok <- check_nodes(document) do
-      Jason.encode(document)
+      encode_json(document)
     end
   end
 
@@ -848,10 +847,7 @@ defmodule MDEx do
          {:ok, document} <- maybe_apply_document_option(document, document_opt),
          {:ok, document} <- run_result(document),
          :ok <- check_nodes(document) do
-      case Jason.encode(document) do
-        {:ok, json} -> {:ok, json}
-        {:error, error} -> {:error, %DecodeError{document: document, error: error}}
-      end
+      encode_json(document)
     end
   end
 
@@ -1377,6 +1373,14 @@ defmodule MDEx do
     case Document.run(document) do
       {%Document{}, exception} -> {:error, exception}
       %Document{} = document -> {:ok, document}
+    end
+  end
+
+  @spec encode_json(Document.t()) :: {:ok, String.t()} | {:error, DecodeError.t()}
+  defp encode_json(document) do
+    case Jason.encode(document) do
+      {:ok, json} -> {:ok, json}
+      {:error, error} -> {:error, %DecodeError{document: document, error: error}}
     end
   end
 
