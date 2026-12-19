@@ -1542,7 +1542,6 @@ defmodule MDEx.DocumentTest do
 
       error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_extension_options(document, foo: 1) end
 
-      # The deprecated :header_ids is MDEx's, so the parser package does not list it.
       for key <- Keyword.keys(Document.default_extension_options()) -- [:header_ids] do
         assert error.message =~ "#{inspect(key)}," or error.message =~ "#{inspect(key)}]"
       end
@@ -2406,7 +2405,6 @@ defmodule MDEx.DocumentTest do
     end
   end
 
-  # What the parser package keeps of the `:syntax_highlight` that MDEx sends it.
   defp parser_syntax_highlight(options) do
     {:ok, validated} = @parser.validate_options(syntax_highlight: options)
     validated.syntax_highlight
