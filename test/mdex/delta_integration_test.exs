@@ -666,6 +666,32 @@ defmodule MDEx.DeltaIntegrationTest do
       refute_received :attached
     end
 
+    test "checks custom_converters for a document map that MDEx rejects" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}
+
+      for map <- [%{}, %{nodes: [heading]}, %{nodes: :x, sourcepos: %MDEx.Sourcepos{}}] do
+        assert {:error, %MDEx.DecodeError{} = error} = MDEx.to_delta(map)
+        assert {:error, ^error} = MDEx.to_delta(map, custom_converters: %{})
+        assert {:error, %NimbleOptions.ValidationError{keys_path: [:extension]}} = MDEx.to_delta(map, custom_converters: %{}, extension: [nope: 1])
+        assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta(map, :x)
+
+        for options <- [[custom_converters: :bad], [plugins: [plugin], custom_converters: :bad], [extension: [nope: 1], custom_converters: :bad]] do
+          assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(map, options)
+          assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(map, options) end
+        end
+      end
+
+      refute_received :attached
+
+      document = MDEx.parse_document!("# a")
+      map = %{nodes: document.nodes, sourcepos: document.sourcepos}
+      converters = %{MDEx.Heading => fn _node, _options -> [%{"insert" => "H"}] end}
+      assert MDEx.to_delta(map, custom_converters: converters) == MDEx.to_delta(document, custom_converters: converters)
+      assert {:ok, [%{"insert" => "H"} | _]} = MDEx.to_delta(map, custom_converters: converters)
+    end
+
     test "paragraph spacing preserves blank lines" do
       input = """
       First paragraph.
