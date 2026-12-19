@@ -22,6 +22,7 @@
 - `MDEx.to_json/2` and `MDEx.to_slack/2` return `MDEx.DecodeError` when a document's `nodes`, at any depth, is not a list of nodes, where they raised or encoded it. The bang functions raise it.
 - `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
 - `MDEx.to_xml/2` runs the steps of its plugins for a Markdown string, where it attached them and rendered the Markdown without running them.
+- `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name` or `emoji`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples, where both raised.
 
 ### Dependencies
 
