@@ -1795,6 +1795,46 @@ defmodule MDExTest do
     end
   end
 
+  describe "plugins" do
+    test "to_xml runs the steps of each plugin once for a Markdown string" do
+      me = self()
+
+      plugin = fn document ->
+        send(me, :attached)
+
+        Document.append_steps(document,
+          bang: fn document ->
+            send(me, :step_ran)
+
+            MDEx.traverse_and_update(document, fn
+              %Text{} = text -> %{text | literal: text.literal <> "!"}
+              node -> node
+            end)
+          end
+        )
+      end
+
+      expected =
+        MDEx.to_xml!(%Document{
+          nodes: [
+            %MDEx.Paragraph{
+              nodes: [%Text{literal: "hi!", sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}}],
+              sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+            }
+          ],
+          sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+        })
+
+      for source <- ["hi", MDEx.parse_document!("hi")], {fun, wrap} <- [to_xml: &{:ok, &1}, to_xml!: & &1] do
+        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == wrap.(expected), "#{fun} #{inspect(source)}"
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached, "#{fun} #{inspect(source)}"
+        refute_received :step_ran, "#{fun} #{inspect(source)}"
+      end
+    end
+  end
+
   describe "anchorize" do
     test "converts text to anchor" do
       assert MDEx.anchorize("Hello World") == "hello-world"

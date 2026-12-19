@@ -14,6 +14,10 @@
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
 
+### Bug Fixes
+
+- `MDEx.to_xml/2` runs the steps of its plugins for a Markdown string, where it attached them and rendered the Markdown without running them.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
