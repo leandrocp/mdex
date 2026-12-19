@@ -795,7 +795,8 @@ defmodule MDEx do
   def to_json(source, options) when is_binary(source) do
     {_document_opt, options} = pop_deprecated_document_option(options)
 
-    with {:ok, document} <- parse_document(source, options) do
+    with {:ok, document} <- parse_document(source, options),
+         :ok <- check_nodes(document) do
       Jason.encode(document)
     end
   end
@@ -807,7 +808,8 @@ defmodule MDEx do
            document
            |> Document.put_options(options)
            |> maybe_apply_document_option(document_opt)
-           |> run_result() do
+           |> run_result(),
+         :ok <- check_nodes(document) do
       case Jason.encode(document) do
         {:ok, json} -> {:ok, json}
         {:error, error} -> {:error, %DecodeError{document: document, error: error}}
@@ -1062,7 +1064,10 @@ defmodule MDEx do
            |> Document.put_options(options)
            |> maybe_apply_document_option(document_opt)
            |> run_result() do
-      SlackConverter.convert(document, unsafe: unsafe)
+      case SlackConverter.convert(document, unsafe: unsafe) do
+        {:ok, slack} -> {:ok, slack}
+        {:error, :invalid_nodes} -> {:error, %DecodeError{document: document, error: nil}}
+      end
     end
   end
 
@@ -1243,6 +1248,22 @@ defmodule MDEx do
       %Document{} = document -> {:ok, document}
     end
   end
+
+  @spec check_nodes(Document.t()) :: :ok | {:error, DecodeError.t()}
+  defp check_nodes(document) do
+    if node_list?(document.nodes), do: :ok, else: {:error, %DecodeError{document: document, error: nil}}
+  end
+
+  @spec node_list?(InvalidInputError.input()) :: boolean()
+  defp node_list?([]), do: true
+  defp node_list?([node | nodes]), do: node?(node) and node_list?(nodes)
+  defp node_list?(_nodes), do: false
+
+  @spec node?(InvalidInputError.input()) :: boolean()
+  defp node?(%Document{nodes: nodes}), do: node_list?(nodes)
+  defp node?(%{nodes: nodes} = node) when is_struct(node), do: Document.fragment?(node) and node_list?(nodes)
+  defp node?(node) when is_struct(node), do: Document.fragment?(node)
+  defp node?(_node), do: false
 
   defp source_markdown(_document, nil), do: :error
 
