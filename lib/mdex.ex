@@ -736,19 +736,19 @@ defmodule MDEx do
     end
   end
 
-  @spec markdown_to_xml(String.t(), Document.t()) :: {:ok, String.t()} | {:error, Exception.t()}
-  defp markdown_to_xml(markdown, %Document{current_steps: []} = document) do
-    parser = MDEx.ParserChoice.parser()
-
-    markdown
-    |> maybe_auto_close(document)
-    |> parser.to_xml(__rust_options__(document.options, parser))
-  end
-
-  defp markdown_to_xml(markdown, document) do
+  @spec markdown_to_xml(String.t() | Document.t(), Document.t()) :: {:ok, String.t()} | {:error, Exception.t()}
+  defp markdown_to_xml(markdown, %Document{current_steps: [_ | _]} = document) when is_binary(markdown) do
     document
     |> Document.put_markdown(markdown)
     |> run_pipeline([], :to_xml)
+  end
+
+  defp markdown_to_xml(source, document) do
+    parser = MDEx.ParserChoice.parser()
+
+    source
+    |> maybe_auto_close(document)
+    |> parser.to_xml(__rust_options__(document.options, parser))
   end
 
   defp maybe_auto_close(markdown, document) do
