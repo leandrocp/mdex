@@ -1884,6 +1884,28 @@ defmodule MDExTest do
         assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(block)
       end
 
+      for url <- [nil, 123, :x, ["a"], %{}, {1, 2}, <<1::3>>, ["a" | :x], %MDEx.Sourcepos{}],
+          node <- [
+            %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}
+          ] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
+      document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+
       for texts <- [123, nil, [1], [{"a", 1} | :x]] do
         document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
         assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document), inspect(texts)

@@ -216,7 +216,7 @@ defmodule MDEx.SlackConverter do
   defp escape_text(<<">", rest::binary>>, acc), do: escape_text(rest, ["&gt;" | acc])
   defp escape_text(<<char, rest::binary>>, acc), do: escape_text(rest, [<<char>> | acc])
 
-  defp escape_link_part(text), do: text |> to_string() |> escape_link_part([])
+  defp escape_link_part(text), do: escape_link_part(text, [])
 
   defp escape_link_part(<<>>, acc), do: Enum.reverse(acc)
   defp escape_link_part(<<"&", rest::binary>>, acc), do: escape_link_part(rest, ["&amp;" | acc])
@@ -237,7 +237,7 @@ defmodule MDEx.SlackConverter do
     end
   end
 
-  defp render_url(url, _context), do: url
+  defp render_url(_url, _context), do: throw(:invalid_nodes)
 
   # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces
   # and remove ASCII tab/newline anywhere, so `java&#9;script:` runs as `javascript:`.
