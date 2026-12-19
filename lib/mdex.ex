@@ -1007,7 +1007,10 @@ defmodule MDEx do
   end
 
   def to_delta(source, options) when is_map(source) and not is_struct(source) do
-    map_result(source, options, &to_delta/2)
+    with :ok <- keyword_options(options), {:ok, _} <- delta_converter_options(options) do
+      converters = Keyword.take(options, [:custom_converters])
+      map_result(source, Keyword.delete(options, :custom_converters), &to_delta(&1, &2 ++ converters))
+    end
   end
 
   def to_delta(source, options) do
