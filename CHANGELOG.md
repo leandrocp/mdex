@@ -2,7 +2,7 @@
 
 ### Breaking Changes
 
-- Invalid options now return `{:error, %NimbleOptions.ValidationError{}}` instead of raising `ArgumentError`, and bang functions raise `NimbleOptions.ValidationError`. To migrate, fix the option based on the error message.
+- Options that mdex_native rejects, such as a negative `width`, now return `{:error, %NimbleOptions.ValidationError{}}` instead of raising `ArgumentError`, and bang functions raise it. To migrate, fix the option based on the error message.
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
