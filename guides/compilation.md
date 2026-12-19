@@ -104,7 +104,7 @@ A `~MD` sigil parses its Markdown when its module compiles, so a parser must be 
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.4.1", optional: true},
+    {:mdex_native, "~> 0.5", optional: true},
     {:mdex_pure, "~> 0.1.0", optional: true}
   ]
 end

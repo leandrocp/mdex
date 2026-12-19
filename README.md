@@ -71,7 +71,7 @@ Add `:mdex` and a parser. mdex_native parses and renders with [comrak](https://c
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.4.1"}
+    {:mdex_native, "~> 0.5"}
   ]
 end
 ```
@@ -107,7 +107,7 @@ for example to use Lumis:
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.4.1"},
+    {:mdex_native, "~> 0.5"},
     # one package per language you highlight, or a `lumis_wasm_bundle_*` package
     {:lumis_wasm_elixir, "~> 0.26"}
   ]
@@ -130,7 +130,7 @@ _Using the `:html_multi_themes` syntax highlighting formatter is not required bu
 Mix.install(
   [
     {:mdex_gfm, "~> 0.1"},
-    {:mdex_native, "~> 0.4.1"},
+    {:mdex_native, "~> 0.5"},
     {:lumis_wasm_elixir, "~> 0.26"}
   ],
   config: [mdex_native: [syntax_highlighter: :lumis]]

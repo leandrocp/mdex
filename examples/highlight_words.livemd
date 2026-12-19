@@ -5,7 +5,7 @@
 ```elixir
 Mix.install([
   {:mdex, "~> 0.16"},
-  {:mdex_native, "~> 0.4.1"},
+  {:mdex_native, "~> 0.5"},
   {:kino, "~> 0.16"}
 ])
 ```
