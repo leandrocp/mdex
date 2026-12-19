@@ -979,7 +979,7 @@ defmodule MDEx do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_delta(options)
-      true -> invalid_source(source, options)
+      true -> with {:ok, _} <- delta_converter_options(options), do: invalid_source(source, Keyword.delete(options, :custom_converters))
     end
   end
 
@@ -993,6 +993,13 @@ defmodule MDEx do
     with {:ok, document} <- parse_document(source, parse_options) do
       to_delta(document, options)
     end
+  end
+
+  @spec delta_converter_options(keyword()) :: {:ok, [custom_converters: map()]} | {:error, NimbleOptions.ValidationError.t()}
+  defp delta_converter_options(options) do
+    options
+    |> Keyword.take([:custom_converters])
+    |> NimbleOptions.validate(custom_converters: [type: :map, default: %{}])
   end
 
   @spec document_to_delta(Document.t(), keyword()) ::
