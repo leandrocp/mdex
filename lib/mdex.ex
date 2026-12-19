@@ -834,7 +834,8 @@ defmodule MDEx do
          {document_opt, options} = pop_deprecated_document_option(options),
          {:ok, document} <- put_call_options(document, options),
          {:ok, document} <- maybe_apply_document_option(document, document_opt),
-         {:ok, document} <- run_result(document) do
+         {:ok, document} <- run_result(document),
+         :ok <- check_nodes(document) do
       case Jason.encode(document) do
         {:ok, json} -> {:ok, json}
         {:error, error} -> {:error, %DecodeError{document: document, error: error}}
@@ -1092,7 +1093,10 @@ defmodule MDEx do
          {:ok, document} <- put_call_options(document, options),
          {:ok, document} <- maybe_apply_document_option(document, document_opt),
          {:ok, document} <- run_result(document) do
-      SlackConverter.convert(document, unsafe: get_in(options, [:render, :unsafe]) || false)
+      case SlackConverter.convert(document, unsafe: get_in(options, [:render, :unsafe]) || false) do
+        {:ok, slack} -> {:ok, slack}
+        {:error, :invalid_nodes} -> {:error, %DecodeError{document: document, error: nil}}
+      end
     end
   end
 
@@ -1363,6 +1367,22 @@ defmodule MDEx do
       %Document{} = document -> {:ok, document}
     end
   end
+
+  @spec check_nodes(Document.t()) :: :ok | {:error, DecodeError.t()}
+  defp check_nodes(document) do
+    if node_list?(document.nodes), do: :ok, else: {:error, %DecodeError{document: document, error: nil}}
+  end
+
+  @spec node_list?(InvalidInputError.input()) :: boolean()
+  defp node_list?([]), do: true
+  defp node_list?([node | nodes]), do: node?(node) and node_list?(nodes)
+  defp node_list?(_nodes), do: false
+
+  @spec node?(InvalidInputError.input()) :: boolean()
+  defp node?(%Document{nodes: nodes}), do: node_list?(nodes)
+  defp node?(%{nodes: nodes} = node) when is_struct(node), do: Document.fragment?(node) and node_list?(nodes)
+  defp node?(node) when is_struct(node), do: Document.fragment?(node)
+  defp node?(_node), do: false
 
   defp source_markdown(_document, nil), do: :error
 
