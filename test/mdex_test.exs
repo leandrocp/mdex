@@ -1354,6 +1354,19 @@ defmodule MDExTest do
   end
 
   describe "to_markdown" do
+    test "renders a node or a list of nodes as MDEx.Parser implementations do" do
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}
+
+      for {source, markdown} <- [{heading, "# Hi"}, {[heading, paragraph], "# Hi\n\ntext"}, {%MDEx.Text{literal: "a"}, "a"}] do
+        assert MDEx.to_markdown(source) == {:ok, markdown}
+        assert MDEx.to_markdown!(source) == markdown
+        assert MDEx.ParserChoice.parser().to_markdown(source, []) == {:ok, markdown}
+      end
+
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_markdown([])
+    end
+
     test "document to markdown with default options" do
       assert MDEx.to_markdown!(%Document{nodes: [%Heading{nodes: [%Text{literal: "Test"}]}]}) == "# Test"
     end
