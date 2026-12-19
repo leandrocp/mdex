@@ -2037,7 +2037,7 @@ defmodule MDExTest do
   end
 
   describe "plugins" do
-    test "to_slack and to_delta attach each plugin and run each step once" do
+    test "to_slack, to_delta and to_xml attach each plugin and run each step once" do
       me = self()
 
       plugin = fn document ->
@@ -2055,12 +2055,22 @@ defmodule MDExTest do
         )
       end
 
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+
+      xml =
+        MDEx.to_xml!(%Document{
+          nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
+          sourcepos: sourcepos
+        })
+
       for source <- ["hi", MDEx.parse_document!("hi")],
           {fun, expected} <- [
             to_slack: {:ok, "hi!\n"},
             to_slack!: "hi!\n",
             to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
-            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}]
+            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}],
+            to_xml: {:ok, xml},
+            to_xml!: xml
           ] do
         assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
         assert_received :attached
