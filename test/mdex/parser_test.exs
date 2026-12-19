@@ -148,7 +148,6 @@ defmodule MDEx.ParserTest do
              ~s(<p>![[page]] <a href="page" data-wikilink="true">page</a></p>)
   end
 
-  # Takes well over a millisecond to parse even in a release build, and holds far more than 1 KB.
   @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
   @tag :budget
