@@ -13,7 +13,7 @@ defmodule MDEx.ParserTest do
 
     old = fn name -> "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})" end
 
-    old_message = ["MDExNative does not export validate_options/1", ~s({:mdex_native, "~> 0.4.1"}), "mix deps.update mdex_native"]
+    old_message = ["MDExNative does not export validate_options/1", ~s({:mdex_native, "~> 0.5"}), "mix deps.update mdex_native"]
 
     key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
     call = "IO.puts(MDEx.to_html!(\"x\"))"
