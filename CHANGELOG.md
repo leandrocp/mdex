@@ -24,6 +24,7 @@
 - `MDEx.to_xml/2` runs the steps of its plugins for a Markdown string, where it attached them and rendered the Markdown without running them.
 - `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name`, `emoji` or `url`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples and for an `MDEx.Sourcepos` whose `start` or `end` is not a `{line, column}` tuple, where both raised. `MDEx.to_json/2` with a Markdown source wraps an encoding error in `MDEx.DecodeError`, where it returned `Jason.EncodeError`.
 - `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
+- `MDEx.stream/2` raises the exception that a plugin step gives to `MDEx.Document.halt/2`, where it emitted `{id, {document, exception}}`.
 
 ### Dependencies
 

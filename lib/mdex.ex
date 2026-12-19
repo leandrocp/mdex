@@ -1732,6 +1732,12 @@ defmodule MDEx do
   document, including replacements with the same id. Plugins must not expect an
   emitted document or its buffer to contain the full Markdown response.
 
+  The call returns the Stream before MDEx reads an option or a chunk, so each
+  error raises when the Stream runs: `NimbleOptions.ValidationError` for an
+  invalid option, `ArgumentError` for a chunk that is not a binary or not valid
+  UTF-8, the exception that a plugin step gives to `MDEx.Document.halt/2`, and an
+  exception that a plugin step raises.
+
   ## Examples
 
       iex> ["# Hel", "lo\\n\\nNow **wri", "ting**"]
@@ -1948,12 +1954,10 @@ defmodule MDEx do
 
   defp stream_document_events(ids, segment_nodes, document) do
     Enum.map(ids, fn id ->
-      chunk_document =
-        document
-        |> Map.put(:nodes, Map.fetch!(segment_nodes, id))
-        |> Document.run()
-
-      {id, chunk_document}
+      case document |> Map.put(:nodes, Map.fetch!(segment_nodes, id)) |> Document.run() do
+        {%Document{}, exception} -> raise exception
+        %Document{} = chunk_document -> {id, chunk_document}
+      end
     end)
   end
 
