@@ -2914,6 +2914,9 @@ defimpl Jason.Encoder, for: MDEx.Sourcepos do
   def encode(%MDEx.Sourcepos{start: {sl, sc}, end: {el, ec}}, opts) do
     Jason.Encode.map(%{"start" => [sl, sc], "end" => [el, ec]}, opts)
   end
+
+  def encode(%MDEx.Sourcepos{} = sourcepos, _opts),
+    do: throw(%Jason.EncodeError{message: "expected :start and :end of MDEx.Sourcepos to be {line, column} tuples, got: #{inspect(sourcepos)}"})
 end
 
 defimpl Jason.Encoder, for: MDEx.Attributes do
