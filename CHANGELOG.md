@@ -2,7 +2,8 @@
 
 ### Breaking Changes
 
-- MDEx 0.16.0 needs `{:mdex_native, "~> 0.4.1"}` or `{:mdex_pure, "~> 0.1"}`. To migrate, update mdex_native with `mix deps.update mdex_native`, or add mdex_pure.
+- Require Elixir 1.16 or later.
+- MDEx 0.16.0 needs `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`. To migrate, update mdex_native with `mix deps.update mdex_native`, or add mdex_pure.
 - `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
 - `extension`, `parse` and `render` options that are strings which are not valid UTF-8, or a negative `width` or `ol_width`, raise `NimbleOptions.ValidationError` from `MDEx.new/1` and the `put_*_options` functions. To migrate, pass valid UTF-8 and a width of `0` or more.
 - An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
@@ -18,9 +19,16 @@
 
 - `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
 
-### Dependencies
+## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
-- Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
+### Breaking Changes
+
+- Options that mdex_native rejects, such as a negative `width`, now return `{:error, %NimbleOptions.ValidationError{}}` instead of raising `ArgumentError`, and bang functions raise it. To migrate, fix the option based on the error message.
+
+### Bug Fixes
+
+- Keep an empty block quote with greentext in to_markdown in [\#522](https://github.com/leandrocp/mdex/pull/522)
+- Require mdex_native 0.4.0 in [\#538](https://github.com/leandrocp/mdex/pull/538)
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
