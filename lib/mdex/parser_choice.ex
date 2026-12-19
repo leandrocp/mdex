@@ -51,7 +51,7 @@ defmodule MDEx.ParserChoice do
             raise """
             MDEx needs a parser. Add one of them to your deps:
 
-                {:mdex_native, "~> 0.4.1"}
+                {:mdex_native, "~> 0.5"}
                 {:mdex_pure, "~> 0.1"}
 
             or set `config :mdex, parser: MyParser` in config/config.exs for another parser.
@@ -80,9 +80,9 @@ defmodule MDEx.ParserChoice do
       parser == MDExNative ->
         raise """
         MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.
-        MDEx 0.16 needs mdex_native 0.4.1 or later. Set it in your deps:
+        MDEx 0.16 needs mdex_native 0.5.0 or later. Set it in your deps:
 
-            {:mdex_native, "~> 0.4.1"}
+            {:mdex_native, "~> 0.5"}
 
         and run `mix deps.update mdex_native`.
         """
