@@ -1,8 +1,15 @@
 # Changelog
 
+## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
+
 ### Breaking Changes
 
 - Options that mdex_native rejects, such as a negative `width`, now return `{:error, %NimbleOptions.ValidationError{}}` instead of raising `ArgumentError`, and bang functions raise it. To migrate, fix the option based on the error message.
+
+### Bug Fixes
+
+- Keep an empty block quote with greentext in to_markdown in [\#522](https://github.com/leandrocp/mdex/pull/522)
+- Require mdex_native 0.4.0 in [\#538](https://github.com/leandrocp/mdex/pull/538)
 
 ## [0.15.2](https://github.com/leandrocp/mdex/compare/v0.15.1...v0.15.2) (2026-12-13)
  
