@@ -14,6 +14,10 @@
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
 
+### Bug Fixes
+
+- `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
+
 ### Dependencies
 
 - Update mdex_native to 0.4.0 in [\#527](https://github.com/leandrocp/mdex/pull/527)
@@ -29,7 +33,6 @@
 
 - Run no steps on an already halted document in [\#508](https://github.com/leandrocp/mdex/pull/508)
 - Return an error for valid JSON that is not a document in [\#511](https://github.com/leandrocp/mdex/pull/511)
-- `MDEx.anchorize/1` and `MDEx.dangerous_url?/1` return a result for a binary that is not valid UTF-8, where they raised `ArgumentError`.
 - Hold back a trailing \< in to_xml with auto_close in [\#512](https://github.com/leandrocp/mdex/pull/512)
 - Keep trailing Unicode whitespace in rendered output in [\#513](https://github.com/leandrocp/mdex/pull/513)
 - Return errors for invalid input in [\#514](https://github.com/leandrocp/mdex/pull/514)
