@@ -1837,6 +1837,18 @@ defmodule MDExTest do
       end
     end
 
+    test "to_json and to_slack return a decode error for nodes that are not a list of nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+      for nodes <- [[1], :x, nil, [%{nodes: [], sourcepos: sourcepos}], [heading | :x], [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]],
+          fun <- [:to_json, :to_slack] do
+        document = %Document{nodes: nodes}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = apply(MDEx, fun, [document, []]), "#{fun} #{inspect(nodes)}"
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", [document, []]) end
+      end
+    end
+
     test "raises on invalid json with bang version" do
       assert_raise MDEx.DecodeError, fn ->
         MDEx.parse_document!({:json, "invalid"})
