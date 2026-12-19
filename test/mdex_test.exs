@@ -1308,6 +1308,30 @@ defmodule MDExTest do
              ) == "<script>x</script><b>y</b>"
     end
 
+    test "sanitize false gives what the parser gives with sanitize: false" do
+      html = "<script>x</script><b>y</b><code>{a}</code>"
+
+      for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
+        expected =
+          MDEx.ParserChoice.parser().safe_html(html, sanitize: false, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+
+        assert {escape, MDEx.safe_html(html, sanitize: false, escape: escape)} == {escape, expected}
+      end
+    end
+
+    @tag :sanitize
+    test "sanitize nil gives what the parser gives with sanitize: nil" do
+      html = "<script>x</script><b>y</b><code>{a}</code>"
+
+      for escape <- [[], [content: false]] do
+        expected =
+          MDEx.ParserChoice.parser().safe_html(html, sanitize: nil, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+
+        assert {escape, MDEx.safe_html(html, sanitize: nil, escape: escape)} == {escape, expected}
+        assert {escape, MDEx.safe_html(html, escape: escape)} == {escape, expected}
+      end
+    end
+
     test "sanitize with invalid value" do
       for sanitize <- [true, [:default]] do
         assert_raise NimbleOptions.ValidationError, ~r/:sanitize option/, fn ->
