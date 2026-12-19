@@ -12,6 +12,7 @@ on:
 
 env:
   MIX_ENV: test
+  MDEX_NATIVE_BUILD: "1"
   MINUTES: ${{ inputs.minutes || 30 }}
 
 defaults:
