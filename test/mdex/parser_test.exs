@@ -3,61 +3,95 @@ defmodule MDEx.ParserTest do
 
   alias MDEx.ParserTest.Tracked
 
-  @tag :tmp_dir
-  test "MDEx uses the parser key of each call, else the installed mdex_native or mdex_pure", %{tmp_dir: tmp_dir} do
-    ebin = compile_lib(tmp_dir)
+  @call "IO.puts(MDEx.to_html!(\"x\"))"
 
-    stub = fn name ->
-      "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
+  @calls "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)"
+
+  @guarded "try do\n  MDEx.to_html!(\"x\")\nrescue\n  e -> IO.puts(Exception.message(e))\nend\nIO.inspect(:persistent_term.get({MDEx.ParserChoice, :installed}, :none))"
+
+  @old_native [
+    "MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.",
+    "MDEx 0.16 needs mdex_native 0.5.0 or later. Set it in your deps:",
+    ~s(    {:mdex_native, "~> 0.5"}),
+    "and run `mix deps.update mdex_native`.",
+    ":none"
+  ]
+
+  setup_all do
+    dir = Path.join(System.tmp_dir!(), "mdex_parser_test_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    %{ebin: compile_lib(dir)}
+  end
+
+  describe "the parser MDEx calls" do
+    test "is mdex_native, with one warning, when mdex_native and mdex_pure are both installed", %{ebin: ebin} do
+      assert run(ebin, [], [stub("MDExNative"), stub("MDExPure"), @calls, @call]) ==
+               {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"], 1}
     end
 
-    old = fn name -> "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})" end
+    test "is mdex_native when it is the only parser installed", %{ebin: ebin} do
+      assert run(ebin, [], [stub("MDExNative"), @calls, @call]) == {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"], 0}
+    end
 
-    guarded =
-      "try do\n  MDEx.to_html!(\"x\")\nrescue\n  e -> IO.puts(Exception.message(e))\nend\nIO.inspect(:persistent_term.get({MDEx.ParserChoice, :installed}, :none))"
+    test "is mdex_pure when it is the only parser installed", %{ebin: ebin} do
+      assert run(ebin, [], [stub("MDExPure"), @calls, @call]) == {0, ["MDExPure/MDExPure", "MDExPure/MDExPure"], 0}
+    end
 
-    old_native = [
-      "MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.",
-      "MDEx 0.16 needs mdex_native 0.5.0 or later. Set it in your deps:",
-      ~s(    {:mdex_native, "~> 0.5"}),
-      "and run `mix deps.update mdex_native`.",
-      ":none"
-    ]
+    test "is missing, and MDEx raises that it needs a parser, when none is installed", %{ebin: ebin} do
+      {output, status} = System.cmd("elixir", code_path(ebin) ++ ["-e", @calls], stderr_to_stdout: true)
 
-    key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
-    call = "IO.puts(MDEx.to_html!(\"x\"))"
+      assert status == 1 and output =~ "MDEx needs a parser", output
+      refute output =~ "MDEx uses mdex_native"
+    end
 
-    calls =
-      "1..50 |> Task.async_stream(fn _ -> MDEx.to_html!(\"x\") end, max_concurrency: 50) |> Enum.uniq() |> Enum.each(fn {:ok, html} -> IO.puts(html) end)"
+    test "is the module set in the :parser key", %{ebin: ebin} do
+      assert run(ebin, [], third() ++ [key("Third"), @calls, @call]) == {0, ["Third/Third", "Third/Third"], 0}
+    end
 
-    third = [stub.("MDExNative"), stub.("MDExPure"), stub.("Third"), stub.("Other")]
+    test "follows a change of the :parser key", %{ebin: ebin} do
+      assert run(ebin, [], third() ++ [key("Third"), @call, key("Other"), @call]) == {0, ["Third/Third", "Other/Other"], 0}
+    end
 
-    cases = [
-      {"both", [], [stub.("MDExNative"), stub.("MDExPure"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, true},
-      {"native", [], [stub.("MDExNative"), calls, call], {0, ["MDExNative/MDExNative", "MDExNative/MDExNative"]}, false},
-      {"pure", [], [stub.("MDExPure"), calls, call], {0, ["MDExPure/MDExPure", "MDExPure/MDExPure"]}, false},
-      {"none", [], [calls], {1, "MDEx needs a parser"}, false},
-      {"key", [], third ++ [key.("Third"), calls, call], {0, ["Third/Third", "Third/Third"]}, false},
-      {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
-      {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
-       {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
-      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false},
-      {"old native", [], [old.("MDExNative"), guarded], {0, old_native}, false},
-      {"old native and pure", [], [old.("MDExNative"), stub.("MDExPure"), guarded], {0, old_native}, true}
-    ]
+    test "follows a :parser key set after detection and deleted again", %{ebin: ebin} do
+      script = third() ++ [@call, key("Third"), @call, "Application.delete_env(:mdex, :parser)", @call]
 
-    for {name, erl, script, expected, warned} <- cases do
-      {output, status} = System.cmd("elixir", code_path(ebin) ++ erl ++ ["-e", Enum.join(script, "\n")], stderr_to_stdout: true)
-      {warnings, lines} = output |> String.split("\n", trim: true) |> Enum.split_with(&(&1 =~ "MDEx uses mdex_native"))
+      assert run(ebin, [], script) == {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"], 1}
+    end
 
-      case expected do
-        {0, expected_lines} -> assert {status, lines} == {0, expected_lines}, "#{name}: #{output}"
-        {1, message} -> assert status == 1 and output =~ message, "#{name}: #{output}"
-      end
+    test "is the module set in the :parser key of the boot application environment", %{ebin: ebin} do
+      assert run(ebin, ["--erl", "-mdex parser 'Elixir.Third'"], third() ++ [@call]) == {0, ["Third/Third"], 0}
+    end
 
-      assert length(warnings) == if(warned, do: 1, else: 0), "#{name}: #{output}"
+    test "is refused with the mdex_native upgrade to make when mdex_native is older than 0.5", %{ebin: ebin} do
+      assert run(ebin, [], [old("MDExNative"), @guarded]) == {0, @old_native, 0}
+    end
+
+    test "is refused with the mdex_native upgrade to make when an old mdex_native is installed next to mdex_pure", %{ebin: ebin} do
+      assert run(ebin, [], [old("MDExNative"), stub("MDExPure"), @guarded]) == {0, @old_native, 1}
     end
   end
+
+  @spec run(Path.t(), [String.t()], [String.t()]) :: {non_neg_integer(), [String.t()], non_neg_integer()}
+  defp run(ebin, erl, script) do
+    {output, status} = System.cmd("elixir", code_path(ebin) ++ erl ++ ["-e", Enum.join(script, "\n")], stderr_to_stdout: true)
+    {warnings, lines} = output |> String.split("\n", trim: true) |> Enum.split_with(&(&1 =~ "MDEx uses mdex_native"))
+    {status, lines, length(warnings)}
+  end
+
+  @spec stub(String.t()) :: String.t()
+  defp stub(name) do
+    "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
+  end
+
+  @spec old(String.t()) :: String.t()
+  defp old(name), do: "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})"
+
+  @spec key(String.t()) :: String.t()
+  defp key(parser), do: "Application.put_env(:mdex, :parser, #{parser})"
+
+  @spec third() :: [String.t()]
+  defp third, do: [stub("MDExNative"), stub("MDExPure"), stub("Third"), stub("Other")]
 
   defmodule CompileEnvTracer do
     @spec trace(tuple(), Macro.Env.t()) :: :ok
@@ -69,9 +103,26 @@ defmodule MDEx.ParserTest do
     def trace(_event, _env), do: :ok
   end
 
-  test "a module with ~MD tracks the parser key and every file of the parser's ebin" do
+  test "a module with ~MD reads the :parser compile env" do
+    compile_tracked(MDEx.ParserTest.TrackedEnv)
+
+    assert_received {:compile_env, MDEx.ParserTest.TrackedEnv}
+  end
+
+  test "a module with ~MD lists every file of the parser's ebin as an external resource" do
+    compile_tracked(Tracked)
+
+    ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
+    expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
+
+    assert Enum.sort(Tracked.resources()) == expected
+    assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
+  end
+
+  @spec compile_tracked(module()) :: [{module(), binary()}]
+  defp compile_tracked(module) do
     source = """
-    defmodule MDEx.ParserTest.Tracked do
+    defmodule #{inspect(module)} do
       import MDEx.Sigil
       def page, do: ~MD[# Page]HTML
       def help, do: ~MD[# Help]HTML
@@ -87,13 +138,6 @@ defmodule MDEx.ParserTest do
     after
       Code.put_compiler_option(:tracers, tracers)
     end
-
-    ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
-    expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
-
-    assert_received {:compile_env, Tracked}
-    assert Enum.sort(Tracked.resources()) == expected
-    assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
   end
 
   @spec compile_lib(Path.t()) :: Path.t()
@@ -115,41 +159,78 @@ defmodule MDEx.ParserTest do
     |> Enum.flat_map(&["-pa", &1])
   end
 
-  test "Obsidian nodes survive parsing, JSON, traversal, and rendering" do
-    markdown = "> [!Custom|meta]- **Title**\n> A %%hidden%% ![[page|label]]\n\n%%\nblock comment\n%%\n"
-    options = [extension: [ofm_callouts: true, ofm_comments: true, wikilinks_title_after_pipe: true]]
-    document = MDEx.parse_document!(markdown, options)
+  @obsidian_markdown "> [!Custom|meta]- **Title**\n> A %%hidden%% ![[page|label]]\n\n%%\nblock comment\n%%\n"
+  @obsidian_options [extension: [ofm_callouts: true, ofm_comments: true, wikilinks_title_after_pipe: true]]
 
-    assert [%MDEx.Callout{callout_type: "custom", metadata: "meta", fold: :collapsed} = callout, %MDEx.MultilineComment{closed: true}] =
-             document.nodes
+  describe "Obsidian nodes" do
+    setup do
+      document = MDEx.parse_document!(@obsidian_markdown, @obsidian_options)
+      [callout | _] = document.nodes
+      %{document: document, callout: callout, decoded: MDEx.parse_document!({:json, MDEx.to_json!(document)}, @obsidian_options)}
+    end
 
-    assert [%MDEx.CalloutTitle{} = title, %MDEx.Paragraph{}] = callout.nodes
-    assert [%MDEx.CommentInline{literal: "hidden"}] = document[MDEx.CommentInline]
-    assert [%MDEx.WikiLink{embed: true, url: "page"}] = document[MDEx.WikiLink]
-    assert Enum.any?(callout, &match?(%MDEx.Text{literal: "Title"}, &1))
-    assert Enum.any?(title, &match?(%MDEx.Strong{}, &1))
-    assert MDEx.Document.fragment?(callout)
-    assert MDEx.Document.fragment?(%MDEx.CommentInline{})
-    assert Enum.to_list(%MDEx.CommentInline{literal: "hidden"}) == [%MDEx.CommentInline{literal: "hidden"}]
+    test "parse into a callout, its title, a multiline comment, an inline comment and an embedded wiki-link", %{document: document} do
+      assert [%MDEx.Callout{callout_type: "custom", metadata: "meta", fold: :collapsed} = callout, %MDEx.MultilineComment{closed: true}] =
+               document.nodes
 
-    json = MDEx.to_json!(document)
-    decoded = MDEx.parse_document!({:json, json}, options)
-    assert decoded.nodes == document.nodes
-    assert MDEx.to_xml!(decoded) =~ ~s(fold="collapsed")
-    assert MDEx.to_xml!(decoded) =~ ~s(embed="true")
-    assert MDEx.to_markdown!(decoded) =~ "![[page|label]]"
-    assert MDEx.to_markdown!(%MDEx.Document{nodes: [callout]}, options) =~ "> [!custom|meta]- **Title**"
+      assert [%MDEx.CalloutTitle{}, %MDEx.Paragraph{}] = callout.nodes
+      assert [%MDEx.CommentInline{literal: "hidden"}] = document[MDEx.CommentInline]
+      assert [%MDEx.WikiLink{embed: true, url: "page"}] = document[MDEx.WikiLink]
+    end
 
-    html = MDEx.to_html!(markdown, options)
-    assert html =~ ~s(data-callout-fold="collapsed")
-    assert html =~ "<strong>Title</strong>"
-    refute html =~ "hidden"
-    refute html =~ "block comment"
-    assert MDEx.to_html!(document) == html
-    assert MDEx.to_html!(decoded) == html
+    test "enumerate the nodes they hold", %{callout: callout} do
+      [title | _] = callout.nodes
 
-    assert MDEx.to_html!("![[page]] [[page]]", extension: [wikilinks_title_after_pipe: true, wikilinks_ignore_embeds: true]) ==
-             ~s(<p>![[page]] <a href="page" data-wikilink="true">page</a></p>)
+      assert Enum.any?(callout, &match?(%MDEx.Text{literal: "Title"}, &1))
+      assert Enum.any?(title, &match?(%MDEx.Strong{}, &1))
+    end
+
+    test "are fragments", %{callout: callout} do
+      assert MDEx.Document.fragment?(callout)
+      assert MDEx.Document.fragment?(%MDEx.CommentInline{})
+    end
+
+    test "an inline comment enumerates as itself" do
+      assert Enum.to_list(%MDEx.CommentInline{literal: "hidden"}) == [%MDEx.CommentInline{literal: "hidden"}]
+    end
+
+    test "survive a JSON round trip", %{document: document, decoded: decoded} do
+      assert decoded.nodes == document.nodes
+    end
+
+    test "write the fold of a callout and the embed of a wiki-link to XML", %{decoded: decoded} do
+      assert MDEx.to_xml!(decoded) =~ ~s(fold="collapsed")
+      assert MDEx.to_xml!(decoded) =~ ~s(embed="true")
+    end
+
+    test "write an embedded wiki-link to Markdown", %{decoded: decoded} do
+      assert MDEx.to_markdown!(decoded) =~ "![[page|label]]"
+    end
+
+    test "write a callout to Markdown with its type, metadata and fold", %{callout: callout} do
+      assert MDEx.to_markdown!(%MDEx.Document{nodes: [callout]}, @obsidian_options) =~ "> [!custom|meta]- **Title**"
+    end
+
+    test "render the fold and title of a callout to HTML and drop comments" do
+      html = MDEx.to_html!(@obsidian_markdown, @obsidian_options)
+
+      assert html =~ ~s(data-callout-fold="collapsed")
+      assert html =~ "<strong>Title</strong>"
+      refute html =~ "hidden"
+      refute html =~ "block comment"
+    end
+
+    test "render to the HTML of their Markdown from a parsed or a JSON-decoded document", %{document: document, decoded: decoded} do
+      html = MDEx.to_html!(@obsidian_markdown, @obsidian_options)
+
+      assert MDEx.to_html!(document) == html
+      assert MDEx.to_html!(decoded) == html
+    end
+
+    test "wikilinks_ignore_embeds leaves an embedded wiki-link as text" do
+      assert MDEx.to_html!("![[page]] [[page]]", extension: [wikilinks_title_after_pipe: true, wikilinks_ignore_embeds: true]) ==
+               ~s(<p>![[page]] <a href="page" data-wikilink="true">page</a></p>)
+    end
   end
 
   @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
@@ -222,64 +303,112 @@ defmodule MDEx.ParserTest do
     end
   end
 
-  test "grid tables, math blocks, and block IDs survive parsing, JSON, traversal, and rendering" do
-    markdown = "+-----+-----+\n| a   | *b* |\n+:====+====:+\n| c   | 中  |\n+-----+-----+\n\n$$\nx^2\n$$\n\nPara ^blk\n"
-    options = [extension: [grid_table: true, math_dollars: true, math_dollars_block: true, ofm_block_ids: true], render: [grid_table_widths: true]]
-    document = MDEx.parse_document!(markdown, options)
+  @grid_markdown "+-----+-----+\n| a   | *b* |\n+:====+====:+\n| c   | 中  |\n+-----+-----+\n\n$$\nx^2\n$$\n\nPara ^blk\n"
+  @grid_options [extension: [grid_table: true, math_dollars: true, math_dollars_block: true, ofm_block_ids: true], render: [grid_table_widths: true]]
 
-    assert [
-             %MDEx.GridTable{
-               columns: [
-                 %MDEx.GridTableColumn{alignment: :left, width: 5},
-                 %MDEx.GridTableColumn{alignment: :right, width: 5}
-               ]
-             } = table,
-             %MDEx.MathBlock{literal: "x^2\n", closed: true},
-             %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Para "}, %MDEx.BlockId{name: "blk"}]}
-           ] = document.nodes
+  describe "grid tables, math blocks and block IDs" do
+    setup do
+      document = MDEx.parse_document!(@grid_markdown, @grid_options)
+      [table | _] = document.nodes
+      %{document: document, table: table, decoded: MDEx.parse_document!({:json, MDEx.to_json!(document)}, @grid_options)}
+    end
 
-    assert [
-             %MDEx.GridTableRow{section: :head},
-             %MDEx.GridTableRow{section: :body, nodes: [_, %MDEx.GridTableCell{column: 1, colspan: 1, rowspan: 1}]}
-           ] =
-             table.nodes
+    test "parse into their nodes, with grid table columns, sections and cells", %{document: document} do
+      assert [
+               %MDEx.GridTable{
+                 columns: [
+                   %MDEx.GridTableColumn{alignment: :left, width: 5},
+                   %MDEx.GridTableColumn{alignment: :right, width: 5}
+                 ]
+               } = table,
+               %MDEx.MathBlock{literal: "x^2\n", closed: true},
+               %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "Para "}, %MDEx.BlockId{name: "blk"}]}
+             ] = document.nodes
 
-    assert Enum.any?(table, &match?(%MDEx.Emph{}, &1))
-    assert MDEx.Document.fragment?(table)
-    assert Enum.to_list(%MDEx.BlockId{name: "blk"}) == [%MDEx.BlockId{name: "blk"}]
+      assert [
+               %MDEx.GridTableRow{section: :head},
+               %MDEx.GridTableRow{section: :body, nodes: [_, %MDEx.GridTableCell{column: 1, colspan: 1, rowspan: 1}]}
+             ] =
+               table.nodes
+    end
 
-    decoded = MDEx.parse_document!({:json, MDEx.to_json!(document)}, options)
-    assert decoded.nodes == document.nodes
-    assert MDEx.to_xml!(decoded) =~ ~s(<grid_table alignments="left right" widths="5 5">)
-    assert MDEx.to_markdown!(decoded) == String.trim_trailing(markdown)
+    test "a grid table enumerates the nodes in its cells", %{table: table} do
+      assert Enum.any?(table, &match?(%MDEx.Emph{}, &1))
+    end
 
-    html = MDEx.to_html!(markdown, options)
-    assert html =~ ~s(<col style="width:50%" />)
-    assert html =~ ~s(<th align="right"><em>b</em></th>)
-    assert html =~ ~s(<div data-math-style="display">\nx^2\n</div>)
-    assert html =~ ~s(<p id="^blk">Para </p>)
-    assert MDEx.to_html!(document) == html
-    assert MDEx.to_html!(decoded) == html
+    test "a grid table is a fragment", %{table: table} do
+      assert MDEx.Document.fragment?(table)
+    end
+
+    test "a block ID enumerates as itself" do
+      assert Enum.to_list(%MDEx.BlockId{name: "blk"}) == [%MDEx.BlockId{name: "blk"}]
+    end
+
+    test "survive a JSON round trip", %{document: document, decoded: decoded} do
+      assert decoded.nodes == document.nodes
+    end
+
+    test "write grid table alignments and widths to XML", %{decoded: decoded} do
+      assert MDEx.to_xml!(decoded) =~ ~s(<grid_table alignments="left right" widths="5 5">)
+    end
+
+    test "write back the Markdown they were parsed from", %{decoded: decoded} do
+      assert MDEx.to_markdown!(decoded) == String.trim_trailing(@grid_markdown)
+    end
+
+    test "render grid table widths and alignments, display math and block IDs to HTML" do
+      html = MDEx.to_html!(@grid_markdown, @grid_options)
+
+      assert html =~ ~s(<col style="width:50%" />)
+      assert html =~ ~s(<th align="right"><em>b</em></th>)
+      assert html =~ ~s(<div data-math-style="display">\nx^2\n</div>)
+      assert html =~ ~s(<p id="^blk">Para </p>)
+    end
+
+    test "render to the HTML of their Markdown from a parsed or a JSON-decoded document", %{document: document, decoded: decoded} do
+      html = MDEx.to_html!(@grid_markdown, @grid_options)
+
+      assert MDEx.to_html!(document) == html
+      assert MDEx.to_html!(decoded) == html
+    end
   end
 
-  test "link reference definitions survive parsing, JSON, and rendering" do
-    markdown = "[Foo  Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar] [a\\]b]\n"
-    options = [parse: [leave_link_reference_definitions: true]]
-    document = MDEx.parse_document!(markdown, options)
+  @link_reference_markdown "[Foo  Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar] [a\\]b]\n"
+  @link_reference_options [parse: [leave_link_reference_definitions: true]]
 
-    assert [
-             %MDEx.LinkReferenceDefinition{label: "Foo Bar", url: "/u", title: "T"},
-             %MDEx.BlockQuote{nodes: [%MDEx.LinkReferenceDefinition{label: "a\\]b", url: "/v", title: ""}]},
-             %MDEx.Paragraph{nodes: [%MDEx.Link{url: "/u", title: "T"}, _, %MDEx.Link{url: "/v", title: ""}]}
-           ] = document.nodes
+  describe "link reference definitions" do
+    setup do
+      document = MDEx.parse_document!(@link_reference_markdown, @link_reference_options)
+      %{document: document, decoded: MDEx.parse_document!({:json, MDEx.to_json!(document)}, @link_reference_options)}
+    end
 
-    assert [%MDEx.BlockQuote{nodes: []}, %MDEx.Paragraph{}] = MDEx.parse_document!(markdown).nodes
+    test "stay in the document with leave_link_reference_definitions", %{document: document} do
+      assert [
+               %MDEx.LinkReferenceDefinition{label: "Foo Bar", url: "/u", title: "T"},
+               %MDEx.BlockQuote{nodes: [%MDEx.LinkReferenceDefinition{label: "a\\]b", url: "/v", title: ""}]},
+               %MDEx.Paragraph{nodes: [%MDEx.Link{url: "/u", title: "T"}, _, %MDEx.Link{url: "/v", title: ""}]}
+             ] = document.nodes
+    end
 
-    decoded = MDEx.parse_document!({:json, MDEx.to_json!(document)}, options)
-    assert decoded.nodes == document.nodes
-    assert MDEx.to_xml!(decoded) =~ ~s(<link_reference_definition label="Foo Bar" destination="/u" title="T" />)
-    assert MDEx.to_markdown!(decoded) == "[Foo Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar](/u \"T\") [a\\]b](/v)"
-    assert MDEx.to_html!(document) == MDEx.to_html!(markdown)
+    test "leave the document without leave_link_reference_definitions" do
+      assert [%MDEx.BlockQuote{nodes: []}, %MDEx.Paragraph{}] = MDEx.parse_document!(@link_reference_markdown).nodes
+    end
+
+    test "survive a JSON round trip", %{document: document, decoded: decoded} do
+      assert decoded.nodes == document.nodes
+    end
+
+    test "write their label, destination and title to XML", %{decoded: decoded} do
+      assert MDEx.to_xml!(decoded) =~ ~s(<link_reference_definition label="Foo Bar" destination="/u" title="T" />)
+    end
+
+    test "write to Markdown next to the links they resolve", %{decoded: decoded} do
+      assert MDEx.to_markdown!(decoded) == "[Foo Bar]: /u \"T\"\n\n> [a\\]b]: /v\n\n[foo bar](/u \"T\") [a\\]b](/v)"
+    end
+
+    test "render nothing to HTML", %{document: document} do
+      assert MDEx.to_html!(document) == MDEx.to_html!(@link_reference_markdown)
+    end
   end
 
   test "render: [attributes: true] renders parsed attributes on headings and code blocks" do
