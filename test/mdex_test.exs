@@ -2064,6 +2064,43 @@ defmodule MDExTest do
       end
     end
   end
+
+  describe "sanitize lists that conflict after their merge" do
+    @conflict_message "invalid value for :sanitize option: `video` is in :tags and in :clean_content_tags; remove it from one of them"
+
+    setup do
+      document = MDEx.new(markdown: "<p>x</p><video>v</video>", render: [unsafe: true], sanitize: [add_clean_content_tags: ["video"]])
+      %{document: document, both: Document.put_sanitize_options(document, add_tags: ["video"])}
+    end
+
+    test "each converter returns the validation error", %{both: both} do
+      for converter <- [:to_html, :to_xml, :to_json, :to_delta, :to_markdown] do
+        assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = apply(MDEx, converter, [both])
+      end
+    end
+
+    test "to_html/2 returns the validation error for a sanitize call option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} =
+               MDEx.to_html(document, sanitize: [add_tags: ["video"]])
+    end
+
+    test "to_html/1 returns the validation error when a step adds the conflict", %{document: document} do
+      document = Document.append_steps(document, add_video: &Document.put_sanitize_options(&1, add_tags: ["video"]))
+
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_html(document)
+    end
+
+    test "to_html/1 returns the validation error for options set on the struct", %{document: document} do
+      sanitize = [add_clean_content_tags: ["video"], add_tags: ["video"]]
+
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} =
+               MDEx.to_html(%{document | options: Keyword.put(document.options, :sanitize, sanitize)})
+    end
+
+    test "to_html!/1 raises the validation error", %{both: both} do
+      assert_raise NimbleOptions.ValidationError, @conflict_message, fn -> MDEx.to_html!(both) end
+    end
+  end
 end
 
 defmodule MDExTest.SafeHTMLDoctest do

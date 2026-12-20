@@ -730,12 +730,12 @@ defmodule MDEx do
     with :ok <- keyword_options(options),
          {document, options} = Keyword.pop(options, :document, nil),
          {:ok, source} <- xml_source(document || markdown),
-         {:ok, document} <- put_call_options(MDEx.new(), options) do
-      parser = MDEx.ParserChoice.parser()
-
+         {:ok, document} <- put_call_options(MDEx.new(), options),
+         parser = MDEx.ParserChoice.parser(),
+         {:ok, rust_options} <- __rust_options__(document.options, parser) do
       source
       |> maybe_auto_close(document)
-      |> parser.to_xml(__rust_options__(document.options, parser))
+      |> parser.to_xml(rust_options)
     end
   end
 
@@ -1252,14 +1252,16 @@ defmodule MDEx do
 
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        apply(parser, markdown_converter, [markdown, __rust_options__(document.options, parser)])
+        with {:ok, rust_options} <- __rust_options__(document.options, parser) do
+          apply(parser, markdown_converter, [markdown, rust_options])
+        end
 
       :error ->
-        with {:ok, document} <- run_result(document) do
-          document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
-
+        with {:ok, document} <- run_result(document),
+             document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers]),
+             {:ok, rust_options} <- __rust_options__(document.options, parser) do
           parser
-          |> apply(converter, [document, __rust_options__(document.options, parser)])
+          |> apply(converter, [document, rust_options])
           |> document_result(document)
         end
     end
@@ -1459,20 +1461,20 @@ defmodule MDEx do
   end
 
   @doc false
-  @spec __rust_options__(keyword(), module()) :: MDEx.Parser.options()
+  @spec __rust_options__(keyword(), module()) :: {:ok, MDEx.Parser.options()} | {:error, NimbleOptions.ValidationError.t()}
   def __rust_options__(options, parser) do
     if options === default_document().options do
       case :persistent_term.get({__MODULE__, :document_rust_options, parser}, nil) do
         nil ->
           rust_options = Document.rust_options!(options, parser)
           :persistent_term.put({__MODULE__, :document_rust_options, parser}, rust_options)
-          rust_options
+          {:ok, rust_options}
 
         rust_options ->
-          rust_options
+          {:ok, rust_options}
       end
     else
-      Document.rust_options!(options, parser)
+      Document.rust_options(options, parser)
     end
   end
 
@@ -1682,7 +1684,7 @@ defmodule MDEx do
           document: document,
           parser: parser,
           auto_close: auto_close,
-          rust_options: __rust_options__(document.options, parser),
+          rust_options: stream_rust_options!(document.options, parser),
           source: "",
           utf8_suffix: "",
           ranges: [],
@@ -1698,6 +1700,14 @@ defmodule MDEx do
     # Stream.transform/5 provides lifecycle callbacks through an Enumerable
     # function. This no-op native transform keeps the public value a %Stream{}.
     |> Stream.map(& &1)
+  end
+
+  @spec stream_rust_options!(keyword(), module()) :: MDEx.Parser.options()
+  defp stream_rust_options!(options, parser) do
+    case __rust_options__(options, parser) do
+      {:ok, rust_options} -> rust_options
+      {:error, error} -> raise error
+    end
   end
 
   defp stream_chunk(chunk, state) when is_binary(chunk) do
