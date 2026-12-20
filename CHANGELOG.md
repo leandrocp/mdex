@@ -10,6 +10,7 @@
 ### Features
 
 - Check `sanitize:` with mdex_core rules in [\#563](https://github.com/leandrocp/mdex/pull/563)
+- Render the document map a parser returns in [\#543](https://github.com/leandrocp/mdex/pull/543)
 
 ### Bug Fixes
 
