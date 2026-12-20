@@ -214,7 +214,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "grid-markdown-decode-error"}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "mdex-options"}
     end
   end
 
