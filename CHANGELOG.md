@@ -6,6 +6,8 @@
 - Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
 - Call the parser through MDEx.Parser and add `MDEx.dangerous_url?/1` in [\#535](https://github.com/leandrocp/mdex/pull/535). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, and match on the `MDEx` exceptions instead of the `MDExNative` ones.
 - Accept `sanitize: :clean` and refuse sanitize options that ammonia cannot combine in [\#562](https://github.com/leandrocp/mdex/pull/562). To migrate, follow the error message.
+- Return bad options and sources as errors in [\#540](https://github.com/leandrocp/mdex/pull/540). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, and rescue `NimbleOptions.ValidationError` instead of `ArgumentError`.
+- Check options first and reject `escape: false` in `MDEx.safe_html/2` in [\#546](https://github.com/leandrocp/mdex/pull/546). To migrate, leave `escape:` out for the defaults.
 
 ### Features
 
@@ -14,6 +16,7 @@
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+- Check custom_converters before parsing in to_delta in [\#553](https://github.com/leandrocp/mdex/pull/553)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
