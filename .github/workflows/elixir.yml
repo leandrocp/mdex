@@ -25,6 +25,14 @@ jobs:
       rust-toolchain: stable
       pairs: '[{"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}]'
 
+  test_mdex_pure:
+    if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
+    uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
+    with:
+      env_vars: '{"MDEX_PARSER": "pure", "MDEX_NATIVE_BUILD": "1"}'
+      rust-toolchain: stable
+      pairs: '[{"name": "OTP 25.1, Elixir 1.16.0", "elixir": "1.16.0", "otp": "25.1"}, {"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}, {"name": "OTP 29, Elixir main", "elixir": "main-otp-29", "otp": "maint-29"}]'
+
   lint:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-lint.yml@main
