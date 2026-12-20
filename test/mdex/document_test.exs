@@ -1474,7 +1474,7 @@ defmodule MDEx.DocumentTest do
             render: [{:unsafe_, true}, :hardbreaks],
             syntax_highlight: true,
             syntax_highlight: [:html_inline],
-            sanitize: :default,
+            sanitize: :bogus,
             sanitize: [:default],
             budget: 1_000,
             budget: [parse_time: -1],
@@ -1586,6 +1586,40 @@ defmodule MDEx.DocumentTest do
       # As in a keyword list, the last value of a repeated key wins, except :unsafe, read first.
       assert options.render.escape == false
       assert options.render.unsafe == true
+    end
+  end
+
+  describe "put_sanitize_options with mdex_core's sanitize rules" do
+    test "stores a map of sanitize options as a keyword list" do
+      assert Document.put_sanitize_options(%Document{}, %{rm_tags: ["h1"]}).options[:sanitize] == [rm_tags: ["h1"]]
+    end
+
+    test "raises on an unknown sanitize option with keys_path [:sanitize]" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, nope: 1) end
+
+      assert {error.keys_path, error.key} == {[:sanitize], [:nope]}
+    end
+
+    test "raises on a struct with a message that names only its module" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.new(sanitize: %URI{}) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: a %URI{} struct"
+    end
+
+    test "raises on a list that is not a keyword list with mdex_core's message" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, [:a]) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: [:a]"
+    end
+
+    test "stores :default as :clean" do
+      assert Document.put_sanitize_options(%Document{}, :default).options[:sanitize] == :clean
+    end
+
+    test "new/1 stores sanitize: :default as :clean" do
+      assert MDEx.new(sanitize: :default).options[:sanitize] == :clean
     end
   end
 
