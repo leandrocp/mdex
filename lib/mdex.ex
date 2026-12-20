@@ -150,7 +150,7 @@ defmodule MDEx do
         "<h1>Hello</h1>"
 
   """
-  @type source :: markdown :: String.t() | Document.t() | MDEx.Parser.document()
+  @type source :: markdown :: String.t() | Document.t() | MDEx.Root.t()
 
   @deprecated "Use `MDEx.Document.default_extension_options/0` instead"
   def default_extension_options, do: Document.default_extension_options()
@@ -413,7 +413,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown, `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to HTML.
 
   > #### Phoenix Components Not Supported in to_html {: .warning}
@@ -449,7 +449,7 @@ defmodule MDEx do
       iex> MDEx.to_html(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "MDEx"}]})
       {:ok, "<p>MDEx</p>"}
 
-  So is the map with `:nodes` and `:sourcepos` that a parser's `c:MDEx.Parser.parse_document/2` returns.
+  So is the `t:MDEx.Root.t/0` map that a parser's `c:MDEx.Parser.parse_document/2` returns.
   MDEx reads only those two keys:
 
       iex> MDEx.to_html(%{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "MDEx"}], level: 1}], sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 6}}})
@@ -676,7 +676,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown, `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to XML.
 
   ## Examples
@@ -778,7 +778,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown, `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to JSON.
 
   ## Examples
@@ -858,7 +858,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown, `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to Quill Delta format.
 
   Quill Delta is a JSON-based format that represents documents as a sequence
@@ -1040,7 +1040,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown, `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to Slack mrkdwn format.
 
   Slack uses its own Markdown dialect named mrkdwn that differs from CommonMark
@@ -1119,7 +1119,7 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert `MDEx.Document`, or the map with `:nodes` and `:sourcepos` that a parser's
+  Convert `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to Markdown using default options.
 
   ## Example
@@ -1128,7 +1128,7 @@ defmodule MDEx do
       {:ok, "### Hello"}
 
   """
-  @spec to_markdown(Document.t() | MDEx.Parser.document(), MDEx.Document.options()) ::
+  @spec to_markdown(Document.t() | MDEx.Root.t(), MDEx.Document.options()) ::
           {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
   def to_markdown(document, options \\ [])
 
@@ -1143,7 +1143,7 @@ defmodule MDEx do
   @doc """
   Same as `to_markdown/2` but raises `MDEx.DecodeError` if the conversion fails.
   """
-  @spec to_markdown!(Document.t() | MDEx.Parser.document(), MDEx.Document.options()) :: String.t()
+  @spec to_markdown!(Document.t() | MDEx.Root.t(), MDEx.Document.options()) :: String.t()
   def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md

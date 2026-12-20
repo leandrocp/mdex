@@ -206,7 +206,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, github: "leandrocp/mdex_core"}
+      {:mdex_core, github: "leandrocp/mdex_core", branch: "root-type"}
     end
   end
 
@@ -214,7 +214,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "mdex-sanitize", only: [:dev, :test]}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "root-type", only: [:dev, :test]}
     end
   end
 
