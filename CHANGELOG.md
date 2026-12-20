@@ -22,6 +22,8 @@
 - `MDEx.to_html/2`, `MDEx.to_xml/2` and `MDEx.to_markdown/2` return `MDEx.DecodeError` for a hand-built document that stopped mdex_native with `ErlangError`, such as a `MDEx.TableCell` outside a `MDEx.TableRow` of a `MDEx.Table` in HTML, a `MDEx.ListItem` outside a `MDEx.List` in Markdown, or `:nodes` that is an improper list. A hand-built `MDEx.Table` with fewer `alignments` than cells in a row, or a `MDEx.GridTable` with fewer `columns` than its cells read, renders to HTML, and the table also to XML, with no alignment for a missing entry.
 - `MDEx.to_markdown/2` with `extension: [grid_table: true]` returns `MDEx.DecodeError` for a hand-built `MDEx.GridTable` whose cells comrak cannot lay out: a cell with `colspan: 0` or `rowspan: 0`, a cell past the last of its `columns` or its rows, or an aligned column that starts where the cells on the table's alignment line end.
 
+- With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
 ### Breaking Changes
