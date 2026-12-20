@@ -2748,10 +2748,8 @@ defimpl Inspect, for: MDEx.Document do
               field != :__exception__,
               do: map
 
-        # credo:disable-for-lines:12 Credo.Check.Refactor.Apply
-        # `apply/3` is what keeps this compiling against the Elixir versions
-        # that export only one of these two private Inspect helpers.
-        if function_exported?(Inspect.Map, :inspect, 4) do
+        # credo:disable-for-lines:10 Credo.Check.Refactor.Apply
+        if Code.ensure_loaded?(Inspect.Map) and function_exported?(Inspect.Map, :inspect, 4) do
           apply(Inspect.Map, :inspect, [document, inspect(document.__struct__), infos, opts])
         else
           apply(Inspect.Map, :inspect_as_struct, [
