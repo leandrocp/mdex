@@ -15,6 +15,18 @@ unless :sanitize in ExUnit.configuration()[:exclude] do
       end
     end
 
+    defmodule CleanSigil do
+      use MDEx, render: [unsafe: true], sanitize: :clean
+
+      def to_html do
+        ~MD|<span class="y" style="color: red">s</span> <script>attack()</script>|HTML
+      end
+    end
+
+    test "use MDEx with sanitize: :clean applies ammonia's own allowlists to the ~MD sigil" do
+      assert CleanSigil.to_html() == "<p><span>s</span> </p>"
+    end
+
     test "use MDEx options apply to the ~MD sigil" do
       html = ConfiguredSigil.to_html()
 
