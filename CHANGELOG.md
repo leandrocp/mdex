@@ -15,6 +15,7 @@
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
 - Return DecodeError from to_json and to_slack for nodes that are not a list of nodes in [\#549](https://github.com/leandrocp/mdex/pull/549)
+- Return DecodeError for node fields of the wrong type in to_json and to_slack in [\#552](https://github.com/leandrocp/mdex/pull/552)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
