@@ -988,8 +988,8 @@ defmodule MDEx.Document do
       """
     ],
     sanitize: [
-      type: {:or, [{:keyword_list, @sanitize_options_schema}, nil, {:in, [false]}]},
-      type_spec: quote(do: sanitize_options() | nil | false),
+      type: {:or, [{:keyword_list, @sanitize_options_schema}, nil, {:in, [false, :clean]}]},
+      type_spec: quote(do: sanitize_options() | :clean | nil | false),
       default: nil,
       doc: """
       Cleans HTML using [ammonia](https://crates.io/crates/ammonia) after rendering.
@@ -1011,6 +1011,10 @@ defmodule MDEx.Document do
       `:tag_attributes`, so the allowlist decides which classes are kept.
 
       To allow a `rel` attribute, also pass `link_rel: nil`.
+
+      Set it to `:clean` for ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`,
+      which keep no `class` or `style` on `code`, `div`, `pre` and `span`. `MDEx.Document.put_sanitize_options/2`
+      with a keyword list on a `:clean` document merges the list over those options.
 
       Set it to `nil` or `false` to disable it.
 
@@ -1671,7 +1675,7 @@ defmodule MDEx.Document do
       ["MyComponent"]
 
   """
-  @spec put_sanitize_options(t(), sanitize_options() | nil | false) :: t()
+  @spec put_sanitize_options(t(), sanitize_options() | :clean | nil | false) :: t()
   def put_sanitize_options(%MDEx.Document{} = document, nil = _options) do
     %{
       document
@@ -1685,7 +1689,6 @@ defmodule MDEx.Document do
   def put_sanitize_options(%MDEx.Document{} = document, options) when is_list(options) do
     validate_keyword_list!(options, :sanitize)
     # Only the given keys are stored, so later calls merge into earlier ones.
-    # Defaults are filled in by adapt_sanitize_options/1.
     validate_sanitize_options!(options)
 
     %{
@@ -1693,9 +1696,15 @@ defmodule MDEx.Document do
       | options:
           update_in(document.options, [:sanitize], fn
             nil -> options
+            :clean when options == [] -> :clean
+            :clean -> Keyword.merge(MDEx.Options.clean_sanitize_options(), options)
             sanitize -> Keyword.merge(sanitize, options)
           end)
     }
+  end
+
+  def put_sanitize_options(%MDEx.Document{} = document, :clean) do
+    %{document | options: Keyword.put(document.options, :sanitize, :clean)}
   end
 
   def put_sanitize_options(%MDEx.Document{} = document, true = _options) do
@@ -1899,9 +1908,11 @@ defmodule MDEx.Document do
   """
   @spec get_sanitize_option(t(), atom(), term()) :: term()
   def get_sanitize_option(%MDEx.Document{} = document, key, default \\ nil) when is_atom(key) do
-    document
-    |> get_option(:sanitize, [])
-    |> Keyword.get(key, default)
+    case get_option(document, :sanitize, []) do
+      nil -> default
+      :clean -> Keyword.get(MDEx.Options.clean_sanitize_options(), key, default)
+      sanitize -> Keyword.get(sanitize, key, default)
+    end
   end
 
   @doc """
@@ -2561,7 +2572,7 @@ defmodule MDEx.Document do
         parse: [{:relaxed_autolinks, true} | parse_options(Keyword.get(options, :parse, []))],
         render: render_options(Keyword.get(options, :render, [])),
         syntax_highlight: syntax_highlight_options(options[:syntax_highlight]),
-        sanitize: adapt_sanitize_options(options[:sanitize]),
+        sanitize: options[:sanitize],
         budget: options[:budget]
       )
 
@@ -2633,102 +2644,6 @@ defmodule MDEx.Document do
 
   defp render_options(render) do
     if Keyword.has_key?(render, :unsafe), do: render ++ [unsafe: Keyword.fetch!(render, :unsafe)], else: render
-  end
-
-  @doc false
-  def adapt_sanitize_options(nil = _options), do: nil
-
-  # The default allowlists are the common case and always adapt to the same map.
-  def adapt_sanitize_options(options) when options === @default_sanitize_options do
-    case :persistent_term.get({__MODULE__, :default_sanitize}, nil) do
-      nil ->
-        adapted = adapt_custom_sanitize_options(options)
-        :persistent_term.put({__MODULE__, :default_sanitize}, adapted)
-        adapted
-
-      adapted ->
-        adapted
-    end
-  end
-
-  def adapt_sanitize_options(options), do: adapt_custom_sanitize_options(options)
-
-  defp adapt_custom_sanitize_options(options) do
-    defaults = sanitize_defaults(options)
-    options = if options === defaults, do: options, else: Keyword.merge(defaults, options)
-
-    {:custom,
-     %{
-       link_rel: options[:link_rel],
-       tags: %{
-         set: options[:tags],
-         add: options[:add_tags],
-         rm: options[:rm_tags]
-       },
-       clean_content_tags: %{
-         set: options[:clean_content_tags],
-         add: options[:add_clean_content_tags],
-         rm: options[:rm_clean_content_tags]
-       },
-       tag_attributes: %{
-         set: options[:tag_attributes],
-         add: options[:add_tag_attributes],
-         rm: options[:rm_tag_attributes]
-       },
-       tag_attribute_values: %{
-         set: options[:tag_attribute_values],
-         add: options[:add_tag_attribute_values],
-         rm: options[:rm_tag_attribute_values]
-       },
-       set_tag_attribute_values: %{
-         set: options[:set_tag_attribute_values],
-         add: options[:set_tag_attribute_value],
-         rm: options[:rm_set_tag_attribute_value]
-       },
-       generic_attribute_prefixes: %{
-         set: options[:generic_attribute_prefixes],
-         add: options[:add_generic_attribute_prefixes],
-         rm: options[:rm_generic_attribute_prefixes]
-       },
-       generic_attributes: %{
-         set: options[:generic_attributes],
-         add: options[:add_generic_attributes],
-         rm: options[:rm_generic_attributes]
-       },
-       url_schemes: %{
-         set: options[:url_schemes],
-         add: options[:add_url_schemes],
-         rm: options[:rm_url_schemes]
-       },
-       url_relative: options[:url_relative],
-       allowed_classes: %{
-         set: options[:allowed_classes],
-         add: options[:add_allowed_classes],
-         rm: options[:rm_allowed_classes]
-       },
-       strip_comments: options[:strip_comments],
-       filter_style_properties: options[:filter_style_properties],
-       id_prefix: options[:id_prefix]
-     }}
-  end
-
-  # ammonia panics when a tag in `allowed_classes` also allows `class`. Unlike
-  # ammonia's own defaults, ours allow `class` on a few tags, so drop it from
-  # the tags given `allowed_classes` and let the allowlist decide.
-  defp sanitize_defaults(options) do
-    class_tags = Map.keys(options[:allowed_classes] || %{}) ++ Map.keys(options[:add_allowed_classes] || %{})
-    sanitize_defaults_without_class(class_tags)
-  end
-
-  defp sanitize_defaults_without_class([]), do: @default_sanitize_options
-
-  defp sanitize_defaults_without_class(class_tags) do
-    tag_attributes =
-      Map.new(@default_sanitize_options[:tag_attributes], fn {tag, attributes} ->
-        if tag in class_tags, do: {tag, List.delete(attributes, "class")}, else: {tag, attributes}
-      end)
-
-    Keyword.put(@default_sanitize_options, :tag_attributes, tag_attributes)
   end
 
   @doc """
