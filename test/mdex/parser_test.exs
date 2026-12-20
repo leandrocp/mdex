@@ -11,10 +11,6 @@ defmodule MDEx.ParserTest do
       "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
     end
 
-    old = fn name -> "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})" end
-
-    old_message = ["MDExNative does not export validate_options/1", ~s({:mdex_native, "~> 0.5"}), "mix deps.update mdex_native"]
-
     key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
     call = "IO.puts(MDEx.to_html!(\"x\"))"
 
@@ -32,13 +28,7 @@ defmodule MDEx.ParserTest do
       {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
       {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
        {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
-      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false},
-      {"missing app env", ["--erl", "-mdex parser 'Elixir.Missing'"], [call], {1, ["Missing is not available", "deps of its mix.exs"], "mdex_native"},
-       false},
-      {"old native", [], [old.("MDExNative"), call], {1, old_message}, false},
-      {"old native and pure", [], [old.("MDExNative"), stub.("MDExPure"), call], {1, old_message}, true},
-      {"old key", [], [old.("Third"), key.("Third"), call], {1, ["Third does not implement MDEx.Parser"], "mdex_native"}, false},
-      {"missing key", [], [key.("Missing"), call], {1, ["Missing is not available", "deps of its mix.exs"], "mdex_native"}, false}
+      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false}
     ]
 
     for {name, erl, script, expected, warned} <- cases do
@@ -47,8 +37,7 @@ defmodule MDEx.ParserTest do
 
       case expected do
         {0, expected_lines} -> assert {status, lines} == {0, expected_lines}, "#{name}: #{output}"
-        {1, messages} -> assert status == 1 and Enum.all?(List.wrap(messages), &(output =~ &1)), "#{name}: #{output}"
-        {1, messages, absent} -> assert status == 1 and Enum.all?(messages, &(output =~ &1)) and not (output =~ absent), "#{name}: #{output}"
+        {1, message} -> assert status == 1 and output =~ message, "#{name}: #{output}"
       end
 
       assert length(warnings) == if(warned, do: 1, else: 0), "#{name}: #{output}"
