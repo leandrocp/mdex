@@ -1888,11 +1888,11 @@ defmodule MDEx.DocumentTest do
                Enum.find(types, fn {_kind, {name, _, _}} -> name == :md_node end)
 
       Enum.each(node_types, fn
+        {:remote_type, _, [{:atom, _, MDEx.Root}, {:atom, _, :t}, []]} ->
+          :ok
+
         {:remote_type, _, [{:atom, _, module}, {:atom, _, :t}, []]} ->
           assert Document.fragment?(struct!(module)), "#{inspect(module)} must be a fragment"
-
-        {:user_type, _, :document, []} ->
-          :ok
       end)
     end
 
