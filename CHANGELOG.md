@@ -15,6 +15,7 @@
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
 - Return DecodeError for hand-built documents that stopped mdex_native in [\#558](https://github.com/leandrocp/mdex/pull/558)
+- Return DecodeError for grid tables that comrak cannot lay out in to_markdown in [\#559](https://github.com/leandrocp/mdex/pull/559)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
