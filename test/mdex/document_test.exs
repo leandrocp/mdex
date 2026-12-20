@@ -1599,6 +1599,28 @@ defmodule MDEx.DocumentTest do
     end
   end
 
+  describe "get_sanitize_option without sanitize options" do
+    test "returns the default" do
+      assert Document.get_sanitize_option(MDEx.new(), :link_rel, :none) == :none
+    end
+  end
+
+  describe "get_sanitize_option on a :clean document" do
+    test "reads a key from MDEx.Options.clean_sanitize_options/0" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :filter_style_properties, :none) == nil
+    end
+
+    test "returns the default for a key that MDEx.Options.clean_sanitize_options/0 leaves out" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :add_tags, :none) == :none
+    end
+  end
+
+  describe "sanitize_enabled? on a :clean document" do
+    test "is true" do
+      assert Document.sanitize_enabled?(%Document{options: [sanitize: :clean]})
+    end
+  end
+
   describe "put_sanitize_options" do
     test "validates the given options" do
       assert_raise NimbleOptions.ValidationError, ~r/:rm_tags option/, fn ->
@@ -1607,6 +1629,31 @@ defmodule MDEx.DocumentTest do
 
       assert Document.put_sanitize_options(%Document{}, Document.default_sanitize_options()).options[:sanitize] ==
                Document.default_sanitize_options()
+    end
+
+    test ":clean replaces a stored keyword list" do
+      document = %Document{} |> Document.put_sanitize_options(rm_tags: ["em"]) |> Document.put_sanitize_options(:clean)
+
+      assert document.options[:sanitize] == :clean
+    end
+
+    test "an empty keyword list keeps :clean" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, [])
+
+      assert document.options[:sanitize] == :clean
+    end
+
+    test "a keyword list on a :clean document merges over MDEx.Options.clean_sanitize_options/0" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, add_tags: ["video"])
+
+      assert document.options[:sanitize] == Keyword.merge(MDEx.Options.clean_sanitize_options(), add_tags: ["video"])
+    end
+
+    @tag :sanitize
+    test "a list on a :clean document keeps :clean's allowlists" do
+      assert MDEx.new(markdown: ~s|<span class="y">s</span> <video>v</video>|, render: [unsafe: true], sanitize: :clean)
+             |> Document.put_sanitize_options(add_tags: ["video"])
+             |> MDEx.to_html() == {:ok, "<p><span>s</span> <video>v</video></p>"}
     end
 
     test "can disable" do
@@ -1632,29 +1679,30 @@ defmodule MDEx.DocumentTest do
     test "converts partial options on top of the defaults" do
       defaults = Document.default_sanitize_options()
 
-      assert {:custom, sanitize} = Document.rust_options!(sanitize: [rm_tags: ["em"]]).sanitize
+      sanitize = Document.rust_options!(sanitize: [rm_tags: ["em"]]).sanitize
       assert sanitize.link_rel == "noopener noreferrer"
-      assert sanitize.tags == %{set: defaults[:tags], add: [], rm: ["em"]}
-      assert sanitize.tag_attributes.set == defaults[:tag_attributes]
+      assert {sanitize.tags, sanitize.add_tags, sanitize.rm_tags} == {defaults[:tags], [], ["em"]}
+      assert sanitize.tag_attributes == defaults[:tag_attributes]
     end
 
     test "keeps an explicit nil over the default" do
-      assert {:custom, %{link_rel: nil}} = Document.rust_options!(sanitize: [link_rel: nil]).sanitize
+      assert %{link_rel: nil} = Document.rust_options!(sanitize: [link_rel: nil]).sanitize
     end
 
     test "drops the default class attribute from tags with allowed classes" do
-      assert {:custom, sanitize} = Document.rust_options!(sanitize: [add_allowed_classes: %{"code" => ["language-elixir"]}]).sanitize
-      assert sanitize.tag_attributes.set["code"] == ["style", "translate", "tabindex"]
-      assert sanitize.tag_attributes.set["span"] == ["class", "style", "data-line"]
+      sanitize = Document.rust_options!(sanitize: [add_allowed_classes: %{"code" => ["language-elixir"]}]).sanitize
+      assert sanitize.tag_attributes["code"] == ["style", "translate", "tabindex"]
+      assert sanitize.tag_attributes["span"] == ["class", "style", "data-line"]
     end
 
-    test "keeps given tag attributes next to allowed classes" do
-      tag_attributes = %{"code" => ["class"]}
+    test "refuses given tag attributes that allow class next to allowed classes" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          Document.rust_options!(sanitize: [tag_attributes: %{"code" => ["class"]}, allowed_classes: %{"code" => []}])
+        end
 
-      assert {:custom, sanitize} =
-               Document.rust_options!(sanitize: [tag_attributes: tag_attributes, allowed_classes: %{"code" => []}]).sanitize
-
-      assert sanitize.tag_attributes.set == tag_attributes
+      assert {error.keys_path, error.key} == {[], :sanitize}
+      assert Exception.message(error) =~ "remove `class` from :tag_attributes for `code`"
     end
 
     @tag :sanitize
