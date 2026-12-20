@@ -1589,6 +1589,12 @@ defmodule MDEx.DocumentTest do
     end
   end
 
+  describe "get_sanitize_option without sanitize options" do
+    test "returns the default" do
+      assert Document.get_sanitize_option(MDEx.new(), :link_rel, :none) == :none
+    end
+  end
+
   describe "get_sanitize_option on a :clean document" do
     test "reads a key from MDEx.Options.clean_sanitize_options/0" do
       assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :filter_style_properties, :none) == nil

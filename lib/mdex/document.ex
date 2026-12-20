@@ -1865,6 +1865,7 @@ defmodule MDEx.Document do
   @spec get_sanitize_option(t(), atom(), term()) :: term()
   def get_sanitize_option(%MDEx.Document{} = document, key, default \\ nil) when is_atom(key) do
     case get_option(document, :sanitize, []) do
+      nil -> default
       :clean -> Keyword.get(MDEx.Options.clean_sanitize_options(), key, default)
       sanitize -> Keyword.get(sanitize, key, default)
     end
