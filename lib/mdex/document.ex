@@ -1888,7 +1888,7 @@ defmodule MDEx.Document do
       [%MDEx.Heading{nodes: [%MDEx.Text{literal: "Intro"}], level: 1, setext: false}]
 
   """
-  @spec run(t()) :: t()
+  @spec run(t()) :: t() | {t(), Exception.t()}
   def run(%MDEx.Document{} = document) do
     document
     |> process_buffer()
