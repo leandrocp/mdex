@@ -11,6 +11,19 @@ defmodule MDEx.ParserTest do
       "defmodule #{name}, do: (def validate_options(_), do: {:ok, %{parser: #{name}}}; def to_html(_, %{parser: p}), do: {:ok, \"#{name}/\#{inspect(p)}\"})"
     end
 
+    old = fn name -> "defmodule #{name}, do: (def to_html(_, _), do: {:ok, \"old\"})" end
+
+    guarded =
+      "try do\n  MDEx.to_html!(\"x\")\nrescue\n  e -> IO.puts(Exception.message(e))\nend\nIO.inspect(:persistent_term.get({MDEx.ParserChoice, :installed}, :none))"
+
+    old_native = [
+      "MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.",
+      "MDEx 0.16 needs mdex_native 0.5.0 or later. Set it in your deps:",
+      ~s(    {:mdex_native, "~> 0.5"}),
+      "and run `mix deps.update mdex_native`.",
+      ":none"
+    ]
+
     key = fn parser -> "Application.put_env(:mdex, :parser, #{parser})" end
     call = "IO.puts(MDEx.to_html!(\"x\"))"
 
@@ -28,7 +41,9 @@ defmodule MDEx.ParserTest do
       {"key change", [], third ++ [key.("Third"), call, key.("Other"), call], {0, ["Third/Third", "Other/Other"]}, false},
       {"key after detection", [], third ++ [call, key.("Third"), call, "Application.delete_env(:mdex, :parser)", call],
        {0, ["MDExNative/MDExNative", "Third/Third", "MDExNative/MDExNative"]}, true},
-      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false}
+      {"app env", ["--erl", "-mdex parser 'Elixir.Third'"], third ++ [call], {0, ["Third/Third"]}, false},
+      {"old native", [], [old.("MDExNative"), guarded], {0, old_native}, false},
+      {"old native and pure", [], [old.("MDExNative"), stub.("MDExPure"), guarded], {0, old_native}, true}
     ]
 
     for {name, erl, script, expected, warned} <- cases do
