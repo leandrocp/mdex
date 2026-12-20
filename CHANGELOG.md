@@ -12,9 +12,13 @@
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
 - `MDEx.safe_html/2` raises `NimbleOptions.ValidationError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
 
+- `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
+- `sanitize:` options that ammonia cannot combine raise `NimbleOptions.ValidationError` with `key: :sanitize`. Most of them stopped the NIF with `ErlangError` (`:nif_panicked`): `class` allowed by `:tag_attributes` or `:generic_attributes` on a tag that `:allowed_classes` filters, `rel` allowed by `:generic_attributes` while `:link_rel` sets it, and the other conflicts that ammonia asserts. A `rel` that `:set_tag_attribute_value` sets on `a` while `:link_rel` sets it, such as `set_tag_attribute_value: %{"a" => %{"rel" => "x"}}`, rendered two `rel` attributes. To migrate, follow the error message.
+
 ### Features
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+- `sanitize: :clean` uses ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`, in `MDEx.to_html/2`, `MDEx.safe_html/2`, `MDEx.new/1`, `use MDEx` and `MDEx.Document.put_sanitize_options/2`. A keyword list given to `put_sanitize_options/2` on a `:clean` document merges over those options.
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
