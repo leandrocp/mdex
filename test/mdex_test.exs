@@ -2074,7 +2074,7 @@ defmodule MDExTest do
     end
 
     test "each converter returns the validation error", %{both: both} do
-      for converter <- [:to_html, :to_xml, :to_json, :to_delta, :to_markdown] do
+      for converter <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
         assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = apply(MDEx, converter, [both])
       end
     end
@@ -2095,6 +2095,10 @@ defmodule MDExTest do
 
       assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} =
                MDEx.to_html(%{document | options: Keyword.put(document.options, :sanitize, sanitize)})
+    end
+
+    test "Document.run/1 halts with the validation error", %{both: both} do
+      assert {%Document{halted: true}, %NimbleOptions.ValidationError{message: @conflict_message}} = Document.run(both)
     end
 
     test "to_html!/1 raises the validation error", %{both: both} do
