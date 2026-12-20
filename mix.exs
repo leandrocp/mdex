@@ -206,7 +206,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, github: "leandrocp/mdex_core", branch: "fragment-type"}
+      {:mdex_core, github: "leandrocp/mdex_core"}
     end
   end
 
