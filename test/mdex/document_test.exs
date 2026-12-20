@@ -1474,7 +1474,7 @@ defmodule MDEx.DocumentTest do
             render: [{:unsafe_, true}, :hardbreaks],
             syntax_highlight: true,
             syntax_highlight: [:html_inline],
-            sanitize: :default,
+            sanitize: :bogus,
             sanitize: [:default],
             budget: 1_000,
             budget: [parse_time: -1],
@@ -1605,6 +1605,21 @@ defmodule MDEx.DocumentTest do
 
       assert Exception.message(error) ==
                "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: a %URI{} struct"
+    end
+
+    test "raises on a list that is not a keyword list with mdex_core's message" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, [:a]) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: [:a]"
+    end
+
+    test "stores :default as :clean" do
+      assert Document.put_sanitize_options(%Document{}, :default).options[:sanitize] == :clean
+    end
+
+    test "new/1 stores sanitize: :default as :clean" do
+      assert MDEx.new(sanitize: :default).options[:sanitize] == :clean
     end
   end
 

@@ -124,7 +124,7 @@ defmodule MDExTest do
 
     test "sanitize with invalid value" do
       assert_raise NimbleOptions.ValidationError, ~r/:sanitize option/, fn ->
-        MDEx.to_html!("# test", sanitize: :default)
+        MDEx.to_html!("# test", sanitize: :bogus)
       end
     end
 
@@ -1098,6 +1098,18 @@ defmodule MDExTest do
     test "new/1 with sanitize: :clean renders what to_html/2 with sanitize: :clean renders" do
       assert MDEx.new(markdown: @clean_html, render: [unsafe: true], sanitize: :clean) |> MDEx.to_html!() ==
                MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean)
+    end
+
+    @tag :sanitize
+    test "to_html/2 with sanitize: :default renders what sanitize: :clean renders" do
+      assert MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :default) ==
+               MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean)
+    end
+
+    @tag :sanitize
+    test "safe_html/2 with sanitize: :default renders what sanitize: :clean renders" do
+      assert MDEx.safe_html(@clean_html, sanitize: :default, escape: [content: false]) ==
+               MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false])
     end
 
     @tag :sanitize

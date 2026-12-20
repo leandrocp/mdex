@@ -1457,7 +1457,6 @@ defmodule MDEx.Document do
   end
 
   def put_sanitize_options(%MDEx.Document{} = document, options) when is_list(options) do
-    validate_keyword_list!(options, :sanitize)
     # Only the given keys are stored, so later calls merge into earlier ones.
     validate_sanitize_options!(options)
 
@@ -1499,9 +1498,11 @@ defmodule MDEx.Document do
     put_sanitize_options(document, nil)
   end
 
-  def put_sanitize_options(%MDEx.Document{}, options) do
-    validate_sanitize_options!(options)
-    raise_invalid_option!(:sanitize, options)
+  def put_sanitize_options(%MDEx.Document{} = document, options) do
+    case MDEx.Options.validate_sanitize(options) do
+      {:ok, :clean} -> put_sanitize_options(document, :clean)
+      {:error, error} -> raise error
+    end
   end
 
   @doc """
