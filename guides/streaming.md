@@ -201,6 +201,19 @@ yourself. Subscription, buffering, timeouts, and cancellation belong to the
 source, which is why MDEx consumes a binary Stream rather than offering its own
 push API.
 
+## Errors
+
+`MDEx.stream/2` returns the Stream before it reads an option or a chunk, so each
+error raises when the Stream runs:
+
+- `NimbleOptions.ValidationError` for an invalid option.
+- `ArgumentError` for a chunk that is not a binary or not valid UTF-8.
+- The exception that a plugin step gives to `MDEx.Document.halt/2`.
+- An exception that a plugin step raises.
+
+A plugin step that calls `MDEx.Document.halt/1` stops the pipeline without an
+error, and the Stream emits the document with `halted: true`.
+
 ## Phoenix LiveView
 
 An MDEx id can be the id of a `Phoenix.LiveView.stream/4` entry. Configure the
