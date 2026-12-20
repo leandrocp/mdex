@@ -1967,8 +1967,10 @@ defmodule MDEx.Document do
 
     parser = MDEx.ParserChoice.parser()
 
-    case parser.parse_document(buffer, MDEx.__rust_options__(document.options, parser)) do
-      {:ok, %{nodes: nodes}} -> %{document | nodes: nodes, buffer: []}
+    with {:ok, rust_options} <- MDEx.__rust_options__(document.options, parser),
+         {:ok, %{nodes: nodes}} <- parser.parse_document(buffer, rust_options) do
+      %{document | nodes: nodes, buffer: []}
+    else
       {:error, error} -> halt(document, error)
     end
   end
@@ -1978,8 +1980,10 @@ defmodule MDEx.Document do
 
     parser = MDEx.ParserChoice.parser()
 
-    case parser.to_markdown(nodes_only, MDEx.__rust_options__(document.options, parser)) do
-      {:ok, markdown} -> {:ok, markdown <> trailing_line_endings(List.last(nodes_only.nodes))}
+    with {:ok, rust_options} <- MDEx.__rust_options__(document.options, parser),
+         {:ok, markdown} <- parser.to_markdown(nodes_only, rust_options) do
+      {:ok, markdown <> trailing_line_endings(List.last(nodes_only.nodes))}
+    else
       {:error, %MDEx.DecodeError{} = error} -> {:error, halt(nodes_only, %{error | document: document})}
       {:error, error} -> {:error, halt(nodes_only, error)}
     end
@@ -2429,20 +2433,23 @@ defmodule MDEx.Document do
   @doc false
   @spec rust_options!(Keyword.t(), module()) :: MDEx.Parser.options()
   def rust_options!(options, parser \\ MDEx.ParserChoice.parser()) do
-    validated =
-      parser.validate_options(
-        extension: [{:inline_code_attributes, true} | extension_options(Keyword.get(options, :extension, []))],
-        parse: [{:relaxed_autolinks, true} | parse_options(Keyword.get(options, :parse, []))],
-        render: render_options(Keyword.get(options, :render, [])),
-        syntax_highlight: syntax_highlight_options(options[:syntax_highlight]),
-        sanitize: options[:sanitize],
-        budget: options[:budget]
-      )
-
-    case validated do
+    case rust_options(options, parser) do
       {:ok, rust_options} -> rust_options
       {:error, error} -> raise error
     end
+  end
+
+  @doc false
+  @spec rust_options(Keyword.t(), module()) :: {:ok, MDEx.Parser.options()} | {:error, NimbleOptions.ValidationError.t()}
+  def rust_options(options, parser) do
+    parser.validate_options(
+      extension: [{:inline_code_attributes, true} | extension_options(Keyword.get(options, :extension, []))],
+      parse: [{:relaxed_autolinks, true} | parse_options(Keyword.get(options, :parse, []))],
+      render: render_options(Keyword.get(options, :render, [])),
+      syntax_highlight: syntax_highlight_options(options[:syntax_highlight]),
+      sanitize: options[:sanitize],
+      budget: options[:budget]
+    )
   end
 
   defp syntax_highlight_options(nil), do: nil
