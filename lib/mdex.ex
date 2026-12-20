@@ -1398,7 +1398,8 @@ defmodule MDEx do
   ## Options
 
     - `:sanitize` - cleans HTML after rendering. Defaults to `MDEx.Document.default_sanitize_options()/0` when omitted or `nil`.
-        - `keyword` - `t:sanitize_options/0`
+        - `keyword` - `t:sanitize_options/0`, merged over the defaults.
+        - `:clean` - ammonia's own allowlists, see `MDEx.Options.clean_sanitize_options/0`.
         - `false` - do not sanitize output.
 
     - `:escape` - a keyword list of booleans, which entities to escape. Defaults to `[content: true, curly_braces_in_code: true]`.
@@ -1410,7 +1411,7 @@ defmodule MDEx do
   @spec safe_html(
           String.t(),
           options :: [
-            sanitize: MDEx.Document.sanitize_options() | nil | false,
+            sanitize: MDEx.Document.sanitize_options() | :clean | nil | false,
             escape: [content: boolean(), curly_braces_in_code: boolean()]
           ]
         ) :: String.t()
@@ -1426,14 +1427,12 @@ defmodule MDEx do
       options
       |> opt([:sanitize], Document.default_sanitize_options())
       |> case do
-        false ->
-          false
+        sanitize when sanitize in [false, :clean] ->
+          sanitize
 
         options ->
           Document.validate_keyword_list!(options, :sanitize)
-          # adapt_sanitize_options/1 fills in the defaults, the same way it does when rendering
           MDEx.Document.validate_sanitize_options!(options)
-          MDEx.Document.adapt_sanitize_options(options)
       end
 
     MDEx.ParserChoice.parser().safe_html(unsafe_html, sanitize: sanitize, escape: escape)
