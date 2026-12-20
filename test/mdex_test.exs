@@ -1082,6 +1082,28 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    test "sanitize: :clean gives the HTML of MDEx.Options.clean_sanitize_options/0 in to_html/2, safe_html/2 and new/1" do
+      html =
+        ~s|<pre class="p" style="color: red"><code class="language-elixir" tabindex="0">x</code></pre><span class="s" data-line="1">s</span><script>x</script>|
+
+      clean = MDEx.Options.clean_sanitize_options()
+
+      assert MDEx.to_html!(html, render: [unsafe: true], sanitize: :clean) ==
+               MDEx.to_html!(html, render: [unsafe: true], sanitize: clean)
+
+      assert MDEx.to_html!(html, render: [unsafe: true], sanitize: :clean) == "<pre><code>x</code></pre><span>s</span>"
+
+      assert MDEx.new(markdown: html, render: [unsafe: true], sanitize: :clean) |> MDEx.to_html!() ==
+               MDEx.to_html!(html, render: [unsafe: true], sanitize: :clean)
+
+      assert MDEx.safe_html(html, sanitize: :clean, escape: [content: false]) ==
+               MDEx.safe_html(html, sanitize: clean, escape: [content: false])
+
+      refute MDEx.safe_html(html, sanitize: :clean, escape: [content: false]) ==
+               MDEx.safe_html(html, escape: [content: false])
+    end
+
+    @tag :sanitize
     test "range of sanitize specifications" do
       input = ~s"""
       <h1 class="abc xyz" e="f" f="g" data-val="1" x-val="2" data-x="3">

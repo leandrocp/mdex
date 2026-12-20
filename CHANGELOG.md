@@ -10,10 +10,12 @@
 - A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
 - `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
 - `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
+- `sanitize:` options that ammonia cannot combine raise `NimbleOptions.ValidationError` with `key: :sanitize`, where they stopped the NIF with `ErlangError` (`:nif_panicked`): `class` allowed by `:tag_attributes` or `:generic_attributes` on a tag that `:allowed_classes` filters, `rel` allowed while `:link_rel` sets it, and the other conflicts that ammonia asserts. To migrate, follow the error message.
 
 ### Features
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+- `sanitize: :clean` uses ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`, in `MDEx.to_html/2`, `MDEx.safe_html/2`, `MDEx.new/1`, `use MDEx` and `MDEx.Document.put_sanitize_options/2`. A keyword list given to `put_sanitize_options/2` on a `:clean` document merges over those options.
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
