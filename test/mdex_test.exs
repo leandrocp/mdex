@@ -1362,9 +1362,13 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    test "raises on an unknown option, at the top level and inside escape:" do
-      for options <- [[escape_content: false], [escape: [unknown: true]], [escape: [:curly_braces_in_code]]] do
-        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+    test "raises on an unknown top-level option" do
+      assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape_content: false) end
+    end
+
+    test "raises on an unknown option inside escape:" do
+      for escape <- [[unknown: true], [:curly_braces_in_code]] do
+        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: escape) end
       end
     end
 
