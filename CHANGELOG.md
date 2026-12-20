@@ -4,6 +4,12 @@
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
 - Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
+- Call the parser through MDEx.Parser and add `MDEx.dangerous_url?/1` in [\#535](https://github.com/leandrocp/mdex/pull/535). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, and match on the `MDEx` exceptions instead of the `MDExNative` ones.
+- Accept `sanitize: :clean` and refuse sanitize options that ammonia cannot combine in [\#562](https://github.com/leandrocp/mdex/pull/562). To migrate, follow the error message.
+
+### Features
+
+- Check `sanitize:` with mdex_core rules in [\#563](https://github.com/leandrocp/mdex/pull/563)
 
 ### Bug Fixes
 
