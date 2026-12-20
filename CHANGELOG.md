@@ -2,21 +2,14 @@
 
 ### Breaking Changes
 
-- Require Elixir 1.16 or later.
-- MDEx 0.16.0 needs `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`. To migrate, update mdex_native with `mix deps.update mdex_native`, or add mdex_pure.
-- `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
-- `extension`, `parse` and `render` options that are strings which are not valid UTF-8, or a negative `width` or `ol_width`, raise `NimbleOptions.ValidationError` from `MDEx.new/1` and the `put_*_options` functions. To migrate, pass valid UTF-8 and a width of `0` or more.
-- An invalid `extension`, `parse` or `render` option raises an error whose `keys_path` is the group, such as `[:extension]`, where it was `[]`. To migrate, match on `key` instead of `keys_path`.
-- A parse that runs out of its `budget` returns `MDEx.ParseTimeExceededError` or `MDEx.ParseMemoryExceededError`, a failed syntax highlighter returns `MDEx.SyntaxHighlightError`, and Markdown that is not valid UTF-8 returns `MDEx.InvalidInputError`, where each was the `MDExNative` exception of the same name. The bang functions raise the same `MDEx` modules. To migrate, match on the `MDEx` modules.
-- `ol_width` defaults to `0` instead of `1`. Output is the same, since comrak ignores a width under 3.
-- `MDEx.safe_html/2` raises `ArgumentError` for an unknown option, at the top level or inside `:escape`, where it ignored it. To migrate, pass `escape: [content: boolean, curly_braces_in_code: boolean]` and remove the other keys.
-- `sanitize:` options that ammonia cannot combine raise `NimbleOptions.ValidationError` with `key: :sanitize`. Most of them stopped the NIF with `ErlangError` (`:nif_panicked`): `class` allowed by `:tag_attributes` or `:generic_attributes` on a tag that `:allowed_classes` filters, `rel` allowed by `:generic_attributes` while `:link_rel` sets it, and the other conflicts that ammonia asserts. A `rel` that `:set_tag_attribute_value` sets on `a` while `:link_rel` sets it, such as `set_tag_attribute_value: %{"a" => %{"rel" => "x"}}`, rendered two `rel` attributes. To migrate, follow the error message.
+- Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
+- Call the parser through MDEx.Parser and add `MDEx.dangerous_url?/1` in [\#535](https://github.com/leandrocp/mdex/pull/535). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, and match on the `MDEx` exceptions instead of the `MDExNative` ones.
+- Accept `sanitize: :clean` and refuse sanitize options that ammonia cannot combine in [\#562](https://github.com/leandrocp/mdex/pull/562). To migrate, follow the error message.
 
 ### Features
 
-- Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
-- `sanitize:` takes a map as well as a keyword list, and MDEx checks it with `MDEx.Options.validate_sanitize/1` from mdex_core, so MDEx and the parsers refuse the same sanitize options with the same error. An unknown sanitize option has `keys_path: [:sanitize]`.
-- `sanitize: :clean` uses ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`, in `MDEx.to_html/2`, `MDEx.safe_html/2`, `MDEx.new/1`, `use MDEx` and `MDEx.Document.put_sanitize_options/2`. A keyword list given to `put_sanitize_options/2` on a `:clean` document merges over those options.
+- Check `sanitize:` with mdex_core rules in [\#563](https://github.com/leandrocp/mdex/pull/563)
 
 ### Bug Fixes
 
