@@ -22,6 +22,8 @@
 - `MDEx.to_json/2` and `MDEx.to_slack/2` return `MDEx.DecodeError` when a document's `nodes`, at any depth, is not a list of nodes, where they raised or encoded it. The bang functions raise it.
 - `MDEx.to_slack/2` returns `MDEx.DecodeError` for a node whose text field, such as `literal`, `title`, `info`, `name`, `emoji` or `url`, is not a string, and `MDEx.to_json/2` returns it for an `MDEx.FootnoteReference` whose `texts` is not a list of `{text, count}` tuples and for an `MDEx.Sourcepos` whose `start` or `end` is not a `{line, column}` tuple, where both raised. `MDEx.to_json/2` with a Markdown source wraps an encoding error in `MDEx.DecodeError`, where it returned `Jason.EncodeError`.
 
+- With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
 ### Breaking Changes
