@@ -1968,8 +1968,8 @@ defmodule MDEx.Document do
     parser = MDEx.ParserChoice.parser()
 
     with {:ok, rust_options} <- MDEx.__rust_options__(document.options, parser),
-         {:ok, %{nodes: nodes}} <- parser.parse_document(buffer, rust_options) do
-      %{document | nodes: nodes, buffer: []}
+         {:ok, %{nodes: nodes, sourcepos: sourcepos}} <- parser.parse_document(buffer, rust_options) do
+      %{document | nodes: nodes, sourcepos: sourcepos, buffer: []}
     else
       {:error, error} -> halt(document, error)
     end
@@ -2144,6 +2144,9 @@ defmodule MDEx.Document do
   """
   @spec put_markdown(t(), String.t() | [String.t()], position :: :top | :bottom) :: t()
   def put_markdown(document, markdown, position \\ :bottom)
+
+  def put_markdown(%MDEx.Document{nodes: [], sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = document, "", _position),
+    do: %{document | buffer: ["" | document.buffer]}
 
   def put_markdown(%MDEx.Document{} = document, markdown, _position) when markdown in [nil, ""] do
     document
@@ -2341,71 +2344,7 @@ defmodule MDEx.Document do
   def options_schema, do: @options_schema
 
   @doc false
-  def fragment?([fragment | _]), do: fragment?(fragment)
-
-  def fragment?(%node{}) do
-    node in [
-      MDEx.FrontMatter,
-      MDEx.BlockQuote,
-      MDEx.List,
-      MDEx.ListItem,
-      MDEx.DescriptionList,
-      MDEx.DescriptionItem,
-      MDEx.DescriptionTerm,
-      MDEx.DescriptionDetails,
-      MDEx.CodeBlock,
-      MDEx.HtmlBlock,
-      MDEx.Paragraph,
-      MDEx.Heading,
-      MDEx.ThematicBreak,
-      MDEx.FootnoteDefinition,
-      MDEx.FootnoteReference,
-      MDEx.Table,
-      MDEx.TableRow,
-      MDEx.TableCell,
-      MDEx.Text,
-      MDEx.TaskItem,
-      MDEx.SoftBreak,
-      MDEx.LineBreak,
-      MDEx.Code,
-      MDEx.HtmlInline,
-      MDEx.Raw,
-      MDEx.Emph,
-      MDEx.Strong,
-      MDEx.Strikethrough,
-      MDEx.Highlight,
-      MDEx.Insert,
-      MDEx.Superscript,
-      MDEx.Link,
-      MDEx.Image,
-      MDEx.ShortCode,
-      MDEx.Math,
-      MDEx.MultilineBlockQuote,
-      MDEx.Escaped,
-      MDEx.WikiLink,
-      MDEx.Underline,
-      MDEx.Subscript,
-      MDEx.SpoileredText,
-      MDEx.Subtext,
-      MDEx.EscapedTag,
-      MDEx.Alert,
-      MDEx.Callout,
-      MDEx.CalloutTitle,
-      MDEx.CommentInline,
-      MDEx.MultilineComment,
-      MDEx.BlockId,
-      MDEx.LinkReferenceDefinition,
-      MDEx.GridTable,
-      MDEx.GridTableRow,
-      MDEx.GridTableCell,
-      MDEx.MathBlock,
-      MDEx.BlockDirective,
-      MDEx.HeexBlock,
-      MDEx.HeexInline
-    ]
-  end
-
-  def fragment?(_), do: false
+  def fragment?(source), do: MDEx.Parser.fragment?(source)
 
   @doc """
   Wraps nodes in a `MDEx.Document`.
@@ -2685,6 +2624,9 @@ defimpl Jason.Encoder, for: MDEx.Sourcepos do
   def encode(%MDEx.Sourcepos{start: {sl, sc}, end: {el, ec}}, opts) do
     Jason.Encode.map(%{"start" => [sl, sc], "end" => [el, ec]}, opts)
   end
+
+  def encode(%MDEx.Sourcepos{} = sourcepos, _opts),
+    do: throw(%Jason.EncodeError{message: "expected :start and :end of MDEx.Sourcepos to be {line, column} tuples, got: #{inspect(sourcepos)}"})
 end
 
 defimpl Jason.Encoder, for: MDEx.Attributes do
@@ -2712,11 +2654,18 @@ defimpl Jason.Encoder, for: MDEx.FootnoteReference do
     map =
       node
       |> Map.from_struct()
-      |> Map.update!(:texts, &Enum.map(&1, fn {text, count} -> [text, count] end))
+      |> Map.update!(:texts, &encode_texts/1)
       |> Map.put("node_type", inspect(MDEx.FootnoteReference))
 
     Jason.Encode.map(map, opts)
   end
+
+  @spec encode_texts([{String.t(), non_neg_integer()}] | MDEx.InvalidInputError.input()) :: [[String.t() | non_neg_integer()]]
+  defp encode_texts([]), do: []
+  defp encode_texts([{text, count} | texts]), do: [[text, count] | encode_texts(texts)]
+
+  defp encode_texts(texts),
+    do: throw(%Jason.EncodeError{message: "expected :texts of MDEx.FootnoteReference to be a list of {text, count} tuples, got: #{inspect(texts)}"})
 end
 
 defimpl Jason.Encoder,
