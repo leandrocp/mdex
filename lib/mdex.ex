@@ -990,9 +990,17 @@ defmodule MDEx do
 
     parse_options = Keyword.drop(options, [:custom_converters])
 
-    with {:ok, document} <- parse_document(source, parse_options) do
+    with {:ok, _validated_options} <- delta_converter_options(options),
+         {:ok, document} <- parse_document(source, parse_options) do
       to_delta(document, options)
     end
+  end
+
+  @spec delta_converter_options(keyword()) :: {:ok, [custom_converters: map()]} | {:error, NimbleOptions.ValidationError.t()}
+  defp delta_converter_options(options) do
+    options
+    |> Keyword.take([:custom_converters])
+    |> NimbleOptions.validate(custom_converters: [type: :map, default: %{}])
   end
 
   @spec document_to_delta(Document.t(), keyword()) ::
@@ -1000,10 +1008,7 @@ defmodule MDEx do
   defp document_to_delta(document, options) do
     {document_opt, options} = pop_deprecated_document_option(options)
 
-    with {:ok, validated_options} <-
-           options
-           |> Keyword.take([:custom_converters])
-           |> NimbleOptions.validate(custom_converters: [type: :map, default: %{}]),
+    with {:ok, validated_options} <- delta_converter_options(options),
          {:ok, document} <- put_call_options(document, Keyword.drop(options, [:custom_converters])),
          validated_options = Keyword.put(validated_options, :unsafe, get_in(options, [:render, :unsafe]) || false),
          {:ok, document} <- maybe_apply_document_option(document, document_opt),
