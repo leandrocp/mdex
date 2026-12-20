@@ -468,7 +468,8 @@ defmodule MDEx do
   end
 
   def to_html(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, :to_html, :to_html)
+    parser = MDEx.ParserChoice.parser()
+    run_pipeline(document, options, parser, &parser.to_html/2, &parser.to_html/2)
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -729,7 +730,8 @@ defmodule MDEx do
   end
 
   def to_xml(%Document{} = document, options) when is_list(options) do
-    run_pipeline(document, options, :to_xml)
+    parser = MDEx.ParserChoice.parser()
+    run_pipeline(document, options, parser, &parser.to_xml/2)
   end
 
   def to_xml(source, options) do
@@ -1098,7 +1100,8 @@ defmodule MDEx do
   """
   @spec to_markdown(Document.t(), MDEx.Document.options()) :: {:ok, String.t()} | {:error, MDEx.DecodeError.t()}
   def to_markdown(%Document{} = document, options \\ []) do
-    run_pipeline(document, options, :to_markdown)
+    parser = MDEx.ParserChoice.parser()
+    run_pipeline(document, options, parser, &parser.to_markdown/2)
   end
 
   @doc """
@@ -1205,9 +1208,14 @@ defmodule MDEx do
   @spec traverse_and_update(MDEx.Document.t(), any(), (MDEx.Document.md_node() -> MDEx.Document.md_node())) :: MDEx.Document.t()
   def traverse_and_update(ast, acc, fun), do: Document.Traversal.traverse_and_update(ast, acc, fun)
 
-  @spec run_pipeline(Document.t(), Document.options(), atom(), atom() | nil) ::
+  @typep converter ::
+           (String.t() | MDEx.Root.t() | MDEx.Fragment.t(), MDEx.Parser.options() ->
+              {:ok, String.t()}
+              | {:error, NimbleOptions.ValidationError.t() | MDEx.Parser.markdown_error() | MDEx.Parser.document_error()})
+
+  @spec run_pipeline(Document.t(), Document.options(), module(), converter(), converter() | nil) ::
           {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
-  defp run_pipeline(document, options, converter, markdown_converter \\ nil) do
+  defp run_pipeline(document, options, parser, converter, markdown_converter \\ nil) do
     {document_opt, options} = pop_deprecated_document_option(options)
 
     document =
@@ -1215,18 +1223,17 @@ defmodule MDEx do
       |> Document.put_options(options)
       |> maybe_apply_document_option(document_opt)
 
-    parser = MDEx.ParserChoice.parser()
-
     case source_markdown(document, markdown_converter) do
       {:ok, markdown} ->
-        apply(parser, markdown_converter, [markdown, __rust_options__(document.options, parser)])
+        markdown
+        |> markdown_converter.(__rust_options__(document.options, parser))
 
       :error ->
         with {:ok, document} <- run_result(document) do
           document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
 
-          parser
-          |> apply(converter, [document, __rust_options__(document.options, parser)])
+          document
+          |> converter.(__rust_options__(document.options, parser))
           |> document_result(document)
         end
     end
