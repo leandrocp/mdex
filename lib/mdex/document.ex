@@ -652,6 +652,8 @@ defmodule MDEx.Document do
   alias __MODULE__
   alias MDEx.Document.Traversal
 
+  require MDEx.Fragment
+
   @built_in_options [
     :extension,
     :parse,
@@ -2293,7 +2295,8 @@ defmodule MDEx.Document do
   def options_schema, do: @options_schema
 
   @doc false
-  def fragment?(source), do: MDEx.Fragment.fragment?(source)
+  @spec fragment?(MDEx.Fragment.t() | MDEx.Root.t() | MDEx.InvalidInputError.input()) :: boolean()
+  def fragment?(source), do: MDEx.Fragment.is_fragment(source)
 
   @doc """
   Wraps nodes in a `MDEx.Document`.
