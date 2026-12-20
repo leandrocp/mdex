@@ -1,2 +1,4 @@
 Application.put_env(:mdex, :inspect_format, :struct)
-ExUnit.start()
+
+exclude = if MDEx.ParserChoice.parser() == MDExPure, do: [:syntax_highlight, :sanitize, :budget], else: []
+ExUnit.start(exclude: exclude)
