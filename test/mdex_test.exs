@@ -124,7 +124,7 @@ defmodule MDExTest do
 
     test "sanitize with invalid value" do
       assert_raise NimbleOptions.ValidationError, ~r/:sanitize option/, fn ->
-        MDEx.to_html!("# test", sanitize: :default)
+        MDEx.to_html!("# test", sanitize: :bogus)
       end
     end
 
@@ -1101,6 +1101,18 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    test "to_html/2 with sanitize: :default renders what sanitize: :clean renders" do
+      assert MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :default) ==
+               MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean)
+    end
+
+    @tag :sanitize
+    test "safe_html/2 with sanitize: :default renders what sanitize: :clean renders" do
+      assert MDEx.safe_html(@clean_html, sanitize: :default, escape: [content: false]) ==
+               MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false])
+    end
+
+    @tag :sanitize
     test "safe_html/2 with sanitize: :clean gives the HTML of MDEx.Options.clean_sanitize_options/0" do
       assert MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false]) ==
                MDEx.safe_html(@clean_html, sanitize: MDEx.Options.clean_sanitize_options(), escape: [content: false])
@@ -1110,6 +1122,16 @@ defmodule MDExTest do
     test "safe_html/2 with sanitize: :clean strips attributes that the default sanitize options keep" do
       refute MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false]) ==
                MDEx.safe_html(@clean_html, escape: [content: false])
+    end
+
+    @tag :sanitize
+    test "to_html/2 takes sanitize: as a map" do
+      assert MDEx.to_html!("<h1>a</h1><p>b</p>", render: [unsafe: true], sanitize: %{rm_tags: ["h1"]}) == "a<p>b</p>"
+    end
+
+    @tag :sanitize
+    test "safe_html/2 takes sanitize: as a map" do
+      assert MDEx.safe_html("<h1>a</h1>b", sanitize: %{rm_tags: ["h1"]}, escape: [content: false]) == "ab"
     end
 
     @tag :sanitize

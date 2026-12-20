@@ -731,220 +731,7 @@ defmodule MDEx.Document do
     ]
   ]
 
-  # Security: drops properties that can overlay the page or load url()s.
-  # Same approach as Mozilla Bleach: https://github.com/mozilla/bleach/blob/main/bleach/css_sanitizer.py
-  @default_filter_style_properties ~w(
-    -webkit-user-select user-select
-    color background-color
-    display float clear overflow overflow-x overflow-y overflow-wrap vertical-align
-    width min-width max-width height min-height max-height
-    padding padding-top padding-right padding-bottom padding-left
-    border border-top border-right border-bottom border-left border-color border-style border-width
-    border-top-color border-right-color border-bottom-color border-left-color
-    border-top-style border-right-style border-bottom-style border-left-style
-    border-top-width border-right-width border-bottom-width border-left-width
-    border-radius border-collapse border-spacing
-    font font-family font-size font-style font-variant font-weight
-    letter-spacing line-height text-align text-transform white-space word-break word-spacing
-    text-overflow direction unicode-bidi tab-size hyphens
-    text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness
-    align-content align-items align-self justify-content justify-items justify-self
-    flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap order gap row-gap column-gap
-    table-layout caption-side empty-cells list-style-type
-  )
-
-  @sanitize_options_schema [
-    tags: [
-      type: {:list, :string},
-      default:
-        ~w(a abbr acronym area article aside b bdi bdo blockquote br caption center cite code col colgroup data dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i img ins kbd li map mark nav ol p pre q rp rt rtc ruby s samp small span strike strong sub summary sup table tbody td th thead time tr tt u ul var wbr),
-      doc: "Sets the tags that are allowed."
-    ],
-    add_tags: [
-      type: {:list, :string},
-      default: [],
-      doc: "Add additional whitelisted tags without overwriting old ones."
-    ],
-    rm_tags: [
-      type: {:list, :string},
-      default: [],
-      doc: "Remove already-whitelisted tags."
-    ],
-    clean_content_tags: [
-      type: {:list, :string},
-      default: ~w(script style),
-      doc: "Sets the tags whose contents will be completely removed from the output."
-    ],
-    add_clean_content_tags: [
-      type: {:list, :string},
-      default: [],
-      doc: "Add additional blacklisted clean-content tags without overwriting old ones."
-    ],
-    rm_clean_content_tags: [
-      type: {:list, :string},
-      default: [],
-      doc: "Remove already-blacklisted clean-content tags."
-    ],
-    tag_attributes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{
-        "a" => ~w(href hreflang),
-        "bdo" => ~w(dir),
-        "blockquote" => ~w(cite),
-        "code" => ~w(class style translate tabindex),
-        "div" => ~w(class style data-line),
-        "col" => ~w(align char charoff span),
-        "colgroup" => ~w(align char charoff span),
-        "del" => ~w(cite datetime),
-        "hr" => ~w(align size width),
-        "img" => ~w(align alt height src width),
-        "ins" => ~w(cite datetime),
-        "ol" => ~w(start),
-        "pre" => ~w(class style),
-        "q" => ~w(cite),
-        "span" => ~w(class style data-line),
-        "table" => ~w(align char charoff summary),
-        "tbody" => ~w(align char charoff),
-        "td" => ~w(align char charoff colspan headers rowspan),
-        "tfoot" => ~w(align char charoff),
-        "th" => ~w(align char charoff colspan headers rowspan scope),
-        "thead" => ~w(align char charoff),
-        "tr" => ~w(align char charoff)
-      },
-      doc: "Sets the HTML attributes that are allowed on specific tags."
-    ],
-    add_tag_attributes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{},
-      doc: "Add additional whitelisted tag-specific attributes without overwriting old ones."
-    ],
-    rm_tag_attributes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{},
-      doc: "Remove already-whitelisted tag-specific attributes."
-    ],
-    tag_attribute_values: [
-      type: {:map, :string, {:map, :string, {:list, :string}}},
-      default: %{},
-      doc: "Sets the values of HTML attributes that are allowed on specific tags."
-    ],
-    add_tag_attribute_values: [
-      type: {:map, :string, {:map, :string, {:list, :string}}},
-      default: %{},
-      doc: "Add additional whitelisted tag-specific attribute values without overwriting old ones."
-    ],
-    rm_tag_attribute_values: [
-      type: {:map, :string, {:map, :string, {:list, :string}}},
-      default: %{},
-      doc: "Remove already-whitelisted tag-specific attribute values."
-    ],
-    set_tag_attribute_values: [
-      type: {:map, :string, {:map, :string, :string}},
-      default: %{},
-      doc: "Sets the values of HTML attributes that are to be set on specific tags."
-    ],
-    set_tag_attribute_value: [
-      type: {:map, :string, {:map, :string, :string}},
-      default: %{},
-      doc: "Add an attribute value to set on a specific element."
-    ],
-    rm_set_tag_attribute_value: [
-      type: {:map, :string, :string},
-      default: %{},
-      doc: "Remove existing tag-specific attribute values to be set."
-    ],
-    generic_attribute_prefixes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Sets the prefix of attributes that are allowed on any tag."
-    ],
-    add_generic_attribute_prefixes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Add additional whitelisted attribute prefix without overwriting old ones."
-    ],
-    rm_generic_attribute_prefixes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Remove already-whitelisted attribute prefixes."
-    ],
-    generic_attributes: [
-      type: {:list, :string},
-      default: ~w(lang title),
-      doc: "Sets the attributes that are allowed on any tag."
-    ],
-    add_generic_attributes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Add additional whitelisted attributes without overwriting old ones."
-    ],
-    rm_generic_attributes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Remove already-whitelisted attributes."
-    ],
-    url_schemes: [
-      type: {:list, :string},
-      default: ~w(bitcoin ftp ftps geo http https im irc ircs magnet mailto mms mx news nntp openpgp4fpr sip sms smsto ssh tel url webcal wtai xmpp),
-      doc: "Sets the URL schemes permitted on href and src attributes."
-    ],
-    add_url_schemes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Add additional whitelisted URL schemes without overwriting old ones."
-    ],
-    rm_url_schemes: [
-      type: {:list, :string},
-      default: [],
-      doc: "Remove already-whitelisted attributes."
-    ],
-    url_relative: [
-      type: {:or, [{:in, [:deny, :passthrough]}, {:tuple, [:atom, :string]}, {:tuple, [:atom, {:tuple, [:string, :string]}]}]},
-      default: :passthrough,
-      doc: "Configures the behavior for relative URLs: pass-through, resolve-with-base, or deny."
-    ],
-    link_rel: [
-      type: {:or, [:string, nil]},
-      default: "noopener noreferrer",
-      doc: "Configures a `rel` attribute that will be added on links. Must be `nil` when `rel` is an allowed attribute."
-    ],
-    allowed_classes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{},
-      doc: "Sets the CSS classes that are allowed on specific tags."
-    ],
-    add_allowed_classes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{},
-      doc: "Add additional whitelisted classes without overwriting old ones."
-    ],
-    rm_allowed_classes: [
-      type: {:map, :string, {:list, :string}},
-      default: %{},
-      doc: "Remove already-whitelisted attributes."
-    ],
-    strip_comments: [
-      type: :boolean,
-      default: true,
-      doc: "Configures the handling of HTML comments."
-    ],
-    filter_style_properties: [
-      type: {:or, [{:list, :string}, nil]},
-      default: @default_filter_style_properties,
-      doc: """
-      Sets the CSS property names allowed in `style` attributes. For security, the
-      default list leaves out properties such as `position` and `background-image`.
-      Add or remove properties from `default_sanitize_options()[:filter_style_properties]`,
-      or set to `nil` to allow every CSS property. The Lumis `:html_multi_themes`
-      theme variables, such as `--lumis-dark`, are always kept.
-      """
-    ],
-    id_prefix: [
-      type: {:or, [:string, nil]},
-      default: nil,
-      doc: "Prefixes all `id` attribute values with a given string. Note that the tag and attribute themselves must still be whitelisted."
-    ]
-  ]
+  @sanitize_options_schema MDEx.Options.schema(:sanitize)
 
   @default_sanitize_options NimbleOptions.validate!([], @sanitize_options_schema)
 
@@ -989,7 +776,7 @@ defmodule MDEx.Document do
     ],
     sanitize: [
       type: {:or, [{:keyword_list, @sanitize_options_schema}, nil, {:in, [false, :clean]}]},
-      type_spec: quote(do: sanitize_options() | :clean | nil | false),
+      type_spec: quote(do: MDEx.Options.sanitize_input()),
       default: nil,
       doc: """
       Cleans HTML using [ammonia](https://crates.io/crates/ammonia) after rendering.
@@ -1286,7 +1073,13 @@ defmodule MDEx.Document do
   # `===` rather than a pattern: the default list is the same literal term, so this
   # is a pointer check instead of walking every allowlist.
   def validate_sanitize_options!(options) when options === @default_sanitize_options, do: options
-  def validate_sanitize_options!(options), do: validate_options!(options, :sanitize)
+
+  def validate_sanitize_options!(options) do
+    case MDEx.Options.validate_sanitize(options) do
+      {:ok, _sanitize} -> options
+      {:error, error} -> raise error
+    end
+  end
 
   @doc false
   def validate_utf8(value) when is_binary(value) do
@@ -1675,7 +1468,7 @@ defmodule MDEx.Document do
       ["MyComponent"]
 
   """
-  @spec put_sanitize_options(t(), sanitize_options() | :clean | nil | false) :: t()
+  @spec put_sanitize_options(t(), MDEx.Options.sanitize_input() | true) :: t()
   def put_sanitize_options(%MDEx.Document{} = document, nil = _options) do
     %{
       document
@@ -1687,7 +1480,6 @@ defmodule MDEx.Document do
   end
 
   def put_sanitize_options(%MDEx.Document{} = document, options) when is_list(options) do
-    validate_keyword_list!(options, :sanitize)
     # Only the given keys are stored, so later calls merge into earlier ones.
     validate_sanitize_options!(options)
 
@@ -1701,6 +1493,11 @@ defmodule MDEx.Document do
             sanitize -> Keyword.merge(sanitize, options)
           end)
     }
+  end
+
+  def put_sanitize_options(%MDEx.Document{} = document, options) when is_map(options) and not is_struct(options) do
+    validate_sanitize_options!(options)
+    put_sanitize_options(document, Map.to_list(options))
   end
 
   def put_sanitize_options(%MDEx.Document{} = document, :clean) do
@@ -1724,7 +1521,12 @@ defmodule MDEx.Document do
     put_sanitize_options(document, nil)
   end
 
-  def put_sanitize_options(%MDEx.Document{}, options), do: raise_invalid_option!(:sanitize, options)
+  def put_sanitize_options(%MDEx.Document{} = document, options) do
+    case MDEx.Options.validate_sanitize(options) do
+      {:ok, :clean} -> put_sanitize_options(document, :clean)
+      {:error, error} -> raise error
+    end
+  end
 
   @doc """
   Attaches plugins to the document.
