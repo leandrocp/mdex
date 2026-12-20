@@ -5,6 +5,10 @@
 - Require Elixir 1.16 or later.
 - `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
 
+### Bug Fixes
+
+- With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
 ### Breaking Changes
