@@ -51,6 +51,17 @@ defmodule MDEx.ParserChoice do
             """
         end
 
+      if parser == MDExNative and not function_exported?(MDExNative, :validate_options, 1) do
+        raise """
+        MDExNative does not export validate_options/1, so it does not implement MDEx.Parser.
+        MDEx 0.16 needs mdex_native 0.5.0 or later. Set it in your deps:
+
+            {:mdex_native, "~> 0.5"}
+
+        and run `mix deps.update mdex_native`.
+        """
+      end
+
       :persistent_term.put(@key, parser)
       parser
     end
