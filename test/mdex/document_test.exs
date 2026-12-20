@@ -1589,6 +1589,22 @@ defmodule MDEx.DocumentTest do
     end
   end
 
+  describe "get_sanitize_option on a :clean document" do
+    test "reads a key from MDEx.Options.clean_sanitize_options/0" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :filter_style_properties, :none) == nil
+    end
+
+    test "returns the default for a key that MDEx.Options.clean_sanitize_options/0 leaves out" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :add_tags, :none) == :none
+    end
+  end
+
+  describe "sanitize_enabled? on a :clean document" do
+    test "is true" do
+      assert Document.sanitize_enabled?(%Document{options: [sanitize: :clean]})
+    end
+  end
+
   describe "put_sanitize_options" do
     test "validates the given options" do
       assert_raise NimbleOptions.ValidationError, ~r/:rm_tags option/, fn ->
@@ -1599,17 +1615,22 @@ defmodule MDEx.DocumentTest do
                Document.default_sanitize_options()
     end
 
-    test ":clean replaces a list, [] keeps :clean, and a list merges over MDEx.Options.clean_sanitize_options/0" do
-      clean = %Document{} |> Document.put_sanitize_options(rm_tags: ["em"]) |> Document.put_sanitize_options(:clean)
-      assert clean.options[:sanitize] == :clean
-      assert Document.put_sanitize_options(clean, []).options[:sanitize] == :clean
+    test ":clean replaces a stored keyword list" do
+      document = %Document{} |> Document.put_sanitize_options(rm_tags: ["em"]) |> Document.put_sanitize_options(:clean)
 
-      assert Document.put_sanitize_options(clean, add_tags: ["video"]).options[:sanitize] ==
-               Keyword.merge(MDEx.Options.clean_sanitize_options(), add_tags: ["video"])
+      assert document.options[:sanitize] == :clean
+    end
 
-      assert Document.get_sanitize_option(clean, :filter_style_properties, :none) == nil
-      assert Document.get_sanitize_option(clean, :add_tags, :none) == :none
-      assert Document.sanitize_enabled?(clean)
+    test "an empty keyword list keeps :clean" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, [])
+
+      assert document.options[:sanitize] == :clean
+    end
+
+    test "a keyword list on a :clean document merges over MDEx.Options.clean_sanitize_options/0" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, add_tags: ["video"])
+
+      assert document.options[:sanitize] == Keyword.merge(MDEx.Options.clean_sanitize_options(), add_tags: ["video"])
     end
 
     @tag :sanitize
