@@ -13,9 +13,8 @@
 
 ### Bug Fixes
 
-- `MDEx.to_slack/2` and `MDEx.to_delta/2` attach each plugin and run each of its steps once for a Markdown string, where they did it twice.
-
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+- Run plugins once in to_slack and to_delta in [\#550](https://github.com/leandrocp/mdex/pull/550)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
