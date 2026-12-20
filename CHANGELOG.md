@@ -2,8 +2,8 @@
 
 ### Breaking Changes
 
-- Require Elixir 1.16 or later.
-- `MDEx.InvalidInputError` has a `:reason` (`:invalid_utf8`, `:invalid_type` or `:invalid_fragment`), and for `:invalid_utf8` and `:invalid_fragment` `:found` holds at most the first 64 bytes of the Markdown. For `:invalid_type`, `:found` is still the input, such as `nil`. The message is one line and shows at most 64 bytes of the input. To migrate, match on `:reason` instead of comparing `:found` with the input.
+- Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
 
 ### Bug Fixes
 
