@@ -1081,6 +1081,37 @@ defmodule MDExTest do
                "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\"></a></p>"
     end
 
+    @clean_html ~s|<pre class="p" style="color: red"><code class="language-elixir" tabindex="0">x</code></pre><span class="s" data-line="1">s</span><script>x</script>|
+
+    @tag :sanitize
+    test "to_html/2 with sanitize: :clean gives the HTML of MDEx.Options.clean_sanitize_options/0" do
+      assert MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean) ==
+               MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: MDEx.Options.clean_sanitize_options())
+    end
+
+    @tag :sanitize
+    test "to_html/2 with sanitize: :clean strips class, style, tabindex and data-line from pre, code and span" do
+      assert MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean) == "<pre><code>x</code></pre><span>s</span>"
+    end
+
+    @tag :sanitize
+    test "new/1 with sanitize: :clean renders what to_html/2 with sanitize: :clean renders" do
+      assert MDEx.new(markdown: @clean_html, render: [unsafe: true], sanitize: :clean) |> MDEx.to_html!() ==
+               MDEx.to_html!(@clean_html, render: [unsafe: true], sanitize: :clean)
+    end
+
+    @tag :sanitize
+    test "safe_html/2 with sanitize: :clean gives the HTML of MDEx.Options.clean_sanitize_options/0" do
+      assert MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false]) ==
+               MDEx.safe_html(@clean_html, sanitize: MDEx.Options.clean_sanitize_options(), escape: [content: false])
+    end
+
+    @tag :sanitize
+    test "safe_html/2 with sanitize: :clean strips attributes that the default sanitize options keep" do
+      refute MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false]) ==
+               MDEx.safe_html(@clean_html, escape: [content: false])
+    end
+
     @tag :sanitize
     test "range of sanitize specifications" do
       input = ~s"""
