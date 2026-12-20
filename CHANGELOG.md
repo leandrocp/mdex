@@ -15,6 +15,7 @@
 ### Features
 
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
+- `sanitize:` takes a map as well as a keyword list, and MDEx checks it with `MDEx.Options.validate_sanitize/1` from mdex_core, so MDEx and the parsers refuse the same sanitize options with the same error. An unknown sanitize option has `keys_path: [:sanitize]`.
 - `sanitize: :clean` uses ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`, in `MDEx.to_html/2`, `MDEx.safe_html/2`, `MDEx.new/1`, `use MDEx` and `MDEx.Document.put_sanitize_options/2`. A keyword list given to `put_sanitize_options/2` on a `:clean` document merges over those options.
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)

@@ -1113,6 +1113,16 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    test "to_html/2 takes sanitize: as a map" do
+      assert MDEx.to_html!("<h1>a</h1><p>b</p>", render: [unsafe: true], sanitize: %{rm_tags: ["h1"]}) == "a<p>b</p>"
+    end
+
+    @tag :sanitize
+    test "safe_html/2 takes sanitize: as a map" do
+      assert MDEx.safe_html("<h1>a</h1>b", sanitize: %{rm_tags: ["h1"]}, escape: [content: false]) == "ab"
+    end
+
+    @tag :sanitize
     test "range of sanitize specifications" do
       input = ~s"""
       <h1 class="abc xyz" e="f" f="g" data-val="1" x-val="2" data-x="3">

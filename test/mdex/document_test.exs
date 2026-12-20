@@ -1589,6 +1589,25 @@ defmodule MDEx.DocumentTest do
     end
   end
 
+  describe "put_sanitize_options with mdex_core's sanitize rules" do
+    test "stores a map of sanitize options as a keyword list" do
+      assert Document.put_sanitize_options(%Document{}, %{rm_tags: ["h1"]}).options[:sanitize] == [rm_tags: ["h1"]]
+    end
+
+    test "raises on an unknown sanitize option with keys_path [:sanitize]" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, nope: 1) end
+
+      assert {error.keys_path, error.key} == {[:sanitize], [:nope]}
+    end
+
+    test "raises on a struct with a message that names only its module" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.new(sanitize: %URI{}) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: a %URI{} struct"
+    end
+  end
+
   describe "get_sanitize_option without sanitize options" do
     test "returns the default" do
       assert Document.get_sanitize_option(MDEx.new(), :link_rel, :none) == :none
