@@ -1578,6 +1578,19 @@ defmodule MDExTest do
   end
 
   describe "to_markdown" do
+    test "renders a node or a list of nodes as MDEx.Parser implementations do" do
+      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}
+
+      for {source, markdown} <- [{heading, "# Hi"}, {[heading, paragraph], "# Hi\n\ntext"}, {%MDEx.Text{literal: "a"}, "a"}] do
+        assert MDEx.to_markdown(source) == {:ok, markdown}
+        assert MDEx.to_markdown!(source) == markdown
+        assert MDEx.ParserChoice.parser().to_markdown(source, []) == {:ok, markdown}
+      end
+
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_markdown([])
+    end
+
     test "document to markdown with default options" do
       assert MDEx.to_markdown!(%Document{nodes: [%Heading{nodes: [%Text{literal: "Test"}]}]}) == "# Test"
     end
@@ -2001,6 +2014,207 @@ defmodule MDExTest do
     end
   end
 
+  describe "a parser's document map" do
+    @heading %MDEx.Heading{
+      level: 1,
+      nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
+      sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+    }
+    @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+
+    test "renders as an MDEx.Document with its :nodes and :sourcepos, and ignores other keys" do
+      map = %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
+      document = %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack], options <- [[], [render: [sourcepos: true]]] do
+        assert {:ok, result} = apply(MDEx, function, [map, options])
+        assert {function, options, result} == {function, options, elem(apply(MDEx, function, [document, options]), 1)}
+        assert apply(MDEx, :"#{function}!", [map, options]) == result
+      end
+
+      assert MDEx.to_xml!(map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+
+      assert MDEx.to_html!(map,
+               plugins: [
+                 fn document ->
+                   MDEx.Document.append_steps(document,
+                     up:
+                       &MDEx.traverse_and_update(&1, fn
+                         %MDEx.Text{} = text -> %{text | literal: "Up"}
+                         node -> node
+                       end)
+                   )
+                 end
+               ]
+             ) == "<h1>Up</h1>"
+    end
+
+    test "a map of another shape returns a DecodeError with the map as given" do
+      for map <- [
+            %{nodes: [@heading]},
+            %{nodes: [@heading], sourcepos: nil},
+            %{nodes: [@heading], sourcepos: {1, 1}},
+            %{nodes: :x, sourcepos: @sourcepos},
+            %{"nodes" => [@heading], "sourcepos" => @sourcepos},
+            %{invalid: "input"},
+            %{}
+          ],
+          function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {function, apply(MDEx, function, [map, []])} == {function, {:error, %MDEx.DecodeError{document: map, error: nil}}}
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{function}!", [map, []]) end
+
+        if function in [:to_html, :to_xml, :to_markdown] do
+          assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
+        end
+      end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:ok, _result} = apply(MDEx, function, [%{nodes: [], sourcepos: @sourcepos}, []])
+      end
+
+      assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
+    end
+
+    test "a map of another shape runs no plugin step" do
+      test_pid = self()
+      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+
+      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
+        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
+      end
+
+      refute_received :step_ran
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
+      assert_received :step_ran
+    end
+  end
+
+  describe "hand-built documents" do
+    test "return DecodeError for a node outside the parent its format needs, and render it inside that parent" do
+      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}
+
+      nest = fn modules ->
+        modules
+        |> Enum.reverse()
+        |> Enum.reduce([paragraph], fn module, nodes -> [struct(module, nodes: nodes)] end)
+        |> hd()
+      end
+
+      cases = [
+        {:to_html, [MDEx.TableCell], :error},
+        {:to_html, [MDEx.TableRow, MDEx.TableCell], :error},
+        {:to_html, [MDEx.Table, MDEx.TableCell], :error},
+        {:to_html, [MDEx.Table, MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_html, [MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.Paragraph, MDEx.GridTableCell], :error},
+        {:to_html, [MDEx.GridTable, MDEx.GridTableRow, MDEx.GridTableCell], :ok},
+        {:to_xml, [MDEx.TableCell], :error},
+        {:to_xml, [MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_xml, [MDEx.Table, MDEx.TableRow, MDEx.TableCell], :ok},
+        {:to_markdown, [MDEx.ListItem], :error},
+        {:to_markdown, [MDEx.List, MDEx.ListItem], :ok},
+        {:to_markdown, [MDEx.DescriptionDetails], :error},
+        {:to_markdown, [MDEx.DescriptionItem, MDEx.DescriptionDetails], :error},
+        {:to_markdown, [MDEx.DescriptionList, MDEx.DescriptionItem, MDEx.DescriptionDetails], :ok},
+        {:to_markdown, [MDEx.Escaped, MDEx.ListItem], :ok},
+        {:to_markdown, [MDEx.Heading, MDEx.Escaped, MDEx.ListItem], :ok}
+      ]
+
+      for {function, modules, expected} <- cases do
+        document = %Document{nodes: [nest.(modules)]}
+        result = apply(MDEx, function, [document, []])
+
+        case expected do
+          :ok -> assert {:ok, _} = result, "#{function} #{inspect(modules)}"
+          :error -> assert {:error, %MDEx.DecodeError{document: ^document}} = result, "#{function} #{inspect(modules)}"
+        end
+      end
+    end
+
+    test "return DecodeError for an improper list of nodes" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "a"}]}
+
+      for function <- [:to_html, :to_xml, :to_markdown],
+          source <- [[heading | :x], %Document{nodes: [heading | :x]}, %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "a"} | :x]}]}] do
+        assert {:error, %MDEx.DecodeError{}} = apply(MDEx, function, [source, []]), "#{function} #{inspect(source)}"
+      end
+    end
+
+    test "render a table with missing alignments or grid columns" do
+      cell = fn s -> %MDEx.TableCell{nodes: [%Text{literal: s}]} end
+      rows = [%MDEx.TableRow{header: true, nodes: [cell.("a"), cell.("b")]}, %MDEx.TableRow{nodes: [cell.("c"), cell.("d")]}]
+      grid_cell = fn s, column -> %MDEx.GridTableCell{column: column, nodes: [%MDEx.Paragraph{nodes: [%Text{literal: s}]}]} end
+
+      assert MDEx.to_html(%MDEx.Table{nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: rows}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: rows})
+
+      assert xml =~
+               "<table_header>\n      <table_cell align=\"center\">\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n"
+
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{nodes: rows})
+      refute xml =~ "align="
+
+      assert MDEx.to_html(%MDEx.GridTable{nodes: [%MDEx.GridTableRow{nodes: [grid_cell.("a", 0)]}]}) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+
+      assert MDEx.to_html(%MDEx.GridTable{
+               columns: [%MDEx.GridTableColumn{}],
+               nodes: [%MDEx.GridTableRow{nodes: [grid_cell.("a", 0), grid_cell.("b", 1)]}]
+             }) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "return DecodeError in Markdown for a grid table its cells do not fit" do
+      cell = fn column, colspan, rowspan ->
+        %MDEx.GridTableCell{column: column, colspan: colspan, rowspan: rowspan, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]}
+      end
+
+      grid = fn alignments, rows ->
+        %Document{
+          nodes: [
+            %MDEx.GridTable{
+              columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+              nodes: Enum.map(rows, fn {section, cells} -> %MDEx.GridTableRow{section: section, nodes: cells} end)
+            }
+          ]
+        }
+      end
+
+      options = [extension: [grid_table: true]]
+
+      invalid = [
+        grid.([:none, :none], [{:body, [cell.(1, 0, 1)]}]),
+        grid.([:none], [{:body, [cell.(0, 1, 0)]}]),
+        grid.([:none, :none], [{:body, [cell.(1, 2, 1)]}]),
+        grid.([:none], [{:body, [cell.(0, 1, 2)]}]),
+        grid.([], [{:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :left], [{:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 1, 1)]}]),
+        grid.([:none, :right], [{:body, [cell.(0, 1, 1)]}, {:foot, [cell.(0, 1, 1)]}])
+      ]
+
+      for document <- invalid do
+        assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, options), inspect(document)
+      end
+
+      assert MDEx.to_markdown(grid.([:none, :left], [{:head, [cell.(0, 1, 1)]}, {:body, [cell.(0, 2, 1)]}]), options) ==
+               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
+  end
+
   describe "to_json" do
     test "converts fragment to json" do
       frag = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "test"}]}
@@ -2019,9 +2233,62 @@ defmodule MDExTest do
     end
   end
 
+  describe "plugins" do
+    test "to_slack, to_delta and to_xml attach each plugin and run each step once" do
+      me = self()
+
+      plugin = fn document ->
+        send(me, :attached)
+
+        Document.append_steps(document,
+          bang: fn document ->
+            send(me, :step_ran)
+
+            MDEx.traverse_and_update(document, fn
+              %Text{} = text -> %{text | literal: text.literal <> "!"}
+              node -> node
+            end)
+          end
+        )
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+
+      xml =
+        MDEx.to_xml!(%Document{
+          nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
+          sourcepos: sourcepos
+        })
+
+      for source <- ["hi", MDEx.parse_document!("hi")],
+          {fun, expected} <- [
+            to_slack: {:ok, "hi!\n"},
+            to_slack!: "hi!\n",
+            to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
+            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}],
+            to_xml: {:ok, xml},
+            to_xml!: xml
+          ] do
+        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached, "#{fun} #{inspect(source)}"
+        refute_received :step_ran, "#{fun} #{inspect(source)}"
+      end
+    end
+  end
+
   describe "anchorize" do
     test "converts text to anchor" do
       assert MDEx.anchorize("Hello World") == "hello-world"
+    end
+
+    test "anchorize and dangerous_url? take invalid UTF-8" do
+      assert MDEx.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+      assert MDEx.anchorize(<<255>>) == "-1"
+      assert MDEx.dangerous_url?("javascript:" <> <<255>>)
+      refute MDEx.dangerous_url?(<<255>>)
+      refute MDEx.dangerous_url?(<<255>> <> "data:text/html")
     end
   end
 
@@ -2058,6 +2325,87 @@ defmodule MDExTest do
       for fun <- [:to_html, :to_xml, :to_markdown],
           document <- [document, Document.put_markdown(document, "more")] do
         assert {:error, %MDEx.DecodeError{document: ^document}} = apply(MDEx, fun, [document, []]), "#{fun}"
+      end
+    end
+
+    test "to_json and to_slack return a decode error for nodes that are not a list of nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+      for nodes <- [[1], :x, nil, [%{nodes: [], sourcepos: sourcepos}], [heading | :x], [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]],
+          fun <- [:to_json, :to_slack] do
+        document = %Document{nodes: nodes}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = apply(MDEx, fun, [document, []]), "#{fun} #{inspect(nodes)}"
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", [document, []]) end
+      end
+
+      for fun <- [:to_json, :to_slack] do
+        map = %{nodes: [1], sourcepos: sourcepos}
+        assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = apply(MDEx, fun, [map, []]), "#{fun}"
+      end
+
+      for nodes <- [[heading | :x], :x, [1]], fun <- [:to_json, :to_slack] do
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = apply(MDEx, fun, ["# hi", [plugins: [plugin]]]),
+               "#{fun} #{inspect(nodes)}"
+
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", ["# hi", [plugins: [plugin]]]) end
+      end
+    end
+
+    test "to_slack and to_json return a decode error for a node field of the wrong type" do
+      for node <- [
+            %Text{literal: 123},
+            %Text{literal: nil},
+            %MDEx.Code{literal: :x},
+            %MDEx.HtmlInline{literal: 123},
+            %MDEx.Math{literal: nil},
+            %MDEx.Image{url: "u", title: 123, nodes: []},
+            %MDEx.ShortCode{code: "smile", emoji: nil},
+            %MDEx.FootnoteReference{name: 123}
+          ],
+          document <- [%Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}] do
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      for block <- [
+            %MDEx.CodeBlock{literal: 123},
+            %MDEx.MathBlock{literal: :x},
+            %MDEx.Alert{title: 123, nodes: []},
+            %MDEx.BlockDirective{info: nil, nodes: []}
+          ] do
+        document = %Document{nodes: [block]}
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(block)
+      end
+
+      for url <- [nil, 123, :x, ["a"], %{}, {1, 2}, <<1::3>>, ["a" | :x], %MDEx.Sourcepos{}],
+          node <- [
+            %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}
+          ] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
+      document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+
+      for texts <- [123, nil, [1], [{"a", 1} | :x]] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document), inspect(texts)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
       end
     end
 
