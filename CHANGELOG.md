@@ -17,6 +17,10 @@
 - Add `MDEx.dangerous_url?/1`, which asks the selected parser whether a URL is dangerous.
 - `sanitize: :clean` uses ammonia's own allowlists, the options of `MDEx.Options.clean_sanitize_options/0`, in `MDEx.to_html/2`, `MDEx.safe_html/2`, `MDEx.new/1`, `use MDEx` and `MDEx.Document.put_sanitize_options/2`. A keyword list given to `put_sanitize_options/2` on a `:clean` document merges over those options.
 
+### Bug Fixes
+
+- With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
 ### Breaking Changes
