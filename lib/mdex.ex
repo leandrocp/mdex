@@ -150,7 +150,7 @@ defmodule MDEx do
         "<h1>Hello</h1>"
 
   """
-  @type source :: markdown :: String.t() | Document.t()
+  @type source :: markdown :: String.t() | Document.t() | MDEx.Fragment.t()
 
   @deprecated "Use `MDEx.Document.default_extension_options/0` instead"
   def default_extension_options, do: Document.default_extension_options()
@@ -1101,7 +1101,7 @@ defmodule MDEx do
       {:ok, "### Hello"}
 
   """
-  @spec to_markdown(Document.t() | MDEx.Parser.fragment(), MDEx.Document.options()) ::
+  @spec to_markdown(Document.t() | MDEx.Fragment.t(), MDEx.Document.options()) ::
           {:ok, String.t()} | {:error, MDEx.DecodeError.t()} | {:error, MDEx.InvalidInputError.t()}
   def to_markdown(document, options \\ [])
 
@@ -1122,7 +1122,7 @@ defmodule MDEx do
   @doc """
   Same as `to_markdown/2` but raises `MDEx.DecodeError` or `MDEx.InvalidInputError` if the conversion fails.
   """
-  @spec to_markdown!(Document.t() | MDEx.Parser.fragment(), MDEx.Document.options()) :: String.t()
+  @spec to_markdown!(Document.t() | MDEx.Fragment.t(), MDEx.Document.options()) :: String.t()
   def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md

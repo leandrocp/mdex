@@ -2293,7 +2293,7 @@ defmodule MDEx.Document do
   def options_schema, do: @options_schema
 
   @doc false
-  def fragment?(source), do: MDEx.Parser.fragment?(source)
+  def fragment?(source), do: MDEx.Fragment.fragment?(source)
 
   @doc """
   Wraps nodes in a `MDEx.Document`.
