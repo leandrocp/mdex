@@ -332,43 +332,24 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Benchmark
 
-A [benchmark](benchmark.exs) is available to compare existing libs:
+The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-18 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
 
-```text
-Name                      ips        average  deviation         median         99th %
-cmark                 8681.81       0.115 ms    ±50.21%       0.111 ms       0.161 ms
-mdex_native           6560.90       0.152 ms     ±7.26%       0.149 ms       0.199 ms
-mdex                   395.26        2.53 ms    ±10.58%        2.49 ms        2.98 ms
-md                     278.94        3.59 ms     ±8.62%        3.55 ms        3.91 ms
-earmark                 69.86       14.32 ms     ±6.02%       14.24 ms       15.41 ms
-erlang-markdown          4.80      208.43 ms     ±0.75%      208.19 ms      213.13 ms
+| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
+|---|---|---:|---:|---:|---:|
+| Markdown → HTML, defaults | small (540 B) | 10 µs | 181 µs | 18x | 1.11x |
+| | medium (13 KB) | 120 µs | 2.55 ms | 21x | 1.02x |
+| | large (204 KB) | 2.14 ms | 45.3 ms | 21x | 1.01x |
+| Markdown → HTML, GFM options | small | 19 µs | 229 µs | 12x | 1.40x |
+| | medium | 187 µs | 3.79 ms | 20x | 1.05x |
+| | large | 2.51 ms | 52.7 ms | 21x | 1.01x |
+| Markdown → AST | small | 23 µs | 120 µs | 5.2x | 1.02x |
+| | medium | 207 µs | 2.08 ms | 10x | 1.00x |
+| | large | 2.70 ms | 35.2 ms | 13x | 1.00x |
+| AST → HTML | small | 27 µs | 66 µs | 2.4x | 1.05x |
+| | medium | 217 µs | 594 µs | 2.7x | 1.01x |
+| | large | 2.89 ms | 11.9 ms | 4.1x | 1.00x |
 
-Comparison:
-cmark                 8681.81
-mdex_native           6560.90 - 1.32x slower +0.0372 ms
-mdex                   395.26 - 21.96x slower +2.41 ms
-md                     278.94 - 31.12x slower +3.47 ms
-earmark                 69.86 - 124.28x slower +14.20 ms
-erlang-markdown          4.80 - 1809.56x slower +208.32 ms
-
-Memory usage statistics:
-
-Name                    average  deviation         median         99th %
-cmark                0.00006 MB     ±0.00%     0.00006 MB     0.00006 MB
-mdex_native          0.00008 MB     ±0.00%     0.00008 MB     0.00008 MB
-mdex                    2.36 MB     ±0.00%        2.36 MB        2.36 MB
-md                     11.77 MB     ±0.00%       11.77 MB       11.77 MB
-earmark                 7.91 MB     ±0.00%        7.91 MB        7.91 MB
-erlang-markdown       956.16 MB     ±0.00%      956.16 MB      956.16 MB
-
-Comparison:
-cmark                0.00006 MB
-mdex_native          0.00008 MB - 1.38x memory usage +0.00002 MB
-mdex                    2.36 MB - 38615.38x memory usage +2.36 MB
-md                     11.77 MB - 192838.89x memory usage +11.77 MB
-earmark                 7.91 MB - 129581.63x memory usage +7.91 MB
-erlang-markdown       956.16 MB - 15665687.31x memory usage +956.16 MB
-```
+On the small input a mdex_native call reads on one of two levels about 6 µs apart, depending on the BEAM process that calls it, even on an idle machine, so the small rows of the `mdex_native` column and their `mdex_pure / mdex_native` ratios carry that 6 µs. On the medium and large inputs, a Benchee median differs by up to 10% between runs on the same build. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 2% and 5% to the AST rows, and 11% with defaults, because MDEx passes mdex_native its full options while `MDExNative.to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.8 µs on the small input, because it validates the keyword list and converts it for the parser on every call.
 
 The most performance gain is using the `~MD` sigil to compile the Markdown instead of parsing it at runtime,
 prefer using it when possible.
