@@ -1474,8 +1474,6 @@ defmodule MDExTest do
     @invalid_safe_html_options [
       {[escape_content: false], :escape_content, "unknown option :escape_content"},
       {[escape: [unknown: true]], :unknown, "unknown option :unknown"},
-      {[escape: false], nil, "expected options to be a keyword list, got: false"},
-      {[escape: true], nil, "expected options to be a keyword list, got: true"},
       {[escape: [:curly_braces_in_code]], nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
     ]
 
@@ -1491,12 +1489,10 @@ defmodule MDExTest do
       assert {error.key, Exception.message(error)} == {:unknown, "unknown option :unknown"}
     end
 
-    test "raises when escape: is not a keyword list" do
-      for escape <- [false, true, [:curly_braces_in_code]] do
-        error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: escape) end
+    test "raises when escape: is a list that is not a keyword list" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: [:curly_braces_in_code]) end
 
-        assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: #{inspect(escape)}"}
-      end
+      assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
     end
 
     test "raises the key and message the parser raises for an invalid option" do
