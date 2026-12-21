@@ -266,7 +266,7 @@ defmodule MDEx do
 
   def parse_document({:markdown, markdown}, %MDEx.Options{} = options) when is_binary(markdown) do
     with {:ok, %{nodes: nodes, sourcepos: sourcepos}} <- MDEx.ParserChoice.parser().parse_document(markdown, options) do
-      {:ok, %{new() | nodes: nodes, sourcepos: sourcepos}}
+      {:ok, %{new() | nodes: nodes, sourcepos: sourcepos, options: document_options(options)}}
     end
   end
 
@@ -1428,6 +1428,32 @@ defmodule MDEx do
   rescue
     error in NimbleOptions.ValidationError -> {:error, error}
   end
+
+  @spec document_options(MDEx.Options.t()) :: Document.options()
+  defp document_options(%MDEx.Options{} = options) do
+    Keyword.merge(default_document().options,
+      extension: Map.to_list(options.extension),
+      parse: Map.to_list(options.parse),
+      render: Map.to_list(options.render),
+      syntax_highlight: syntax_highlight_option(options.syntax_highlight),
+      sanitize: keyword_option(options.sanitize),
+      budget: Map.to_list(options.budget)
+    )
+  end
+
+  @spec syntax_highlight_option(MDEx.Options.syntax_highlight()) :: keyword() | nil
+  defp syntax_highlight_option(syntax_highlight) when is_map(syntax_highlight),
+    do: syntax_highlight |> Map.to_list() |> syntax_highlight_option()
+
+  defp syntax_highlight_option(syntax_highlight) when is_list(syntax_highlight),
+    do: Keyword.replace_lazy(syntax_highlight, :opts, &keyword_option/1)
+
+  defp syntax_highlight_option(syntax_highlight), do: keyword_option(syntax_highlight)
+
+  @spec keyword_option(map() | keyword() | :clean | false | nil) :: keyword() | :clean | nil
+  defp keyword_option(value) when is_map(value), do: Map.to_list(value)
+  defp keyword_option(false), do: nil
+  defp keyword_option(value), do: value
 
   @spec put_call_options(Document.t(), Document.options()) :: {:ok, Document.t()} | {:error, NimbleOptions.ValidationError.t()}
   defp put_call_options(document, options) do

@@ -3107,6 +3107,41 @@ defmodule MDExTest do
                MDEx.parse_document("~a~", MDEx.Options.validate!(extension: [strikethrough: true]))
     end
 
+    test "parse_document/2 with Markdown keeps the struct's options in the document" do
+      assert {:ok, document} = MDEx.parse_document("a", MDEx.Options.validate!(render: [unsafe: true]))
+      assert document.options[:render][:unsafe] == true
+    end
+
+    test "to_html/1 with a document parsed with the struct renders with its options" do
+      assert MDEx.to_html(MDEx.parse_document!("<b>x</b>", MDEx.Options.validate!(render: [unsafe: true]))) == {:ok, "<p><b>x</b></p>"}
+    end
+
+    @tag :sanitize
+    test "to_html/2 with a document parsed with sanitize: false takes a later sanitize option" do
+      document = MDEx.parse_document!("<b>x</b><script>y</script>", MDEx.Options.validate!(render: [unsafe: true], sanitize: false))
+      assert MDEx.to_html(document, sanitize: []) == {:ok, "<p><b>x</b></p>"}
+    end
+
+    @tag :sanitize
+    test "to_html/2 with a document parsed with the default sanitize options takes a later sanitize option" do
+      options = MDEx.Options.validate!(render: [unsafe: true], sanitize: MDEx.Options.default_sanitize_options())
+      document = MDEx.parse_document!("<video></video>", options)
+      assert MDEx.to_html(document, sanitize: [add_tags: ["video"]]) == {:ok, "<p><video></video></p>"}
+    end
+
+    @tag :syntax_highlight
+    test "to_html/1 with a document parsed with a syntax_highlight map renders" do
+      document = MDEx.parse_document!("x", MDEx.Options.validate!(syntax_highlight: %{engine: :lumis}))
+      assert MDEx.to_html(document) == {:ok, "<p>x</p>"}
+    end
+
+    @tag :syntax_highlight
+    test "to_html/1 with a document parsed with a syntax_highlight opts map renders with its theme" do
+      options = MDEx.Options.validate!(syntax_highlight: [engine: :lumis, opts: %{formatter: {:html_inline, theme: "github_light"}}])
+      assert {:ok, html} = MDEx.to_html(MDEx.parse_document!("```elixir\n:a\n```", options))
+      assert html =~ "background-color: #ffffff;"
+    end
+
     test "parse_document/2 with JSON returns the document it returns without options", %{hardbreaks: hardbreaks} do
       json = ~s|{"nodes":[{"nodes":[{"literal":"a","node_type":"MDEx.Text"}],"node_type":"MDEx.Paragraph"}],"node_type":"MDEx.Document"}|
       assert MDEx.parse_document({:json, json}, hardbreaks) == MDEx.parse_document({:json, json})
