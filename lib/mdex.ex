@@ -1398,8 +1398,9 @@ defmodule MDEx do
   @spec render_with_options(Document.t(), MDEx.Options.t(), converter()) ::
           {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
   defp render_with_options(document, options, converter) do
-    with {:ok, document} <- run_result(document),
-         document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers]) do
+    with {:ok, document} <- run_result(document) do
+      document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
+
       document
       |> converter.(options)
       |> document_result(document)
