@@ -36,20 +36,48 @@ defmodule MDEx.StreamTest do
     |> Map.get(:nodes)
   end
 
-  test "keeps the blank lines that end an HTML block between runs" do
-    for {chunks, html} <- [
-          {["<pre>a\n\n", "b"], "<pre>a\n\nb"},
-          {["<!-- a\n\n", "b"], "<!-- a\n\nb"},
-          {["<script>\nx\n\n\n", "y\n"], "<script>\nx\n\n\ny"}
-        ],
-        auto_close <- [false, true] do
-      document =
-        Enum.reduce(chunks, MDEx.new(render: [unsafe: true], auto_close: auto_close), fn chunk, document ->
-          [chunk] |> Enum.into(document) |> Document.run()
-        end)
+  describe "the blank lines that end an HTML block between runs" do
+    @spec run_each_chunk([String.t()], boolean()) :: Document.t()
+    defp run_each_chunk(chunks, auto_close) do
+      Enum.reduce(chunks, MDEx.new(render: [unsafe: true], auto_close: auto_close), fn chunk, document ->
+        [chunk] |> Enum.into(document) |> Document.run()
+      end)
+    end
 
-      assert {chunks, auto_close, MDEx.to_html!(document)} == {chunks, auto_close, html}
-      assert MDEx.to_html!(Enum.join(chunks), render: [unsafe: true]) == html
+    test "stay in a <pre> block without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<pre>a\n\n", "b"], false)) == "<pre>a\n\nb"
+    end
+
+    test "stay in a <pre> block with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<pre>a\n\n", "b"], true)) == "<pre>a\n\nb"
+    end
+
+    test "stay in an HTML comment without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<!-- a\n\n", "b"], false)) == "<!-- a\n\nb"
+    end
+
+    test "stay in an HTML comment with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<!-- a\n\n", "b"], true)) == "<!-- a\n\nb"
+    end
+
+    test "stay in a <script> block without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<script>\nx\n\n\n", "y\n"], false)) == "<script>\nx\n\n\ny"
+    end
+
+    test "stay in a <script> block with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<script>\nx\n\n\n", "y\n"], true)) == "<script>\nx\n\n\ny"
+    end
+
+    test "match to_html!/2 of the joined <pre> block" do
+      assert MDEx.to_html!("<pre>a\n\nb", render: [unsafe: true]) == "<pre>a\n\nb"
+    end
+
+    test "match to_html!/2 of the joined HTML comment" do
+      assert MDEx.to_html!("<!-- a\n\nb", render: [unsafe: true]) == "<!-- a\n\nb"
+    end
+
+    test "match to_html!/2 of the joined <script> block" do
+      assert MDEx.to_html!("<script>\nx\n\n\ny\n", render: [unsafe: true]) == "<script>\nx\n\n\ny"
     end
   end
 

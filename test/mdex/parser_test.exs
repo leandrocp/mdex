@@ -20,15 +20,21 @@ defmodule MDEx.ParserTest do
       assert [%MDEx.WikiLink{embed: true, url: "page"}] = document[MDEx.WikiLink]
     end
 
-    test "enumerate the nodes they hold", %{callout: callout} do
+    test "a callout enumerates the text of its title", %{callout: callout} do
+      assert Enum.any?(callout, &match?(%MDEx.Text{literal: "Title"}, &1))
+    end
+
+    test "a callout title enumerates the nodes it holds", %{callout: callout} do
       [title | _] = callout.nodes
 
-      assert Enum.any?(callout, &match?(%MDEx.Text{literal: "Title"}, &1))
       assert Enum.any?(title, &match?(%MDEx.Strong{}, &1))
     end
 
-    test "are fragments", %{callout: callout} do
+    test "a callout is a fragment", %{callout: callout} do
       assert MDEx.Document.fragment?(callout)
+    end
+
+    test "an inline comment is a fragment" do
       assert MDEx.Document.fragment?(%MDEx.CommentInline{})
     end
 
@@ -41,8 +47,10 @@ defmodule MDEx.ParserTest do
     end
 
     test "write the fold of a callout and the embed of a wiki-link to XML", %{decoded: decoded} do
-      assert MDEx.to_xml!(decoded) =~ ~s(fold="collapsed")
-      assert MDEx.to_xml!(decoded) =~ ~s(embed="true")
+      xml = MDEx.to_xml!(decoded)
+
+      assert xml =~ ~s(fold="collapsed")
+      assert xml =~ ~s(embed="true")
     end
 
     test "write an embedded wiki-link to Markdown", %{decoded: decoded} do
@@ -62,11 +70,12 @@ defmodule MDEx.ParserTest do
       refute html =~ "block comment"
     end
 
-    test "render to the HTML of their Markdown from a parsed or a JSON-decoded document", %{document: document, decoded: decoded} do
-      html = MDEx.to_html!(@obsidian_markdown, @obsidian_options)
+    test "render to the HTML of their Markdown from a parsed document", %{document: document} do
+      assert MDEx.to_html!(document) == MDEx.to_html!(@obsidian_markdown, @obsidian_options)
+    end
 
-      assert MDEx.to_html!(document) == html
-      assert MDEx.to_html!(decoded) == html
+    test "render to the HTML of their Markdown from a JSON-decoded document", %{decoded: decoded} do
+      assert MDEx.to_html!(decoded) == MDEx.to_html!(@obsidian_markdown, @obsidian_options)
     end
 
     test "wikilinks_ignore_embeds leaves an embedded wiki-link as text" do
@@ -77,71 +86,233 @@ defmodule MDEx.ParserTest do
 
   @slow_markdown String.duplicate("a *b* [c](d) ", 50_000)
 
-  @tag :budget
-  test "the budget reaches every native parse; non-bang functions return the error" do
-    budget = [budget: [parse_time: 1]]
-    document = MDEx.new([markdown: @slow_markdown] ++ budget)
+  describe "the parse_time budget" do
+    @describetag :budget
 
-    for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} =
-               apply(MDEx, function, [@slow_markdown, budget])
+    setup do
+      markdown = @slow_markdown
+      %{markdown: markdown, document: MDEx.new(markdown: markdown, budget: [parse_time: 1])}
+    end
 
+    test "parse_document/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.parse_document(markdown, budget: [parse_time: 1])
+    end
+
+    test "parse_document!/2 on Markdown raises the error", %{markdown: markdown} do
       assert_raise MDEx.ParseTimeExceededError, fn ->
-        apply(MDEx, :"#{function}!", [@slow_markdown, budget])
+        MDEx.parse_document!(markdown, budget: [parse_time: 1])
       end
     end
 
-    for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDEx.ParseTimeExceededError{}} = apply(MDEx, function, [document])
+    test "to_html/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.to_html(markdown, budget: [parse_time: 1])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDEx.ParseTimeExceededError{}} = MDEx.Document.run(document)
+    test "to_html!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDEx.to_html!(markdown, budget: [parse_time: 1])
+      end
+    end
 
-    assert_raise MDEx.ParseTimeExceededError, fn ->
-      [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
+    test "to_xml/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.to_xml(markdown, budget: [parse_time: 1])
+    end
+
+    test "to_xml!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDEx.to_xml!(markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "to_json/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.to_json(markdown, budget: [parse_time: 1])
+    end
+
+    test "to_json!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDEx.to_json!(markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "to_delta/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.to_delta(markdown, budget: [parse_time: 1])
+    end
+
+    test "to_delta!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDEx.to_delta!(markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "to_slack/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseTimeExceededError{parse_time: 1}} = MDEx.to_slack(markdown, budget: [parse_time: 1])
+    end
+
+    test "to_slack!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        MDEx.to_slack!(markdown, budget: [parse_time: 1])
+      end
+    end
+
+    test "to_html/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_html(document)
+    end
+
+    test "to_xml/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_xml(document)
+    end
+
+    test "to_json/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_json(document)
+    end
+
+    test "to_delta/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_delta(document)
+    end
+
+    test "to_slack/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_slack(document)
+    end
+
+    test "to_markdown/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseTimeExceededError{}} = MDEx.to_markdown(document)
+    end
+
+    test "MDEx.Document.run/1 halts the document with the error", %{document: document} do
+      assert {%MDEx.Document{halted: true}, %MDEx.ParseTimeExceededError{}} = MDEx.Document.run(document)
+    end
+
+    test "MDEx.stream/2 raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseTimeExceededError, fn ->
+        [markdown] |> MDEx.stream(budget: [parse_time: 1]) |> Enum.to_list()
+      end
+    end
+
+    test "a parse time of zero leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_time: 0]) == MDEx.to_html!(markdown)
+    end
+
+    test "a parse time of a generous limit leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_time: 60_000]) == MDEx.to_html!(markdown)
+    end
+
+    test "a parse time of nil leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_time: nil]) == MDEx.to_html!(markdown)
     end
   end
 
-  @tag :budget
-  test "a parse time of zero, nil, or a generous limit leaves the output unchanged" do
-    html = MDEx.to_html!(@slow_markdown)
+  describe "the parse_memory budget" do
+    @describetag :budget
 
-    for parse_time <- [0, 60_000, nil] do
-      assert MDEx.to_html!(@slow_markdown, budget: [parse_time: parse_time]) == html
+    setup do
+      markdown = @slow_markdown
+      %{markdown: markdown, document: MDEx.new(markdown: markdown, budget: [parse_memory: 1_000])}
     end
-  end
 
-  @tag :budget
-  test "the memory budget reaches every native parse; non-bang functions return the error" do
-    budget = [budget: [parse_memory: 1_000]]
-    document = MDEx.new([markdown: @slow_markdown] ++ budget)
+    test "parse_document/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.parse_document(markdown, budget: [parse_memory: 1_000])
+    end
 
-    for function <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack] do
-      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} =
-               apply(MDEx, function, [@slow_markdown, budget])
-
+    test "parse_document!/2 on Markdown raises the error", %{markdown: markdown} do
       assert_raise MDEx.ParseMemoryExceededError, fn ->
-        apply(MDEx, :"#{function}!", [@slow_markdown, budget])
+        MDEx.parse_document!(markdown, budget: [parse_memory: 1_000])
       end
     end
 
-    for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-      assert {:error, %MDEx.ParseMemoryExceededError{}} = apply(MDEx, function, [document])
+    test "to_html/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.to_html(markdown, budget: [parse_memory: 1_000])
     end
 
-    assert {%MDEx.Document{halted: true}, %MDEx.ParseMemoryExceededError{}} = MDEx.Document.run(document)
-
-    assert_raise MDEx.ParseMemoryExceededError, fn ->
-      [@slow_markdown] |> MDEx.stream(budget) |> Enum.to_list()
+    test "to_html!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDEx.to_html!(markdown, budget: [parse_memory: 1_000])
+      end
     end
-  end
 
-  @tag :budget
-  test "a parse memory of zero, nil, or a generous limit leaves the output unchanged" do
-    html = MDEx.to_html!(@slow_markdown)
+    test "to_xml/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.to_xml(markdown, budget: [parse_memory: 1_000])
+    end
 
-    for parse_memory <- [0, 1_000_000_000, nil] do
-      assert MDEx.to_html!(@slow_markdown, budget: [parse_memory: parse_memory]) == html
+    test "to_xml!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDEx.to_xml!(markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "to_json/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.to_json(markdown, budget: [parse_memory: 1_000])
+    end
+
+    test "to_json!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDEx.to_json!(markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "to_delta/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.to_delta(markdown, budget: [parse_memory: 1_000])
+    end
+
+    test "to_delta!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDEx.to_delta!(markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "to_slack/2 on Markdown returns the error", %{markdown: markdown} do
+      assert {:error, %MDEx.ParseMemoryExceededError{parse_memory: 1_000}} = MDEx.to_slack(markdown, budget: [parse_memory: 1_000])
+    end
+
+    test "to_slack!/2 on Markdown raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        MDEx.to_slack!(markdown, budget: [parse_memory: 1_000])
+      end
+    end
+
+    test "to_html/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_html(document)
+    end
+
+    test "to_xml/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_xml(document)
+    end
+
+    test "to_json/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_json(document)
+    end
+
+    test "to_delta/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_delta(document)
+    end
+
+    test "to_slack/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_slack(document)
+    end
+
+    test "to_markdown/1 on a document returns the error", %{document: document} do
+      assert {:error, %MDEx.ParseMemoryExceededError{}} = MDEx.to_markdown(document)
+    end
+
+    test "MDEx.Document.run/1 halts the document with the error", %{document: document} do
+      assert {%MDEx.Document{halted: true}, %MDEx.ParseMemoryExceededError{}} = MDEx.Document.run(document)
+    end
+
+    test "MDEx.stream/2 raises the error", %{markdown: markdown} do
+      assert_raise MDEx.ParseMemoryExceededError, fn ->
+        [markdown] |> MDEx.stream(budget: [parse_memory: 1_000]) |> Enum.to_list()
+      end
+    end
+
+    test "a parse memory of zero leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_memory: 0]) == MDEx.to_html!(markdown)
+    end
+
+    test "a parse memory of a generous limit leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_memory: 1_000_000_000]) == MDEx.to_html!(markdown)
+    end
+
+    test "a parse memory of nil leaves the output of to_html!/2 unchanged", %{markdown: markdown} do
+      assert MDEx.to_html!(markdown, budget: [parse_memory: nil]) == MDEx.to_html!(markdown)
     end
   end
 
@@ -207,11 +378,12 @@ defmodule MDEx.ParserTest do
       assert html =~ ~s(<p id="^blk">Para </p>)
     end
 
-    test "render to the HTML of their Markdown from a parsed or a JSON-decoded document", %{document: document, decoded: decoded} do
-      html = MDEx.to_html!(@grid_markdown, @grid_options)
+    test "render to the HTML of their Markdown from a parsed document", %{document: document} do
+      assert MDEx.to_html!(document) == MDEx.to_html!(@grid_markdown, @grid_options)
+    end
 
-      assert MDEx.to_html!(document) == html
-      assert MDEx.to_html!(decoded) == html
+    test "render to the HTML of their Markdown from a JSON-decoded document", %{decoded: decoded} do
+      assert MDEx.to_html!(decoded) == MDEx.to_html!(@grid_markdown, @grid_options)
     end
   end
 
@@ -253,46 +425,59 @@ defmodule MDEx.ParserTest do
     end
   end
 
+  @attributes_markdown "# Hi {#x .y}\n\n```text {.z}\nx\n```\n"
+  @attributes_options [extension: [header_attributes: true, fenced_code_attributes: true], syntax_highlight: nil]
+
   test "render: [attributes: true] renders parsed attributes on headings and code blocks" do
-    markdown = "# Hi {#x .y}\n\n```text {.z}\nx\n```\n"
-    options = [extension: [header_attributes: true, fenced_code_attributes: true], syntax_highlight: nil]
-
-    assert MDEx.to_html!(markdown, Keyword.put(options, :render, unsafe: true, attributes: true)) ==
+    assert MDEx.to_html!(@attributes_markdown, Keyword.put(@attributes_options, :render, unsafe: true, attributes: true)) ==
              ~s(<h1 id="x" class="y">Hi</h1>\n<pre class="z"><code class="language-text">x\n</code></pre>)
+  end
 
-    assert MDEx.to_html!(markdown, Keyword.put(options, :render, unsafe: true)) ==
+  test "parsed attributes on headings and code blocks are not rendered without render: [attributes: true]" do
+    assert MDEx.to_html!(@attributes_markdown, Keyword.put(@attributes_options, :render, unsafe: true)) ==
              ~s(<h1>Hi</h1>\n<pre><code class="language-text">x\n</code></pre>)
   end
 
-  test "preserves escaped character children through the parser" do
-    options = [parse: [escaped_char_spans: true], render: [escaped_char_spans: true]]
-    document = MDEx.parse_document!(~S(\*escaped\*), options)
+  @escaped_options [parse: [escaped_char_spans: true], render: [escaped_char_spans: true]]
 
-    assert %MDEx.Document{
-             nodes: [
-               %MDEx.Paragraph{
-                 nodes: [
-                   %MDEx.Escaped{nodes: [%MDEx.Text{literal: "*"}]},
-                   %MDEx.Text{literal: "escaped"},
-                   %MDEx.Escaped{nodes: [%MDEx.Text{literal: "*"}]}
-                 ]
-               }
-             ]
-           } = document
+  describe "escaped character children" do
+    setup do
+      %{document: MDEx.parse_document!(~S(\*escaped\*), @escaped_options)}
+    end
 
-    assert MDEx.to_markdown!(document) == "\\*escaped\\*"
-    assert MDEx.to_html!(document) == "<p><span data-escaped-char>*</span>escaped<span data-escaped-char>*</span></p>"
+    test "parse into escaped nodes holding the character", %{document: document} do
+      assert %MDEx.Document{
+               nodes: [
+                 %MDEx.Paragraph{
+                   nodes: [
+                     %MDEx.Escaped{nodes: [%MDEx.Text{literal: "*"}]},
+                     %MDEx.Text{literal: "escaped"},
+                     %MDEx.Escaped{nodes: [%MDEx.Text{literal: "*"}]}
+                   ]
+                 }
+               ]
+             } = document
+    end
+
+    test "write back to escaped Markdown", %{document: document} do
+      assert MDEx.to_markdown!(document) == "\\*escaped\\*"
+    end
+
+    test "render to HTML as escaped character spans", %{document: document} do
+      assert MDEx.to_html!(document) == "<p><span data-escaped-char>*</span>escaped<span data-escaped-char>*</span></p>"
+    end
   end
 
   @tag :syntax_highlight
-  test "a highlighter the parser package was built without returns MDEx.SyntaxHighlightError" do
-    markdown = "```elixir\n1\n```"
-    options = [syntax_highlight: [engine: :syntect]]
+  test "to_html/2 with a highlighter the parser package was built without returns MDEx.SyntaxHighlightError" do
+    assert {:error, %MDEx.SyntaxHighlightError{message: "Syntect is not enabled." <> _}} =
+             MDEx.to_html("```elixir\n1\n```", syntax_highlight: [engine: :syntect])
+  end
 
-    assert {:error, %MDEx.SyntaxHighlightError{message: "Syntect is not enabled." <> _}} = MDEx.to_html(markdown, options)
-
+  @tag :syntax_highlight
+  test "to_html!/2 with a highlighter the parser package was built without raises MDEx.SyntaxHighlightError" do
     assert_raise MDEx.SyntaxHighlightError, fn ->
-      MDEx.to_html!(markdown, options)
+      MDEx.to_html!("```elixir\n1\n```", syntax_highlight: [engine: :syntect])
     end
   end
 end
