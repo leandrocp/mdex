@@ -341,32 +341,23 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Benchmark
 
-The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-21 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
+Markdown → HTML on the small input (540 B). [RESULTS.md](https://github.com/leandrocp/mdex/blob/main/benchmarks/RESULTS.md) has every library, input and operation.
 
-| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | mdex+native / mdex_native | mdex+pure / mdex_pure |
-|---|---|---:|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 11 µs | 180 µs | 16x | 1.03x | 1.00x |
-| | medium (13 KB) | 121 µs | 2.52 ms | 21x | 1.01x | 1.00x |
-| | large (205 KB) | 2.13 ms | 45.0 ms | 21x | 1.00x | 1.00x |
-| Markdown → HTML, GFM options as a keyword list | small | 20 µs | 220 µs | 11x | 1.42x | 1.04x |
-| | medium | 188 µs | 3.82 ms | 20x | 1.04x | 1.01x |
-| | large | 2.48 ms | 51.0 ms | 21x | 1.01x | 1.01x |
-| Markdown → HTML, GFM options as an `MDEx.Options` struct | small | 20 µs | 219 µs | 11x | 1.01x | 1.00x |
-| | medium | 188 µs | 3.80 ms | 20x | 1.00x | 1.00x |
-| | large | 2.50 ms | 50.8 ms | 20x | 1.00x | 1.00x |
-| Markdown → AST | small | 24 µs | 118 µs | 4.9x | 1.03x | 1.01x |
-| | medium | 202 µs | 2.07 ms | 10x | 1.01x | 1.00x |
-| | large | 2.69 ms | 34.6 ms | 13x | 1.01x | 1.00x |
-| AST → HTML | small | 28 µs | 81 µs | 3.0x | 1.02x | 1.01x |
-| | medium | 221 µs | 647 µs | 2.9x | 1.01x | 1.00x |
-| | large | 2.97 ms | 14.0 ms | 4.7x | 1.00x | 1.00x |
-
-The last two columns time MDEx against its parser, call by call in one BEAM. GFM options as a keyword list cost 1.42x on the small input, because MDEx validates them on every call. Validate them once with `MDEx.Options.validate!/1` and pass the struct instead, which costs 1.01x.
-
-The most performance gain is using the `~MD` sigil to compile the Markdown instead of parsing it at runtime,
-prefer using it when possible.
-
-To finish, a friendly reminder that all libs have their own strengths and trade-offs so use the one that better suits your needs.
+| Library | ips | vs fastest | median | p99 | deviation | memory | reductions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cmark | 114,817 | fastest | 8.00 µs | 22.38 µs | ±69.32% | 64 B | 34 |
+| mdex_native | 75,763 | 1.52x slower | 11.21 µs | 40.96 µs | ±54.24% | 200 B | 62 |
+| mdex+native | 71,191 | 1.61x slower | 11.96 µs | 47.88 µs | ±93.15% | 504 B | 124 |
+| markerl | 25,886 | 4.44x slower | 37.54 µs | 54.04 µs | ±13.13% | 276 KB | 5,795 |
+| mdex_pure | 5,377 | 21.36x slower | 180 µs | 300 µs | ±13.25% | 172 KB | 11,608 |
+| mdex+pure | 5,254 | 21.85x slower | 187 µs | 248 µs | ±7.59% | 175 KB | 11,939 |
+| md | 3,665 | 31.32x slower | 259 µs | 528 µs | ±25.44% | 683 KB | 15,485 |
+| earmark | 977 | 117x slower | 1.01 ms | 1.18 ms | ±7.30% | 509 KB | 49,979 |
+| erlang-markdown | 503 | 228x slower | 1.99 ms | 2.25 ms | ±6.96% | 8.39 MB | 401,889 |
+| markdownz | 427 | 269x slower | 2.32 ms | 2.63 ms | ±4.15% | 685 KB | 43,346 |
+| pandex | 28 | 4,112x slower | 35.21 ms | 52.14 ms | ±7.37% | 167 KB | 9,402 |
+| panpipe | 27 | 4,241x slower | 36.92 ms | 40.64 ms | ±2.51% | 168 KB | 9,757 |
+| esperanto | **error** | raised ** (FunctionClauseError) no function clause matching in NaryTree.to_map/2 | | | | | |
 
 ## Acknowledgements
 
