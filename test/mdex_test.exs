@@ -32,6 +32,22 @@ defmodule MDExTest do
     assert html == String.trim(expected)
   end
 
+  @spec document_with_nested_document() :: Document.t()
+  defp document_with_nested_document do
+    heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Title"}]}
+    %{MDEx.new() | nodes: [heading, MDEx.parse_document!("A *nested* paragraph")]}
+  end
+
+  @spec document_with_replaced_node() :: Document.t()
+  defp document_with_replaced_node do
+    "# Intro\n\n```include\nsnippet\n```\n"
+    |> MDEx.parse_document!()
+    |> MDEx.traverse_and_update(fn
+      %MDEx.CodeBlock{info: "include"} -> MDEx.parse_document!("**included** text")
+      node -> node
+    end)
+  end
+
   describe "option handling" do
     @tag :syntax_highlight
     test "inline syntax highlighting" do
@@ -190,31 +206,26 @@ defmodule MDExTest do
                ~s(<p><img src="https://elixir-lang.org/logo.png" alt="logo" /></p>)
     end
 
-    test "renders a nested document in place of it" do
-      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Title"}]}
-      built = %{MDEx.new() | nodes: [heading, MDEx.parse_document!("A *nested* paragraph")]}
+    @to_html_nested_renderers [
+      {"to_html/1", &MDEx.to_html/1, "<h1>Title</h1>\n<p>A <em>nested</em> paragraph</p>", "<h1>Intro</h1>\n<p><strong>included</strong> text</p>"},
+      {"to_markdown/1", &MDEx.to_markdown/1, "# Title\n\nA *nested* paragraph", "# Intro\n\n**included** text"},
+      {"to_xml/1", &MDEx.to_xml/1,
+       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Title</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">A </text>\n      <emph>\n        <text xml:space=\"preserve\">nested</text>\n      </emph>\n      <text xml:space=\"preserve\"> paragraph</text>\n    </paragraph>\n  </document>\n</document>",
+       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Intro</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <strong>\n        <text xml:space=\"preserve\">included</text>\n      </strong>\n      <text xml:space=\"preserve\"> text</text>\n    </paragraph>\n  </document>\n</document>"}
+    ]
 
-      assert MDEx.to_html(built) == {:ok, "<h1>Title</h1>\n<p>A <em>nested</em> paragraph</p>"}
-      assert MDEx.to_markdown(built) == {:ok, "# Title\n\nA *nested* paragraph"}
+    for {fun_name, fun, nested_output, replaced_output} <- @to_html_nested_renderers do
+      @to_html_fun fun
+      @to_html_nested_output nested_output
+      @to_html_replaced_output replaced_output
 
-      assert MDEx.to_xml(built) ==
-               {:ok,
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Title</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <text xml:space=\"preserve\">A </text>\n      <emph>\n        <text xml:space=\"preserve\">nested</text>\n      </emph>\n      <text xml:space=\"preserve\"> paragraph</text>\n    </paragraph>\n  </document>\n</document>"}
+      test "#{fun_name} renders a nested document in place of it" do
+        assert @to_html_fun.(document_with_nested_document()) == {:ok, @to_html_nested_output}
+      end
 
-      replaced =
-        "# Intro\n\n```include\nsnippet\n```\n"
-        |> MDEx.parse_document!()
-        |> MDEx.traverse_and_update(fn
-          %MDEx.CodeBlock{info: "include"} -> MDEx.parse_document!("**included** text")
-          node -> node
-        end)
-
-      assert MDEx.to_html(replaced) == {:ok, "<h1>Intro</h1>\n<p><strong>included</strong> text</p>"}
-      assert MDEx.to_markdown(replaced) == {:ok, "# Intro\n\n**included** text"}
-
-      assert MDEx.to_xml(replaced) ==
-               {:ok,
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n<document xmlns=\"http://commonmark.org/xml/1.0\">\n  <heading level=\"1\">\n    <text xml:space=\"preserve\">Intro</text>\n  </heading>\n  <document xmlns=\"http://commonmark.org/xml/1.0\">\n    <paragraph>\n      <strong>\n        <text xml:space=\"preserve\">included</text>\n      </strong>\n      <text xml:space=\"preserve\"> text</text>\n    </paragraph>\n  </document>\n</document>"}
+      test "#{fun_name} renders a document that traverse_and_update/2 put in place of a node" do
+        assert @to_html_fun.(document_with_replaced_node()) == {:ok, @to_html_replaced_output}
+      end
     end
 
     test "deprecated :document option still works" do
@@ -1065,20 +1076,22 @@ defmodule MDExTest do
                "<p><b>test</b> &lt;b&gt;test2&lt;/b&gt;</p>"
     end
 
-    @tag :sanitize
-    test "sanitize unsafe raw html" do
-      sanitize_options = MDEx.Document.default_sanitize_options()
+    @security_unsafe_raw_html [
+      {"keeps a heading", "<h1>test</h1>", "<h1>test</h1>"},
+      {"adds rel to a link", "<a href=https://elixir-lang.org/>Elixir</a>",
+       "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\">Elixir</a></p>"},
+      {"removes a script inside a link", "<a href=https://elixir-lang.org/><script>attack</script></a>",
+       "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\"></a></p>"}
+    ]
 
-      assert MDEx.to_html!("<h1>test</h1>", render: [unsafe: true], sanitize: sanitize_options) == "<h1>test</h1>"
+    for {case_name, html, expected} <- @security_unsafe_raw_html do
+      @security_html html
+      @security_expected expected
 
-      assert MDEx.to_html!("<a href=https://elixir-lang.org/>Elixir</a>", render: [unsafe: true], sanitize: sanitize_options) ==
-               "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\">Elixir</a></p>"
-
-      assert MDEx.to_html!("<a href=https://elixir-lang.org/><script>attack</script></a>",
-               render: [unsafe: true],
-               sanitize: sanitize_options
-             ) ==
-               "<p><a href=\"https://elixir-lang.org/\" rel=\"noopener noreferrer\"></a></p>"
+      @tag :sanitize
+      test "sanitize unsafe raw html #{case_name}" do
+        assert MDEx.to_html!(@security_html, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) == @security_expected
+      end
     end
 
     @clean_html ~s|<pre class="p" style="color: red"><code class="language-elixir" tabindex="0">x</code></pre><span class="s" data-line="1">s</span><script>x</script>|
@@ -1134,65 +1147,72 @@ defmodule MDExTest do
       assert MDEx.safe_html("<h1>a</h1>b", sanitize: %{rm_tags: ["h1"]}, escape: [content: false]) == "ab"
     end
 
-    @tag :sanitize
-    test "range of sanitize specifications" do
-      input = ~s"""
-      <h1 class="abc xyz" e="f" f="g" data-val="1" x-val="2" data-x="3">
-      <strong>te<!-- :) -->st</strong> <a id="elixir" href="https://elixir-lang.org/"></a>
-      </h1>
-      """
+    @sanitize_input ~s"""
+    <h1 class="abc xyz" e="f" f="g" data-val="1" x-val="2" data-x="3">
+    <strong>te<!-- :) -->st</strong> <a id="elixir" href="https://elixir-lang.org/"></a>
+    </h1>
+    """
 
-      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) <> "\n" == ~s"""
-             <h1>
-             <strong>test</strong> <a href="https://elixir-lang.org/" rel="noopener noreferrer"></a>
-             </h1>
-             """
+    @security_sanitize_specifications [
+      {"the default options", @sanitize_input, MDEx.Document.default_sanitize_options(),
+       ~s"""
+       <h1>
+       <strong>test</strong> <a href="https://elixir-lang.org/" rel="noopener noreferrer"></a>
+       </h1>
+       """},
+      {"every option set", @sanitize_input,
+       [
+         tags: ["h1"],
+         add_tags: ["a", "strong"],
+         rm_tags: ["strong"],
+         add_clean_content_tags: ["script"],
+         add_tag_attributes: %{"h1" => ["data-val"]},
+         add_tag_attribute_values: %{"h1" => %{"data-x" => ["3"]}},
+         generic_attribute_prefixes: ["x-"],
+         generic_attributes: ["id"],
+         allowed_classes: %{"h1" => ["xyz"]},
+         set_tag_attribute_values: %{"h1" => %{"hello" => "world"}},
+         set_tag_attribute_value: %{"h1" => %{"ola" => "mundo"}},
+         rm_set_tag_attribute_value: %{"h1" => "hello"},
+         strip_comments: false,
+         link_rel: "no",
+         id_prefix: "user-content-"
+       ],
+       ~s"""
+       <h1 class="xyz" data-val="1" x-val="2" data-x="3" ola="mundo">
+       te<!-- :) -->st <a id="user-content-elixir" href="https://elixir-lang.org/" rel="no"></a>
+       </h1>
+       """},
+      {"url_relative rewrite_with_root",
+       ~s"""
+       <p>
+       <a href="">empty</a>
+       <a href="/">root</a>
+       <a href="https://host/">elsewhere</a>
+       </p>
+       """,
+       [
+         link_rel: nil,
+         url_relative: {:rewrite_with_root, {"https://example/root/", "index.html"}}
+       ],
+       ~s"""
+       <p>
+       <a href="https://example/root/index.html">empty</a>
+       <a href="https://example/root/">root</a>
+       <a href="https://host/">elsewhere</a>
+       </p>
+       """}
+    ]
 
-      assert MDEx.to_html!(input,
-               render: [unsafe: true],
-               sanitize: [
-                 tags: ["h1"],
-                 add_tags: ["a", "strong"],
-                 rm_tags: ["strong"],
-                 add_clean_content_tags: ["script"],
-                 add_tag_attributes: %{"h1" => ["data-val"]},
-                 add_tag_attribute_values: %{"h1" => %{"data-x" => ["3"]}},
-                 generic_attribute_prefixes: ["x-"],
-                 generic_attributes: ["id"],
-                 allowed_classes: %{"h1" => ["xyz"]},
-                 set_tag_attribute_values: %{"h1" => %{"hello" => "world"}},
-                 set_tag_attribute_value: %{"h1" => %{"ola" => "mundo"}},
-                 rm_set_tag_attribute_value: %{"h1" => "hello"},
-                 strip_comments: false,
-                 link_rel: "no",
-                 id_prefix: "user-content-"
-               ]
-             ) <> "\n" == ~s"""
-             <h1 class="xyz" data-val="1" x-val="2" data-x="3" ola="mundo">
-             te<!-- :) -->st <a id="user-content-elixir" href="https://elixir-lang.org/" rel="no"></a>
-             </h1>
-             """
+    for {case_name, input, sanitize, expected} <- @security_sanitize_specifications do
+      @security_input input
+      @security_sanitize sanitize
+      @security_expected expected
 
-      assert MDEx.to_html!(
-               ~s"""
-               <p>
-               <a href="">empty</a>
-               <a href="/">root</a>
-               <a href="https://host/">elsewhere</a>
-               </p>
-               """,
-               render: [unsafe: true],
-               sanitize: [
-                 link_rel: nil,
-                 url_relative: {:rewrite_with_root, {"https://example/root/", "index.html"}}
-               ]
-             ) <> "\n" == ~s"""
-             <p>
-             <a href="https://example/root/index.html">empty</a>
-             <a href="https://example/root/">root</a>
-             <a href="https://host/">elsewhere</a>
-             </p>
-             """
+      @tag :sanitize
+      test "range of sanitize specifications with #{case_name}" do
+        assert MDEx.to_html!(@security_input, render: [unsafe: true], sanitize: @security_sanitize) <> "\n" == @security_expected
+      end
     end
 
     # https://github.com/leandrocp/mdex/issues/416
@@ -1216,8 +1236,24 @@ defmodule MDExTest do
       assert html =~ ~s(<a href="https://elixir-lang.org" rel="noopener noreferrer">link</a> em)
       assert html =~ ~s(<div class="note" style="color:red">note</div>)
       assert html =~ ~s(<code class="language-elixir" translate="no" tabindex="0">)
+    end
 
-      assert MDEx.to_html!(input, options ++ [sanitize: []]) == MDEx.to_html!(input, options ++ [sanitize: defaults])
+    @tag :sanitize
+    test "empty sanitize options give the defaults" do
+      input = ~s"""
+      [link](https://elixir-lang.org) *em*
+
+      <div class="note" style="color: red">note</div>
+
+      ```elixir
+      :ok
+      ```
+      """
+
+      options = [render: [unsafe: true], syntax_highlight: [formatter: :html_linked]]
+
+      assert MDEx.to_html!(input, options ++ [sanitize: []]) ==
+               MDEx.to_html!(input, options ++ [sanitize: MDEx.Document.default_sanitize_options()])
     end
 
     @tag :sanitize
@@ -1235,14 +1271,28 @@ defmodule MDExTest do
 
       html = MDEx.to_html!(input, options ++ [sanitize: []])
 
-      assert MDEx.to_html!(input, options ++ [sanitize: [filter_style_properties: nil]]) ==
-               MDEx.to_html!(input, options)
-
       assert html =~
                ~s(<code class="language-elixir" translate="no" tabindex="0" style="display:block;width:fit-content;min-width:100%;overflow-wrap:anywhere">)
 
       assert html =~
                ~s(<span class="l-line" style="display:inline-block;width:100%;min-height:1lh;vertical-align:top;background-color:#3b4252" data-line="1">)
+    end
+
+    @tag :sanitize
+    test "sanitize filter_style_properties: nil gives the unsanitized highlighted line layout" do
+      input = ~S"""
+      ```elixir highlight_lines="1"
+      :ok
+      ```
+      """
+
+      options = [
+        render: [github_pre_lang: true, full_info_string: true],
+        syntax_highlight: [formatter: :html_inline]
+      ]
+
+      assert MDEx.to_html!(input, options ++ [sanitize: [filter_style_properties: nil]]) ==
+               MDEx.to_html!(input, options)
     end
 
     @tag :sanitize
@@ -1361,27 +1411,47 @@ defmodule MDExTest do
              ) == "<script>x</script><b>y</b>"
     end
 
-    test "sanitize false gives what the parser gives with sanitize: false" do
-      html = "<script>x</script><b>y</b><code>{a}</code>"
+    @parser_html "<script>x</script><b>y</b><code>{a}</code>"
 
-      for escape <- [[], [content: false], [content: false, curly_braces_in_code: false]] do
-        expected =
-          MDEx.ParserChoice.parser().safe_html(html, sanitize: false, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+    @safe_html_unsanitized_escapes [
+      {"sanitize false with escape: [] gives what the parser gives", [sanitize: false, escape: []],
+       [sanitize: false, escape: [content: true, curly_braces_in_code: true]]},
+      {"sanitize false with escape: [content: false] gives what the parser gives", [sanitize: false, escape: [content: false]],
+       [sanitize: false, escape: [curly_braces_in_code: true, content: false]]},
+      {"sanitize false with escape: [content: false, curly_braces_in_code: false] gives what the parser gives",
+       [sanitize: false, escape: [content: false, curly_braces_in_code: false]],
+       [sanitize: false, escape: [content: false, curly_braces_in_code: false]]}
+    ]
 
-        assert {escape, MDEx.safe_html(html, sanitize: false, escape: escape)} == {escape, expected}
+    for {test_name, options, parser_options} <- @safe_html_unsanitized_escapes do
+      @safe_html_options options
+      @safe_html_parser_options parser_options
+
+      test test_name do
+        assert MDEx.safe_html(@parser_html, @safe_html_options) ==
+                 MDEx.ParserChoice.parser().safe_html(@parser_html, @safe_html_parser_options)
       end
     end
 
-    @tag :sanitize
-    test "sanitize nil gives what the parser gives with sanitize: nil" do
-      html = "<script>x</script><b>y</b><code>{a}</code>"
+    @safe_html_sanitized_escapes [
+      {"sanitize nil with escape: [] gives what the parser gives with sanitize: nil", [sanitize: nil, escape: []],
+       [sanitize: nil, escape: [content: true, curly_braces_in_code: true]]},
+      {"sanitize nil with escape: [content: false] gives what the parser gives with sanitize: nil", [sanitize: nil, escape: [content: false]],
+       [sanitize: nil, escape: [curly_braces_in_code: true, content: false]]},
+      {"no sanitize with escape: [] gives what the parser gives with sanitize: nil", [escape: []],
+       [sanitize: nil, escape: [content: true, curly_braces_in_code: true]]},
+      {"no sanitize with escape: [content: false] gives what the parser gives with sanitize: nil", [escape: [content: false]],
+       [sanitize: nil, escape: [curly_braces_in_code: true, content: false]]}
+    ]
 
-      for escape <- [[], [content: false]] do
-        expected =
-          MDEx.ParserChoice.parser().safe_html(html, sanitize: nil, escape: Keyword.merge([content: true, curly_braces_in_code: true], escape))
+    for {test_name, options, parser_options} <- @safe_html_sanitized_escapes do
+      @safe_html_options options
+      @safe_html_parser_options parser_options
 
-        assert {escape, MDEx.safe_html(html, sanitize: nil, escape: escape)} == {escape, expected}
-        assert {escape, MDEx.safe_html(html, escape: escape)} == {escape, expected}
+      @tag :sanitize
+      test test_name do
+        assert MDEx.safe_html(@parser_html, @safe_html_options) ==
+                 MDEx.ParserChoice.parser().safe_html(@parser_html, @safe_html_parser_options)
       end
     end
 
@@ -1415,13 +1485,17 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    test "raises on an unknown top-level option" do
-      assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape_content: false) end
-    end
+    @safe_html_invalid_options [
+      {"raises on an unknown top-level option", [sanitize: false, escape_content: false]},
+      {"raises on an unknown option inside escape:", [sanitize: false, escape: [unknown: true]]},
+      {"raises on a bare atom inside escape:", [sanitize: false, escape: [:curly_braces_in_code]]}
+    ]
 
-    test "raises on an unknown option inside escape:" do
-      for escape <- [[unknown: true], [:curly_braces_in_code]] do
-        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: escape) end
+    for {test_name, options} <- @safe_html_invalid_options do
+      @safe_html_options options
+
+      test test_name do
+        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", @safe_html_options) end
       end
     end
 
@@ -1901,11 +1975,28 @@ defmodule MDExTest do
       end
     end
 
-    test "every entry point returns an error for invalid UTF-8" do
-      for fun <- [:parse_document, :to_html, :to_xml, :to_json, :to_delta, :to_slack],
-          options <- [[], [auto_close: true]] do
-        assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = apply(MDEx, fun, [<<255, ?a>>, options]),
-               "#{fun} #{inspect(options)}"
+    @parse_document_utf8_functions [
+      {"parse_document/2", &MDEx.parse_document/2},
+      {"to_html/2", &MDEx.to_html/2},
+      {"to_xml/2", &MDEx.to_xml/2},
+      {"to_json/2", &MDEx.to_json/2},
+      {"to_delta/2", &MDEx.to_delta/2},
+      {"to_slack/2", &MDEx.to_slack/2}
+    ]
+
+    @parse_document_utf8_options [
+      {"no options", []},
+      {"auto_close: true", [auto_close: true]}
+    ]
+
+    for {fun_name, fun} <- @parse_document_utf8_functions,
+        {options_name, options} <- @parse_document_utf8_options do
+      @parse_document_fun fun
+      @parse_document_options options
+
+      test "#{fun_name} returns an error for invalid UTF-8 with #{options_name}" do
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} =
+                 @parse_document_fun.(<<255, ?a>>, @parse_document_options)
       end
     end
 
