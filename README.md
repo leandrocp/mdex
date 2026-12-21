@@ -71,7 +71,7 @@ Add `:mdex` and a parser:
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1.0"}
+    {:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1"}
   ]
 end
 ```
