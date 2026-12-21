@@ -1974,8 +1974,8 @@ defmodule MDEx.Document do
     parser = MDEx.ParserChoice.parser()
 
     with {:ok, rust_options} <- MDEx.__rust_options__(document.options, parser),
-         {:ok, %{nodes: nodes}} <- parser.parse_document(buffer, rust_options) do
-      %{document | nodes: nodes, buffer: []}
+         {:ok, %{nodes: nodes, sourcepos: sourcepos}} <- parser.parse_document(buffer, rust_options) do
+      %{document | nodes: nodes, sourcepos: sourcepos, buffer: []}
     else
       {:error, error} -> halt(document, error)
     end
@@ -2151,6 +2151,9 @@ defmodule MDEx.Document do
   """
   @spec put_markdown(t(), String.t() | [String.t()], position :: :top | :bottom) :: t()
   def put_markdown(document, markdown, position \\ :bottom)
+
+  def put_markdown(%MDEx.Document{nodes: [], sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = document, "", _position),
+    do: %{document | buffer: ["" | document.buffer]}
 
   def put_markdown(%MDEx.Document{} = document, markdown, _position) when markdown in [nil, ""] do
     document
