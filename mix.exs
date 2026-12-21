@@ -189,6 +189,7 @@ defmodule MDEx.MixProject do
     [
       mdex_core_dep(),
       mdex_native_dep(),
+      mdex_pure_dep(),
       {:nimble_options, "~> 1.0"},
       {:nimble_parsec, "~> 1.0"},
       {:jason, "~> 1.0"},
@@ -215,6 +216,14 @@ defmodule MDEx.MixProject do
       {:mdex_native, path: path, only: [:dev, :test]}
     else
       {:mdex_native, github: "leandrocp/mdex_native", branch: "main", only: [:dev, :test]}
+    end
+  end
+
+  defp mdex_pure_dep do
+    if path = System.get_env("MDEX_PURE_PATH") do
+      {:mdex_pure, path: path, only: :test}
+    else
+      {:mdex_pure, github: "leandrocp/mdex_pure", only: :test}
     end
   end
 
