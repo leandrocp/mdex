@@ -2468,46 +2468,43 @@ defmodule MDExTest do
   end
 
   describe "plugins" do
-    test "to_slack, to_delta and to_xml attach each plugin and run each step once" do
-      me = self()
+    for {input_name, to_input} <- [{"Markdown", &Function.identity/1}, {"a parsed document", &MDEx.parse_document!/1}],
+        {fun_name, fun, expected} <- [
+          {"to_slack", &MDEx.to_slack/2, {:ok, "hi!\n"}},
+          {"to_slack!", &MDEx.to_slack!/2, "hi!\n"},
+          {"to_delta", &MDEx.to_delta/2, {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]}},
+          {"to_delta!", &MDEx.to_delta!/2, [%{"insert" => "hi!"}, %{"insert" => "\n"}]}
+        ] do
+      @plugins_to_input to_input
+      @plugins_fun fun
+      @plugins_expected expected
 
-      plugin = fn document ->
-        send(me, :attached)
-
-        Document.append_steps(document,
-          bang: fn document ->
-            send(me, :step_ran)
-
-            MDEx.traverse_and_update(document, fn
-              %Text{} = text -> %{text | literal: text.literal <> "!"}
-              node -> node
-            end)
-          end
-        )
-      end
-
-      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
-
-      xml =
-        MDEx.to_xml!(%Document{
-          nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
-          sourcepos: sourcepos
-        })
-
-      for source <- ["hi", MDEx.parse_document!("hi")],
-          {fun, expected} <- [
-            to_slack: {:ok, "hi!\n"},
-            to_slack!: "hi!\n",
-            to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
-            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}],
-            to_xml: {:ok, xml},
-            to_xml!: xml
-          ] do
-        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
+      test "#{fun_name} attaches each plugin and runs each step once for #{input_name}" do
+        assert @plugins_fun.(@plugins_to_input.("hi"), plugins: [bang_plugin(self())]) == @plugins_expected
         assert_received :attached
         assert_received :step_ran
-        refute_received :attached, "#{fun} #{inspect(source)}"
-        refute_received :step_ran, "#{fun} #{inspect(source)}"
+        refute_received :attached
+        refute_received :step_ran
+      end
+    end
+
+    for {input_name, to_input} <- [{"Markdown", &Function.identity/1}, {"a parsed document", &MDEx.parse_document!/1}] do
+      @plugins_xml_to_input to_input
+
+      test "to_xml attaches each plugin and runs each step once for #{input_name}" do
+        assert MDEx.to_xml(@plugins_xml_to_input.("hi"), plugins: [bang_plugin(self())]) == {:ok, bang_xml()}
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached
+        refute_received :step_ran
+      end
+
+      test "to_xml! attaches each plugin and runs each step once for #{input_name}" do
+        assert MDEx.to_xml!(@plugins_xml_to_input.("hi"), plugins: [bang_plugin(self())]) == bang_xml()
+        assert_received :attached
+        assert_received :step_ran
+        refute_received :attached
+        refute_received :step_ran
       end
     end
   end
@@ -2825,6 +2822,34 @@ defmodule MDExTest do
     test "to_html!/1 raises the validation error", %{both: both} do
       assert_raise NimbleOptions.ValidationError, @conflict_message, fn -> MDEx.to_html!(both) end
     end
+  end
+
+  @spec bang_plugin(pid()) :: (Document.t() -> Document.t())
+  defp bang_plugin(pid) do
+    fn document ->
+      send(pid, :attached)
+
+      Document.append_steps(document,
+        bang: fn document ->
+          send(pid, :step_ran)
+
+          MDEx.traverse_and_update(document, fn
+            %Text{} = text -> %{text | literal: text.literal <> "!"}
+            node -> node
+          end)
+        end
+      )
+    end
+  end
+
+  @spec bang_xml() :: String.t()
+  defp bang_xml do
+    sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+
+    MDEx.to_xml!(%Document{
+      nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
+      sourcepos: sourcepos
+    })
   end
 end
 
