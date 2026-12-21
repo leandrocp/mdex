@@ -2052,6 +2052,33 @@ defmodule MDEx.StreamTest do
     refute_received :plugin_step_ran
   end
 
+  test "raises the exception that a plugin step gives to halt/2" do
+    quota = fn document ->
+      Document.append_steps(document, stop: &Document.halt(&1, %RuntimeError{message: "quota exceeded"}))
+    end
+
+    stream = MDEx.stream(["# Title\n\n", "first para\n\n", "second para"], plugins: [quota])
+
+    assert_raise RuntimeError, "quota exceeded", fn -> Enum.to_list(stream) end
+  end
+
+  test "emits halted documents for a plugin step that calls halt/1" do
+    stop = fn document -> Document.append_steps(document, stop: &Document.halt/1) end
+
+    events = Enum.to_list(MDEx.stream(["# Title\n\n", "para"], plugins: [stop]))
+
+    assert events != []
+    assert Enum.all?(events, fn {_id, document} -> match?(%Document{halted: true}, document) end)
+  end
+
+  test "to_html! renders each halted document of a plugin step that calls halt/1" do
+    stop = fn document -> Document.append_steps(document, stop: &Document.halt/1) end
+
+    documents = for {_id, document} <- Enum.to_list(MDEx.stream(["# Title\n\n", "para"], plugins: [stop])), do: document
+
+    assert Enum.all?(documents, &is_binary(MDEx.to_html!(&1)))
+  end
+
   defp final_html(events) do
     {ids, documents} =
       Enum.reduce(events, {[], %{}}, fn {id, document}, {ids, documents} ->
