@@ -5105,47 +5105,100 @@ defmodule MDExTest do
   end
 
   describe "plugins" do
-    test "to_slack, to_delta and to_xml attach each plugin and run each step once" do
-      me = self()
+    test "to_slack attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_slack("hi", plugins: [bang_plugin(self())]) == {:ok, "hi!\n"}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-      plugin = fn document ->
-        send(me, :attached)
+    test "to_slack! attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_slack!("hi", plugins: [bang_plugin(self())]) == "hi!\n"
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-        Document.append_steps(document,
-          bang: fn document ->
-            send(me, :step_ran)
+    test "to_delta attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_delta("hi", plugins: [bang_plugin(self())]) == {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-            MDEx.traverse_and_update(document, fn
-              %Text{} = text -> %{text | literal: text.literal <> "!"}
-              node -> node
-            end)
-          end
-        )
-      end
+    test "to_delta! attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_delta!("hi", plugins: [bang_plugin(self())]) == [%{"insert" => "hi!"}, %{"insert" => "\n"}]
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+    test "to_xml attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_xml("hi", plugins: [bang_plugin(self())]) == {:ok, bang_xml()}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-      xml =
-        MDEx.to_xml!(%Document{
-          nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
-          sourcepos: sourcepos
-        })
+    test "to_xml! attaches each plugin and runs each step once for Markdown" do
+      assert MDEx.to_xml!("hi", plugins: [bang_plugin(self())]) == bang_xml()
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
 
-      for source <- ["hi", MDEx.parse_document!("hi")],
-          {fun, expected} <- [
-            to_slack: {:ok, "hi!\n"},
-            to_slack!: "hi!\n",
-            to_delta: {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]},
-            to_delta!: [%{"insert" => "hi!"}, %{"insert" => "\n"}],
-            to_xml: {:ok, xml},
-            to_xml!: xml
-          ] do
-        assert apply(MDEx, fun, [source, [plugins: [plugin]]]) == expected, "#{fun} #{inspect(source)}"
-        assert_received :attached
-        assert_received :step_ran
-        refute_received :attached, "#{fun} #{inspect(source)}"
-        refute_received :step_ran, "#{fun} #{inspect(source)}"
-      end
+    test "to_slack attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_slack(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == {:ok, "hi!\n"}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
+
+    test "to_slack! attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_slack!(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == "hi!\n"
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
+
+    test "to_delta attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_delta(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == {:ok, [%{"insert" => "hi!"}, %{"insert" => "\n"}]}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
+
+    test "to_delta! attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_delta!(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == [%{"insert" => "hi!"}, %{"insert" => "\n"}]
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
+
+    test "to_xml attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_xml(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == {:ok, bang_xml()}
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
+    end
+
+    test "to_xml! attaches each plugin and runs each step once for a parsed document" do
+      assert MDEx.to_xml!(MDEx.parse_document!("hi"), plugins: [bang_plugin(self())]) == bang_xml()
+      assert_received :attached
+      assert_received :step_ran
+      refute_received :attached
+      refute_received :step_ran
     end
   end
 
@@ -5959,6 +6012,34 @@ defmodule MDExTest do
     test "to_html!/1 raises the validation error", %{both: both} do
       assert_raise NimbleOptions.ValidationError, @conflict_message, fn -> MDEx.to_html!(both) end
     end
+  end
+
+  @spec bang_plugin(pid()) :: (Document.t() -> Document.t())
+  defp bang_plugin(pid) do
+    fn document ->
+      send(pid, :attached)
+
+      Document.append_steps(document,
+        bang: fn document ->
+          send(pid, :step_ran)
+
+          MDEx.traverse_and_update(document, fn
+            %Text{} = text -> %{text | literal: text.literal <> "!"}
+            node -> node
+          end)
+        end
+      )
+    end
+  end
+
+  @spec bang_xml() :: String.t()
+  defp bang_xml do
+    sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
+
+    MDEx.to_xml!(%Document{
+      nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "hi!", sourcepos: sourcepos}], sourcepos: sourcepos}],
+      sourcepos: sourcepos
+    })
   end
 end
 
