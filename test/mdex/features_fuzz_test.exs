@@ -46,6 +46,7 @@ defmodule MDEx.FeaturesFuzzTest do
              MapSet.new(Options.sanitize_option_names())
   end
 
+  @tag :sanitize
   property "sanitization has Markdown and Document input parity" do
     check all(sanitize <- Options.sanitize_options(), suffix <- nonempty_text()) do
       markdown = @unsafe_html <> "\n<p>#{suffix}</p>"
@@ -59,6 +60,7 @@ defmodule MDEx.FeaturesFuzzTest do
     end
   end
 
+  @tag :sanitize
   property "safe_html uses the same sanitizer as document rendering" do
     check all(sanitize <- Options.sanitize_options(), suffix <- nonempty_text()) do
       unsafe_html = @unsafe_html <> "<p>#{suffix}</p>"
@@ -77,6 +79,7 @@ defmodule MDEx.FeaturesFuzzTest do
     end
   end
 
+  @tag :syntax_highlight
   property "syntax highlighting has Markdown and Document input parity" do
     check all(
             code <- code(),
@@ -139,9 +142,15 @@ defmodule MDEx.FeaturesFuzzTest do
   end
 
   property "code-fence renderers receive the generated language, metadata, and code" do
-    check all(code <- code(), metadata <- option_string()) do
-      info = "custom key=#{metadata}"
-      markdown = "```#{info}\n#{code}\n```"
+    check all(
+            code <- code(),
+            lead <- member_of(["", " ", "\t"]),
+            separator <- fence_gap(),
+            words <- list_of(fence_word(), max_length: 4),
+            gaps <- list_of(fence_gap(), length: 4)
+          ) do
+      metadata = words |> Enum.zip(gaps) |> Enum.map_join(fn {word, gap} -> gap <> word end) |> String.trim_leading()
+      markdown = "~~~#{lead}custom#{separator}#{metadata}\n#{code}\n~~~"
       parent = self()
       reference = make_ref()
 
@@ -156,17 +165,15 @@ defmodule MDEx.FeaturesFuzzTest do
         codefence_renderers: %{"custom" => renderer}
       ]
 
-      expected_info = MDExNative.Comrak.parse_code_fence_info(info)
-      expected_metadata = expected_info.metadata
       expected_code = code <> "\n"
       expected_html = ~s(<output data-custom="true">#{Base.encode64(expected_code)}</output>)
 
       assert MDEx.to_html!(markdown, options) == expected_html
-      assert_receive {^reference, "custom", ^expected_metadata, ^expected_code}
+      assert_receive {^reference, "custom", ^metadata, ^expected_code}
 
       document = MDEx.parse_document!(markdown, options)
       assert MDEx.to_html!(document) == expected_html
-      assert_receive {^reference, "custom", ^expected_metadata, ^expected_code}
+      assert_receive {^reference, "custom", ^metadata, ^expected_code}
     end
   end
 
@@ -299,6 +306,10 @@ defmodule MDEx.FeaturesFuzzTest do
       end
     end
   end
+
+  defp fence_word, do: string([?a..?z, ?0..?9, ?=, ?", ?', ?-, ?.], min_length: 1, max_length: 8)
+
+  defp fence_gap, do: member_of([" ", "\t", "  ", " \t"])
 
   defp code do
     list_of(string(:alphanumeric, min_length: 1, max_length: 24), min_length: 1, max_length: 4)

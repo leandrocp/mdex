@@ -5,6 +5,8 @@ defmodule MDEx.StreamTest do
 
   alias MDEx.Document
 
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
   # alias MDEx.BlockQuote
   alias MDEx.Code
   alias MDEx.CodeBlock
@@ -32,6 +34,23 @@ defmodule MDEx.StreamTest do
     Enum.reduce(chunks, document, fn chunk, doc -> Enum.into([chunk], doc) end)
     |> MDEx.Document.run()
     |> Map.get(:nodes)
+  end
+
+  test "keeps the blank lines that end an HTML block between runs" do
+    for {chunks, html} <- [
+          {["<pre>a\n\n", "b"], "<pre>a\n\nb"},
+          {["<!-- a\n\n", "b"], "<!-- a\n\nb"},
+          {["<script>\nx\n\n\n", "y\n"], "<script>\nx\n\n\ny"}
+        ],
+        auto_close <- [false, true] do
+      document =
+        Enum.reduce(chunks, MDEx.new(render: [unsafe: true], auto_close: auto_close), fn chunk, document ->
+          [chunk] |> Enum.into(document) |> Document.run()
+        end)
+
+      assert {chunks, auto_close, MDEx.to_html!(document)} == {chunks, auto_close, html}
+      assert MDEx.to_html!(Enum.join(chunks), render: [unsafe: true]) == html
+    end
   end
 
   test "build gradually with complete chunks" do
@@ -2016,15 +2035,15 @@ defmodule MDEx.StreamTest do
   end
 
   defp trace_parser_calls(fun) do
-    Elixir.Code.ensure_loaded!(MDExNative.Comrak)
+    Elixir.Code.ensure_loaded!(@parser)
     tracee = self()
     tracer = spawn_link(fn -> collect_parser_calls([]) end)
 
     :erlang.trace(tracee, true, [:call, {:tracer, tracer}])
-    :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, true, [:local])
+    :erlang.trace_pattern({@parser, :parse_document, 2}, true, [:local])
 
     on_exit(fn ->
-      :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, false, [:local])
+      :erlang.trace_pattern({@parser, :parse_document, 2}, false, [:local])
       Process.exit(tracer, :kill)
     end)
 
@@ -2039,7 +2058,7 @@ defmodule MDEx.StreamTest do
 
   defp collect_parser_calls(calls) do
     receive do
-      {:trace, _pid, :call, {MDExNative.Comrak, name, _args}} ->
+      {:trace, _pid, :call, {@parser, name, _args}} ->
         collect_parser_calls([name | calls])
 
       {:get_calls, caller} ->
