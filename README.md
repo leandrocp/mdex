@@ -301,40 +301,40 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Comparison
 
-|Feature|MDEx|mdex_native|Earmark|md|cmark|erlang-markdown|
-| --- | --- | --- | --- | --- | --- | --- |
-|Active|✅|✅|⚠️⁵|✅|❌|✅|
-|Pure Elixir|⚠️⁶|❌|✅|✅|❌|✅|
-|Extensible|✅|❌|✅|✅|❌|⚠️⁹|
-|Syntax Highlighting|✅|✅|❌|❌|❌|❌|
-|Code Block Decorators|✅|❌|❌|❌|❌|❌|
-|Streaming (fragments)|✅|❌|❌|❌|❌|❌|
-|Phoenix HEEx components|✅|❌|❌|❌|❌|❌|
-|CLI|✅|❌|✅|✅|❌|❌|
-|MDX (JS)|❌|❌|❌|❌|❌|✅|
-|Kramdown attributes|❌|❌|✅⁸|❌|❌|❌|
-|EEx support|✅|❌|✅|❌|❌|❌|
-|Custom syntax DSL|❌|❌|❌|✅|❌|❌|
-|AST|✅|✅|✅|✅|❌|✅|
-|AST to Markdown|✅|✅|⚠️⁷|❌|❌|❌|
-|To HTML|✅|✅|✅|✅|✅|✅|
-|To JSON|✅|❌|❌|❌|❌|❌|
-|To XML|✅|✅|❌|❌|✅|❌|
-|To Manpage|❌|❌|❌|❌|✅|❌|
-|To LaTeX|❌|❌|❌|❌|✅|❌|
-|To Quill Delta|✅|❌|❌|❌|❌|❌|
-|To Slack|✅|❌|❌|❌|❌|❌|
-|Emoji|✅|✅|❌|❌|❌|❌|
-|GFM²|✅|✅|✅|❌|❌|✅|
-|GLFM³|✅|✅|❌|❌|❌|❌|
-|Discord⁴|⚠️¹|⚠️¹|❌|❌|❌|❌|
+|Feature|MDEx|mdex_native|mdex_pure|Earmark|md|cmark|erlang-markdown|
+| --- | --- | --- | --- | --- | --- | --- | --- |
+|Active|✅|✅|✅|⚠️⁵|✅|❌|✅|
+|Pure Elixir|✅⁶|❌|✅|✅|✅|❌|✅|
+|Extensible|✅|❌|❌|✅|✅|❌|⚠️⁹|
+|Syntax Highlighting|✅|✅|❌|❌|❌|❌|❌|
+|Code Block Decorators|✅|❌|❌|❌|❌|❌|❌|
+|Streaming (fragments)|✅|❌|❌|❌|❌|❌|❌|
+|Phoenix HEEx components|✅|❌|❌|❌|❌|❌|❌|
+|CLI|✅|❌|❌|✅|✅|❌|❌|
+|MDX (JS)|❌|❌|❌|❌|❌|❌|✅|
+|Kramdown attributes|❌|❌|❌|✅⁸|❌|❌|❌|
+|EEx support|✅|❌|❌|✅|❌|❌|❌|
+|Custom syntax DSL|❌|❌|❌|❌|✅|❌|❌|
+|AST|✅|✅|✅|✅|✅|❌|✅|
+|AST to Markdown|✅|✅|✅|⚠️⁷|❌|❌|❌|
+|To HTML|✅|✅|✅|✅|✅|✅|✅|
+|To JSON|✅|❌|❌|❌|❌|❌|❌|
+|To XML|✅|✅|✅|❌|❌|✅|❌|
+|To Manpage|❌|❌|❌|❌|❌|✅|❌|
+|To LaTeX|❌|❌|❌|❌|❌|✅|❌|
+|To Quill Delta|✅|❌|❌|❌|❌|❌|❌|
+|To Slack|✅|❌|❌|❌|❌|❌|❌|
+|Emoji|✅|✅|✅|❌|❌|❌|❌|
+|GFM²|✅|✅|✅|✅|❌|❌|✅|
+|GLFM³|✅|✅|✅|❌|❌|❌|❌|
+|Discord⁴|⚠️¹|⚠️¹|⚠️¹|❌|❌|❌|❌|
 
 1. Partial support
 2. GitHub Flavored Markdown
 3. GitLab Flavored Markdown
 4. Discord Flavored Markdown
 5. Earmark is currently marked as retired
-6. MDEx is Elixir and parses with the parser installed by the application. [mdex_native](https://hex.pm/packages/mdex_native) uses Rustler
+6. Use [mdex_pure](https://github.com/leandrocp/mdex_pure) as the parser
 7. Possible with [earmark_reversal](https://hex.pm/packages/earmark_reversal)
 8. EarmarkParser supports Kramdown-style attributes
 9. No custom plugin API
