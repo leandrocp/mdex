@@ -5207,11 +5207,23 @@ defmodule MDExTest do
       assert MDEx.anchorize("Hello World") == "hello-world"
     end
 
-    test "anchorize and dangerous_url? take invalid UTF-8" do
+    test "anchorize drops invalid UTF-8 between valid characters" do
       assert MDEx.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+    end
+
+    test "anchorize of only invalid UTF-8" do
       assert MDEx.anchorize(<<255>>) == "-1"
+    end
+
+    test "dangerous_url? of a javascript: url followed by invalid UTF-8" do
       assert MDEx.dangerous_url?("javascript:" <> <<255>>)
+    end
+
+    test "dangerous_url? of only invalid UTF-8" do
       refute MDEx.dangerous_url?(<<255>>)
+    end
+
+    test "dangerous_url? of invalid UTF-8 before a data: url" do
       refute MDEx.dangerous_url?(<<255>> <> "data:text/html")
     end
   end
