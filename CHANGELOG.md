@@ -7,6 +7,10 @@
 - Call the parser through `MDEx.Parser` and take the comrak and sanitize options from mdex_core in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, match on the `MDEx` exceptions instead of the `MDExNative` ones, match on `key` instead of `keys_path`, and follow the error message for sanitize options that ammonia cannot combine.
 - Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, rescue `NimbleOptions.ValidationError` instead of `ArgumentError`, and leave `escape:` out of `MDEx.safe_html/2` for the defaults.
 
+### Features
+
+- Render the document map a parser returns in [\#577](https://github.com/leandrocp/mdex/pull/577)
+
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
