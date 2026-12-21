@@ -12,6 +12,7 @@
 #
 #   BENCH_LIBRARIES  Comma-separated libraries to run. Defaults to all.
 #   BENCH_INPUTS     Comma-separated inputs to run, e.g. "small,medium". Defaults to all.
+#   BENCH_OPERATIONS Comma-separated operations to run, e.g. "html,html_keyword". Defaults to all.
 #   BENCH_QUICK      "1" for short runs while iterating. Don't publish quick numbers.
 #   BENCH_TIMEOUT    Seconds one call may take before the row is marked as a timeout. Defaults to 60.
 #   BENCH_OUTPUT     Directory for results.json and RESULTS.md. Defaults to benchmarks/.
@@ -37,21 +38,37 @@ defmodule Bench.Spec do
   def libraries do
     [
       %{
-        name: "mdex",
-        apps: [:mdex, :mdex_native],
+        name: "mdex+native",
+        apps: [:mdex, :mdex_core, :mdex_native],
         url: "https://hex.pm/packages/mdex",
         implementation: "Elixir on top of mdex_native (Rust NIF)",
-        deps: [{:mdex, path: @repo_root}, {:lumis_wasm_elixir, "~> 0.26"}],
-        config: [mdex_native: [syntax_highlighter: :lumis]]
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}],
+        config: [mdex: [parser: MDExNative]]
+      },
+      %{
+        name: "mdex+pure",
+        apps: [:mdex, :mdex_core, :mdex_pure],
+        url: "https://hex.pm/packages/mdex",
+        implementation: "Elixir on top of mdex_pure",
+        deps: [{:mdex, path: @repo_root}, {:mdex_pure, github: "leandrocp/mdex_pure"}],
+        config: [mdex: [parser: MDExPure]]
       },
       %{
         name: "mdex_native",
         apps: [:mdex_native],
         url: "https://hex.pm/packages/mdex_native",
-        implementation: "Rust NIF (comrak, ammonia, lumis)",
+        implementation: "Rust NIF (comrak)",
         # MDEx is installed to pass its exact options to the NIF.
-        deps: [{:mdex, path: @repo_root}, {:lumis_wasm_elixir, "~> 0.26"}],
-        config: [mdex_native: [syntax_highlighter: :lumis]]
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}],
+        config: [mdex: [parser: MDExNative]]
+      },
+      %{
+        name: "mdex_pure",
+        apps: [:mdex_pure, :mdex_core],
+        url: "https://github.com/leandrocp/mdex_pure",
+        implementation: "Elixir (port of comrak)",
+        deps: [{:mdex, path: @repo_root}, {:mdex_pure, github: "leandrocp/mdex_pure"}],
+        config: [mdex: [parser: MDExPure]]
       },
       %{name: "cmark", apps: [:cmark], url: "https://hex.pm/packages/cmark", implementation: "C NIF (cmark)", deps: [{:cmark, "~> 0.10"}]},
       %{name: "earmark", apps: [:earmark], url: "https://hex.pm/packages/earmark", implementation: "Elixir", deps: [{:earmark, "~> 1.4"}]},
@@ -122,12 +139,10 @@ defmodule Bench.Spec do
     [
       {"html", "Markdown → HTML"},
       {"html_mdex_options", "Markdown → HTML, MDEx's options"},
+      {"html_keyword", "Markdown → HTML, GFM options as a keyword list"},
+      {"html_struct", "Markdown → HTML, GFM options as an MDEx.Options struct"},
       {"ast", "Markdown → AST"},
-      {"ast_html", "AST → HTML"},
-      {"highlight", "Markdown → HTML + syntax highlighting"},
-      {"sanitize", "Markdown → HTML + sanitizing"},
-      {"stream", "Streaming, 128-byte chunks, HTML for every update"},
-      {"sigil", "~MD sigil expansion (compile time)"}
+      {"ast_html", "AST → HTML"}
     ]
   end
 end
@@ -194,7 +209,7 @@ defmodule Bench.Orchestrator do
       {output, status} =
         System.cmd("elixir", [__ENV__.file, "--library", library.name, out],
           stderr_to_stdout: true,
-          env: [{"BENCH_TIMEOUT", to_string(timeout)}]
+          env: [{"BENCH_TIMEOUT", to_string(timeout)}, {"MDEX_NATIVE_BUILD", "1"}, {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "1"}]
         )
 
       case File.read(out) do
@@ -278,13 +293,20 @@ defmodule Bench.Orchestrator do
     with {:ok, info} <- File.read("/proc/cpuinfo") do
       info |> String.split("\n") |> Enum.find_value(&(&1 =~ ~r/^model name/ && &1 |> String.split(":", parts: 2) |> List.last() |> String.trim()))
     else
-      _ -> nil
+      _ -> sysctl("machdep.cpu.brand_string")
     end
   end
 
   defp memory_gb do
     case File.read("/proc/meminfo") do
       {:ok, "MemTotal:" <> rest} -> rest |> String.split() |> hd() |> String.to_integer() |> Kernel./(1024 * 1024) |> Float.round(1)
+      _ -> if bytes = sysctl("hw.memsize"), do: Float.round(String.to_integer(bytes) / (1024 * 1024 * 1024), 1)
+    end
+  end
+
+  defp sysctl(key) do
+    case System.find_executable("sysctl") && System.cmd("sysctl", ["-n", key], stderr_to_stdout: true) do
+      {value, 0} -> String.trim(value)
       _ -> nil
     end
   end
@@ -305,7 +327,9 @@ defmodule Bench.Worker do
             [
               MDEx,
               MDEx.Document,
-              MDExNative.Comrak,
+              MDEx.Options,
+              MDExNative,
+              MDExPure,
               Cmark,
               Earmark,
               Earmark.Parser,
@@ -338,13 +362,15 @@ defmodule Bench.Worker do
           {operation, job} <- jobs(library.name, markdown),
           do: {input, operation, job}
 
-    # Run one operation across all inputs before the next: highlighting and sanitizing
-    # leave VM/allocator state that slows later plain-HTML calls in the same BEAM.
     operations = cases |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
     cases = Enum.sort_by(cases, fn {_, operation, _} -> Enum.find_index(operations, &(&1 == operation)) end)
 
-    {natives, cases} = Enum.split_with(cases, fn {_, operation, _} -> String.starts_with?(operation, "native_") end)
-    natives = Map.new(natives, fn {input, "native_" <> operation, job} -> {{input.name, operation}, job} end)
+    {partners, cases} = Enum.split_with(cases, fn {_, operation, _} -> String.starts_with?(operation, "parser_") end)
+
+    partners = Map.new(partners, fn {input, "parser_" <> base, job} -> {{input.name, base}, job} end)
+
+    selected = Bench.Orchestrator.env_list("BENCH_OPERATIONS")
+    cases = Enum.filter(cases, fn {_, operation, _} -> selected == [] or operation in selected end)
 
     rows =
       for {input, operation, job} <- cases do
@@ -353,7 +379,13 @@ defmodule Bench.Worker do
         case probe(job, timeout) do
           ok when ok == :ok or elem(ok, 0) == :ok ->
             stats = measure(job, config)
-            stats = if native = natives[{input.name, operation}], do: Map.put(stats, :paired, paired(job, native, config)), else: stats
+
+            stats =
+              case partners[{input.name, operation}] do
+                nil -> stats
+                partner -> Map.put(stats, :paired, paired(job, partner, config))
+              end
+
             IO.puts("  bench #{input.name} #{operation}: #{format_ips(stats.ips)} ips, median #{round(stats.median_ns / 1000)} µs")
             row |> Map.merge(stats) |> Map.put(:status, "ok") |> Map.put(:note, if(ok == :ok, do: nil, else: elem(ok, 1)))
 
@@ -417,10 +449,10 @@ defmodule Bench.Worker do
 
   # MDEx and the raw NIF call, alternating call by call (and which goes first) in
   # this BEAM, so drift between Benchee rows and between BEAM processes cancels out.
-  defp paired(mdex, native, config) do
-    paired_loop(mdex, native, deadline(config[:warmup]), 0, [], [])
-    {mdex_ns, native_ns} = paired_loop(mdex, native, deadline(config[:time]), 0, [], [])
-    %{mdex_median_ns: median(mdex_ns), native_median_ns: median(native_ns), samples: length(mdex_ns)}
+  defp paired(job, partner, config) do
+    paired_loop(job, partner, deadline(config[:warmup]), 0, [], [])
+    {job_ns, partner_ns} = paired_loop(job, partner, deadline(config[:time]), 0, [], [])
+    %{median_ns: median(job_ns), partner_median_ns: median(partner_ns), samples: length(job_ns)}
   end
 
   defp deadline(seconds), do: System.monotonic_time(:nanosecond) + round(seconds * 1_000_000_000)
@@ -448,55 +480,81 @@ defmodule Bench.Worker do
   defp format_ips(ips) when ips >= 10, do: ips |> round() |> Integer.to_string()
   defp format_ips(ips), do: :erlang.float_to_binary(ips, decimals: 2)
 
-  @stream_chunk_size 128
-  @highlight [syntax_highlight: [engine: :lumis]]
+  @gfm [
+    extension: [strikethrough: true, table: true, autolink: true, tasklist: true, footnotes: true],
+    parse: [smart: true],
+    render: [unsafe: true]
+  ]
 
   # Each library's calls, keyed by operation. Every call is the library's
   # documented default unless the operation says otherwise.
-  def jobs("mdex", md) do
+  def jobs("mdex+native", md) do
+    plain = MDEx.Document.rust_options!(MDEx.new().options, MDExNative)
+    gfm = MDEx.Options.validate!(@gfm)
     {:ok, document} = MDEx.parse_document(md)
-    sanitize = [sanitize: MDEx.Document.default_sanitize_options()]
-    chunks = chunk(md, @stream_chunk_size)
-    sigil_env = sigil_env()
-
-    # The raw NIF calls with the options MDEx passes. They aren't rows of their own:
-    # the worker times each one alternating with its MDEx counterpart (see `paired/3`).
-    native = fn opts -> MDEx.Document.rust_options!(MDEx.new(opts).options) end
-    {plain, highlight} = {native.([]), native.(@highlight)}
-    sanitize_native = native.(sanitize)
-    {:ok, native_document} = MDExNative.Comrak.parse_document(md, plain)
+    {:ok, root} = MDExNative.parse_document(md, plain)
 
     [
       {"html", fn -> MDEx.to_html(md) end},
-      {"native_html", fn -> MDExNative.Comrak.markdown_to_html(md, plain) end},
+      {"parser_html", fn -> MDExNative.to_html(md, plain) end},
+      {"html_keyword", fn -> MDEx.to_html(md, @gfm) end},
+      {"parser_html_keyword", fn -> MDExNative.to_html(md, @gfm) end},
+      {"html_struct", fn -> MDEx.to_html(md, gfm) end},
+      {"parser_html_struct", fn -> MDExNative.to_html(md, gfm) end},
       {"ast", fn -> MDEx.parse_document(md) end},
-      {"native_ast", fn -> MDExNative.Comrak.parse_document(md, plain) end},
+      {"parser_ast", fn -> MDExNative.parse_document(md, plain) end},
       {"ast_html", fn -> MDEx.to_html(document) end},
-      {"native_ast_html", fn -> MDExNative.Comrak.document_to_html(native_document, plain) end},
-      {"highlight", fn -> MDEx.to_html(md, @highlight) end},
-      {"native_highlight", fn -> MDExNative.Comrak.markdown_to_html(md, highlight) end},
-      {"sanitize", fn -> MDEx.to_html(md, sanitize) end},
-      {"native_sanitize", fn -> MDExNative.Comrak.markdown_to_html(md, sanitize_native) end},
-      {"stream", fn -> chunks |> MDEx.stream() |> Stream.map(fn {id, doc} -> {id, MDEx.to_html!(doc)} end) |> Stream.run() end},
-      {"sigil", fn -> Macro.expand_once({:sigil_MD, [], [{:<<>>, [], [md]}, ~c"HTML"]}, sigil_env) end}
+      {"parser_ast_html", fn -> MDExNative.to_html(root, plain) end}
+    ]
+  end
+
+  def jobs("mdex+pure", md) do
+    plain = MDEx.Document.rust_options!(MDEx.new().options, MDExPure)
+    gfm = MDEx.Options.validate!(@gfm)
+    {:ok, document} = MDEx.parse_document(md)
+    {:ok, root} = MDExPure.parse_document(md, plain)
+
+    [
+      {"html", fn -> MDEx.to_html(md) end},
+      {"parser_html", fn -> MDExPure.to_html(md, plain) end},
+      {"html_keyword", fn -> MDEx.to_html(md, @gfm) end},
+      {"parser_html_keyword", fn -> MDExPure.to_html(md, @gfm) end},
+      {"html_struct", fn -> MDEx.to_html(md, gfm) end},
+      {"parser_html_struct", fn -> MDExPure.to_html(md, gfm) end},
+      {"ast", fn -> MDEx.parse_document(md) end},
+      {"parser_ast", fn -> MDExPure.parse_document(md, plain) end},
+      {"ast_html", fn -> MDEx.to_html(document) end},
+      {"parser_ast_html", fn -> MDExPure.to_html(root, plain) end}
     ]
   end
 
   def jobs("mdex_native", md) do
-    # The options MDEx passes to the NIF, from the function MDEx uses.
-    options = fn opts -> MDEx.Document.rust_options!(MDEx.new(opts).options) end
-    plain = options.([])
-    highlight = options.(@highlight)
-    sanitize = options.(sanitize: MDEx.Document.default_sanitize_options())
-    {:ok, document} = MDExNative.Comrak.parse_document(md, plain)
+    plain = MDEx.Document.rust_options!(MDEx.new().options, MDExNative)
+    gfm = MDEx.Options.validate!(@gfm)
+    {:ok, document} = MDExNative.parse_document(md, plain)
 
     [
-      {"html", fn -> MDExNative.Comrak.markdown_to_html(md) end},
-      {"html_mdex_options", fn -> MDExNative.Comrak.markdown_to_html(md, plain) end},
-      {"ast", fn -> MDExNative.Comrak.parse_document(md, plain) end},
-      {"ast_html", fn -> MDExNative.Comrak.document_to_html(document, plain) end},
-      {"highlight", fn -> MDExNative.Comrak.markdown_to_html(md, highlight) end},
-      {"sanitize", fn -> MDExNative.Comrak.markdown_to_html(md, sanitize) end}
+      {"html", fn -> MDExNative.to_html(md) end},
+      {"html_mdex_options", fn -> MDExNative.to_html(md, plain) end},
+      {"html_keyword", fn -> MDExNative.to_html(md, @gfm) end},
+      {"html_struct", fn -> MDExNative.to_html(md, gfm) end},
+      {"ast", fn -> MDExNative.parse_document(md, plain) end},
+      {"ast_html", fn -> MDExNative.to_html(document, plain) end}
+    ]
+  end
+
+  def jobs("mdex_pure", md) do
+    plain = MDEx.Document.rust_options!(MDEx.new().options, MDExPure)
+    gfm = MDEx.Options.validate!(@gfm)
+    {:ok, document} = MDExPure.parse_document(md, plain)
+
+    [
+      {"html", fn -> MDExPure.to_html(md) end},
+      {"html_mdex_options", fn -> MDExPure.to_html(md, plain) end},
+      {"html_keyword", fn -> MDExPure.to_html(md, @gfm) end},
+      {"html_struct", fn -> MDExPure.to_html(md, gfm) end},
+      {"ast", fn -> MDExPure.parse_document(md, plain) end},
+      {"ast_html", fn -> MDExPure.to_html(document, plain) end}
     ]
   end
 
@@ -545,19 +603,6 @@ defmodule Bench.Worker do
   def jobs("markdown", md), do: [{"html", fn -> Markdown.to_html(md) end}]
 
   def jobs("kramit", md), do: [{"html", fn -> Kramit.to_html(md) end}]
-
-  defp chunk(binary, size) do
-    case binary do
-      <<chunk::binary-size(^size), rest::binary>> -> [chunk | chunk(rest, size)]
-      rest -> [rest]
-    end
-  end
-
-  # A caller outside a module that imports MDEx.Sigil, as `~MD` in a script sees it.
-  defp sigil_env do
-    {env, _binding} = Code.eval_string("import MDEx.Sigil, warn: false; __ENV__")
-    %{env | module: nil, function: nil}
-  end
 end
 
 defmodule Bench.Report do
@@ -578,8 +623,9 @@ defmodule Bench.Report do
 
     - Machine: #{env.cpu}, #{env.logical_cpus} logical CPUs, #{env.memory_gb} GB RAM, #{env.os}
     - Elixir #{env.elixir}, Erlang/OTP #{env.otp} (erts #{env.erts}#{if env.jit, do: ", JIT"})#{if env.pandoc, do: ", #{env.pandoc}"}
-    - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM.
-    - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on this shared VM doesn't decide a row.
+    - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM, so rows of two libraries come from different BEAMs and times.
+    - For each MDEx row, results.json also holds paired calls of MDEx and its parser, alternating one by one in MDEx's BEAM. The README's mdex+native and mdex+pure columns are the ratio of their medians.
+    - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on the machine doesn't decide a row.
     - Before a row is benchmarked, one call runs on its own: a call over #{env.timeout_s} s is a **timeout**, a call that raises or returns an error is an **error**.
     - ips is calls per second (higher is better). Memory is what Benchee measures on the BEAM process heap, so it leaves out memory a NIF or an external program allocates.
 
@@ -603,14 +649,7 @@ defmodule Bench.Report do
     |---|---|---|
     #{operations_table(libraries, results.operations)}
 
-    #{Enum.map_join(Bench.Spec.operations(), "\n", &operation_section(&1, inputs, rows))}
-    ## MDEx and mdex_native with the same options
-
-    MDEx's throughput as a share of the raw mdex_native call with the options MDEx passes (`MDEx.Document.rust_options!/1`), from median call times. The two calls alternate one by one in the same BEAM: timings of small calls shift between BEAM processes and between consecutive Benchee runs on this machine, so the tables above can't give a fair ratio.
-
-    | Operation | #{Enum.map_join(inputs, " | ", & &1.name)} |
-    |---|#{Enum.map_join(inputs, "|", fn _ -> "---:" end)}|
-    #{same_options_table(inputs, rows)}
+    #{Bench.Spec.operations() |> Enum.map_join("\n", &operation_section(&1, inputs, rows)) |> String.trim_trailing()}
     """
   end
 
@@ -628,22 +667,35 @@ defmodule Bench.Report do
   end
 
   @calls %{
-    "mdex" => %{
+    "mdex+native" => %{
       "html" => "`MDEx.to_html(md)`",
+      "html_keyword" => "`MDEx.to_html(md, gfm)`",
+      "html_struct" => "`MDEx.to_html(md, MDEx.Options.validate!(gfm))`, validated once",
       "ast" => "`MDEx.parse_document(md)`",
-      "ast_html" => "`MDEx.to_html(document)`",
-      "highlight" => "`MDEx.to_html(md, syntax_highlight: [engine: :lumis])`",
-      "sanitize" => "`MDEx.to_html(md, sanitize: MDEx.default_sanitize_options())`",
-      "stream" => "`MDEx.stream(chunks)`, `MDEx.to_html!/1` on each document",
-      "sigil" => "`~MD\"...\"HTML` macro expansion; at runtime the result is a string literal"
+      "ast_html" => "`MDEx.to_html(document)`"
+    },
+    "mdex+pure" => %{
+      "html" => "`MDEx.to_html(md)`",
+      "html_keyword" => "`MDEx.to_html(md, gfm)`",
+      "html_struct" => "`MDEx.to_html(md, MDEx.Options.validate!(gfm))`, validated once",
+      "ast" => "`MDEx.parse_document(md)`",
+      "ast_html" => "`MDEx.to_html(document)`"
     },
     "mdex_native" => %{
-      "html" => "`MDExNative.Comrak.markdown_to_html(md)`, Comrak's defaults",
-      "html_mdex_options" => "`markdown_to_html(md, options)`",
+      "html" => "`MDExNative.to_html(md)`, Comrak's defaults",
+      "html_mdex_options" => "`to_html(md, options)`",
+      "html_keyword" => "`to_html(md, gfm)`",
+      "html_struct" => "`to_html(md, MDEx.Options.validate!(gfm))`",
       "ast" => "`parse_document(md, options)`",
-      "ast_html" => "`document_to_html(document, options)`",
-      "highlight" => "`markdown_to_html(md, options)` with Lumis",
-      "sanitize" => "`markdown_to_html(md, options)` with ammonia"
+      "ast_html" => "`to_html(document, options)`"
+    },
+    "mdex_pure" => %{
+      "html" => "`MDExPure.to_html(md)`, its defaults",
+      "html_mdex_options" => "`to_html(md, options)`",
+      "html_keyword" => "`to_html(md, gfm)`",
+      "html_struct" => "`to_html(md, MDEx.Options.validate!(gfm))`",
+      "ast" => "`parse_document(md, options)`",
+      "ast_html" => "`to_html(document, options)`"
     }
   }
 
@@ -652,7 +704,7 @@ defmodule Bench.Report do
 
     Enum.map_join(Bench.Spec.operations(), "\n", fn {key, label} ->
       libs = ok |> Enum.filter(fn lib -> Enum.any?(lib.rows, &(&1.operation == key)) end) |> Enum.map(& &1.name)
-      calls = for lib <- ["mdex", "mdex_native"], call = get_in(@calls, [lib, key]), do: "#{lib}: #{call}"
+      calls = for lib <- ["mdex+native", "mdex+pure", "mdex_native", "mdex_pure"], call = get_in(@calls, [lib, key]), do: "#{lib}: #{call}"
       _ = operations
       "| #{label} | #{Enum.join(libs, ", ")} | #{Enum.join(calls, "; ")} |"
     end)
@@ -687,32 +739,12 @@ defmodule Bench.Report do
     """
   end
 
-  defp ok_row(row, fastest) do
-    relative = if row == fastest, do: "fastest", else: "#{format_float(fastest.ips / row.ips)}x slower"
+  defp ok_row(row, fastest), do: row_line(row, if(row == fastest, do: "fastest", else: "#{format_float(fastest.ips / row.ips)}x slower"))
 
+  defp row_line(row, relative) do
     library = if row[:note], do: "#{row.library} (#{escape(row.note)})", else: row.library
 
     "| #{library} | #{format_ips(row.ips)} | #{relative} | #{format_time(row.median_ns)} | #{format_time(row.p99_ns)} | ±#{format_float(row.deviation_pct)}% | #{format_bytes(row.memory_bytes)} | #{format_int(round(row.reductions))} |"
-  end
-
-  @pairs ["html", "highlight", "sanitize", "ast", "ast_html"]
-
-  defp same_options_table(inputs, rows) do
-    find = fn lib, op, input -> Enum.find(rows, &(&1.library == lib and &1.operation == op and &1.input == input and &1.status == "ok")) end
-    labels = Map.new(Bench.Spec.operations())
-
-    Enum.map_join(@pairs, "\n", fn mdex_op ->
-      cells =
-        Enum.map_join(inputs, " | ", fn input ->
-          with %{paired: %{mdex_median_ns: mdex, native_median_ns: native}} <- find.("mdex", mdex_op, input.name) do
-            "#{round(native / mdex * 100)}% (#{format_time(mdex)} vs #{format_time(native)})"
-          else
-            _ -> "n/a"
-          end
-        end)
-
-      "| #{labels[mdex_op]} | #{cells} |"
-    end)
   end
 
   defp escape(nil), do: ""
