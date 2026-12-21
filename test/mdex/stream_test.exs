@@ -5,6 +5,8 @@ defmodule MDEx.StreamTest do
 
   alias MDEx.Document
 
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
   # alias MDEx.BlockQuote
   alias MDEx.Code
   alias MDEx.CodeBlock
@@ -32,6 +34,51 @@ defmodule MDEx.StreamTest do
     Enum.reduce(chunks, document, fn chunk, doc -> Enum.into([chunk], doc) end)
     |> MDEx.Document.run()
     |> Map.get(:nodes)
+  end
+
+  describe "the blank lines that end an HTML block between runs" do
+    @spec run_each_chunk([String.t()], boolean()) :: Document.t()
+    defp run_each_chunk(chunks, auto_close) do
+      Enum.reduce(chunks, MDEx.new(render: [unsafe: true], auto_close: auto_close), fn chunk, document ->
+        [chunk] |> Enum.into(document) |> Document.run()
+      end)
+    end
+
+    test "stay in a <pre> block without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<pre>a\n\n", "b"], false)) == "<pre>a\n\nb"
+    end
+
+    test "stay in a <pre> block with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<pre>a\n\n", "b"], true)) == "<pre>a\n\nb"
+    end
+
+    test "stay in an HTML comment without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<!-- a\n\n", "b"], false)) == "<!-- a\n\nb"
+    end
+
+    test "stay in an HTML comment with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<!-- a\n\n", "b"], true)) == "<!-- a\n\nb"
+    end
+
+    test "stay in a <script> block without auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<script>\nx\n\n\n", "y\n"], false)) == "<script>\nx\n\n\ny"
+    end
+
+    test "stay in a <script> block with auto_close" do
+      assert MDEx.to_html!(run_each_chunk(["<script>\nx\n\n\n", "y\n"], true)) == "<script>\nx\n\n\ny"
+    end
+
+    test "match to_html!/2 of the joined <pre> block" do
+      assert MDEx.to_html!("<pre>a\n\nb", render: [unsafe: true]) == "<pre>a\n\nb"
+    end
+
+    test "match to_html!/2 of the joined HTML comment" do
+      assert MDEx.to_html!("<!-- a\n\nb", render: [unsafe: true]) == "<!-- a\n\nb"
+    end
+
+    test "match to_html!/2 of the joined <script> block" do
+      assert MDEx.to_html!("<script>\nx\n\n\ny\n", render: [unsafe: true]) == "<script>\nx\n\n\ny"
+    end
   end
 
   test "build gradually with complete chunks" do
@@ -2016,15 +2063,15 @@ defmodule MDEx.StreamTest do
   end
 
   defp trace_parser_calls(fun) do
-    Elixir.Code.ensure_loaded!(MDExNative.Comrak)
+    Elixir.Code.ensure_loaded!(@parser)
     tracee = self()
     tracer = spawn_link(fn -> collect_parser_calls([]) end)
 
     :erlang.trace(tracee, true, [:call, {:tracer, tracer}])
-    :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, true, [:local])
+    :erlang.trace_pattern({@parser, :parse_document, 2}, true, [:local])
 
     on_exit(fn ->
-      :erlang.trace_pattern({MDExNative.Comrak, :parse_document, 2}, false, [:local])
+      :erlang.trace_pattern({@parser, :parse_document, 2}, false, [:local])
       Process.exit(tracer, :kill)
     end)
 
@@ -2039,7 +2086,7 @@ defmodule MDEx.StreamTest do
 
   defp collect_parser_calls(calls) do
     receive do
-      {:trace, _pid, :call, {MDExNative.Comrak, name, _args}} ->
+      {:trace, _pid, :call, {@parser, name, _args}} ->
         collect_parser_calls([name | calls])
 
       {:get_calls, caller} ->

@@ -3,7 +3,9 @@ defmodule MDEx.DocumentTest do
   import MDEx.Sigil
   alias MDEx.Document
 
-  doctest MDEx.Document, import: true, except: [:moduledoc]
+  @parser Application.compile_env(:mdex, :parser, MDExNative)
+
+  doctest MDEx.Document, import: true, except: [:moduledoc, sanitize_options: 0]
 
   @document ~MD"""
   # Languages
@@ -1461,33 +1463,109 @@ defmodule MDEx.DocumentTest do
       end
     end
 
-    test "validate built-in option values", %{document: document} do
-      for {name, value} <- [
-            extension: nil,
-            extension: [:table],
-            parse: :smart,
-            parse: [:smart],
-            render: "unsafe",
-            render: [:unsafe],
-            render: [{:unsafe_, true}, :hardbreaks],
-            syntax_highlight: true,
-            syntax_highlight: [:html_inline],
-            sanitize: :default,
-            sanitize: [:default],
-            budget: 1_000,
-            budget: [parse_time: -1],
-            budget: [parse_memory: -1],
-            auto_close: nil,
-            auto_close: "no",
-            streaming: nil,
-            assigns: "x",
-            assigns: [:name],
-            plugins: MyPlugin,
-            codefence_renderers: []
-          ] do
-        error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, [{name, value}]) end
-        assert {error.key, error.value} == {name, value}
-      end
+    test "refuses extension: nil", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, extension: nil) end
+      assert {error.key, error.value} == {:extension, nil}
+    end
+
+    test "refuses extension: [:table]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, extension: [:table]) end
+      assert {error.key, error.value} == {:extension, [:table]}
+    end
+
+    test "refuses parse: :smart", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, parse: :smart) end
+      assert {error.key, error.value} == {:parse, :smart}
+    end
+
+    test "refuses parse: [:smart]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, parse: [:smart]) end
+      assert {error.key, error.value} == {:parse, [:smart]}
+    end
+
+    test ~s(refuses render: "unsafe"), %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, render: "unsafe") end
+      assert {error.key, error.value} == {:render, "unsafe"}
+    end
+
+    test "refuses render: [:unsafe]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, render: [:unsafe]) end
+      assert {error.key, error.value} == {:render, [:unsafe]}
+    end
+
+    test "refuses render: [{:unsafe_, true}, :hardbreaks]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, render: [{:unsafe_, true}, :hardbreaks]) end
+      assert {error.key, error.value} == {:render, [{:unsafe_, true}, :hardbreaks]}
+    end
+
+    test "refuses syntax_highlight: true", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, syntax_highlight: true) end
+      assert {error.key, error.value} == {:syntax_highlight, true}
+    end
+
+    test "refuses syntax_highlight: [:html_inline]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, syntax_highlight: [:html_inline]) end
+      assert {error.key, error.value} == {:syntax_highlight, [:html_inline]}
+    end
+
+    test "refuses sanitize: :bogus", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, sanitize: :bogus) end
+      assert {error.key, error.value} == {:sanitize, :bogus}
+    end
+
+    test "refuses sanitize: [:default]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, sanitize: [:default]) end
+      assert {error.key, error.value} == {:sanitize, [:default]}
+    end
+
+    test "refuses budget: 1_000", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, budget: 1_000) end
+      assert {error.key, error.value} == {:budget, 1_000}
+    end
+
+    test "refuses budget: [parse_time: -1]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, budget: [parse_time: -1]) end
+      assert {error.key, error.value} == {:budget, [parse_time: -1]}
+    end
+
+    test "refuses budget: [parse_memory: -1]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, budget: [parse_memory: -1]) end
+      assert {error.key, error.value} == {:budget, [parse_memory: -1]}
+    end
+
+    test "refuses auto_close: nil", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, auto_close: nil) end
+      assert {error.key, error.value} == {:auto_close, nil}
+    end
+
+    test ~s(refuses auto_close: "no"), %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, auto_close: "no") end
+      assert {error.key, error.value} == {:auto_close, "no"}
+    end
+
+    test "refuses streaming: nil", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, streaming: nil) end
+      assert {error.key, error.value} == {:streaming, nil}
+    end
+
+    test ~s(refuses assigns: "x"), %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, assigns: "x") end
+      assert {error.key, error.value} == {:assigns, "x"}
+    end
+
+    test "refuses assigns: [:name]", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, assigns: [:name]) end
+      assert {error.key, error.value} == {:assigns, [:name]}
+    end
+
+    test "refuses plugins: MyPlugin", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, plugins: MyPlugin) end
+      assert {error.key, error.value} == {:plugins, MyPlugin}
+    end
+
+    test "refuses codefence_renderers: []", %{document: document} do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, codefence_renderers: []) end
+      assert {error.key, error.value} == {:codefence_renderers, []}
     end
 
     test "put_built_in_options" do
@@ -1523,15 +1601,35 @@ defmodule MDEx.DocumentTest do
       end
     end
 
-    test "validation errors name the option and list every valid option", %{document: document} do
+    test "validation errors name the option", %{document: document} do
       assert_raise NimbleOptions.ValidationError, ~r/:table option/, fn ->
         Document.put_extension_options(document, table: 1)
       end
+    end
 
+    test "unknown option errors list every valid option", %{document: document} do
       error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_extension_options(document, foo: 1) end
 
-      for key <- Keyword.keys(Document.default_extension_options()) do
+      for key <- Keyword.keys(Document.default_extension_options()) -- [:header_ids] do
         assert error.message =~ "#{inspect(key)}," or error.message =~ "#{inspect(key)}]"
+      end
+    end
+
+    test "new/1 refuses a key given twice in extension:" do
+      assert_raise NimbleOptions.ValidationError, ~r/unknown options/, fn -> MDEx.new(extension: [table: true, table: false]) end
+    end
+
+    test "new/1 refuses a key given twice in parse:" do
+      assert_raise NimbleOptions.ValidationError, ~r/unknown options/, fn -> MDEx.new(parse: [smart: true, smart: false]) end
+    end
+
+    test "new/1 refuses a key given twice in render:" do
+      assert_raise NimbleOptions.ValidationError, ~r/unknown options/, fn -> MDEx.new(render: [unsafe: true, unsafe: false]) end
+    end
+
+    test "refuses a header_ids that is not UTF-8", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, ~r/:header_ids option/, fn ->
+        Document.put_extension_options(document, header_ids: <<255>>)
       end
     end
 
@@ -1571,6 +1669,62 @@ defmodule MDEx.DocumentTest do
     end
   end
 
+  describe "put_sanitize_options with mdex_core's sanitize rules" do
+    test "stores a map of sanitize options as a keyword list" do
+      assert Document.put_sanitize_options(%Document{}, %{rm_tags: ["h1"]}).options[:sanitize] == [rm_tags: ["h1"]]
+    end
+
+    test "raises on an unknown sanitize option with keys_path [:sanitize]" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, nope: 1) end
+
+      assert {error.keys_path, error.key} == {[:sanitize], [:nope]}
+    end
+
+    test "raises on a struct with a message that names only its module" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.new(sanitize: %URI{}) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: a %URI{} struct"
+    end
+
+    test "raises on a list that is not a keyword list with mdex_core's message" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> Document.put_sanitize_options(%Document{}, [:a]) end
+
+      assert Exception.message(error) ==
+               "invalid value for :sanitize option: expected nil, false, :clean, a keyword list or a map of sanitize options, got: [:a]"
+    end
+
+    test "stores :default as :clean" do
+      assert Document.put_sanitize_options(%Document{}, :default).options[:sanitize] == :clean
+    end
+
+    test "new/1 stores sanitize: :default as :clean" do
+      assert MDEx.new(sanitize: :default).options[:sanitize] == :clean
+    end
+  end
+
+  describe "get_sanitize_option without sanitize options" do
+    test "returns the default" do
+      assert Document.get_sanitize_option(MDEx.new(), :link_rel, :none) == :none
+    end
+  end
+
+  describe "get_sanitize_option on a :clean document" do
+    test "reads a key from MDEx.Options.clean_sanitize_options/0" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :filter_style_properties, :none) == nil
+    end
+
+    test "returns the default for a key that MDEx.Options.clean_sanitize_options/0 leaves out" do
+      assert Document.get_sanitize_option(%Document{options: [sanitize: :clean]}, :add_tags, :none) == :none
+    end
+  end
+
+  describe "sanitize_enabled? on a :clean document" do
+    test "is true" do
+      assert Document.sanitize_enabled?(%Document{options: [sanitize: :clean]})
+    end
+  end
+
   describe "put_sanitize_options" do
     test "validates the given options" do
       assert_raise NimbleOptions.ValidationError, ~r/:rm_tags option/, fn ->
@@ -1579,6 +1733,31 @@ defmodule MDEx.DocumentTest do
 
       assert Document.put_sanitize_options(%Document{}, Document.default_sanitize_options()).options[:sanitize] ==
                Document.default_sanitize_options()
+    end
+
+    test ":clean replaces a stored keyword list" do
+      document = %Document{} |> Document.put_sanitize_options(rm_tags: ["em"]) |> Document.put_sanitize_options(:clean)
+
+      assert document.options[:sanitize] == :clean
+    end
+
+    test "an empty keyword list keeps :clean" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, [])
+
+      assert document.options[:sanitize] == :clean
+    end
+
+    test "a keyword list on a :clean document merges over MDEx.Options.clean_sanitize_options/0" do
+      document = Document.put_sanitize_options(%Document{options: [sanitize: :clean]}, add_tags: ["video"])
+
+      assert document.options[:sanitize] == Keyword.merge(MDEx.Options.clean_sanitize_options(), add_tags: ["video"])
+    end
+
+    @tag :sanitize
+    test "a list on a :clean document keeps :clean's allowlists" do
+      assert MDEx.new(markdown: ~s|<span class="y">s</span> <video>v</video>|, render: [unsafe: true], sanitize: :clean)
+             |> Document.put_sanitize_options(add_tags: ["video"])
+             |> MDEx.to_html() == {:ok, "<p><span>s</span> <video>v</video></p>"}
     end
 
     test "can disable" do
@@ -1600,60 +1779,83 @@ defmodule MDEx.DocumentTest do
       assert Document.get_option(document, :sanitize) == [rm_tags: ["em"], link_rel: "nofollow"]
     end
 
+    test "accepts an update that is valid only with the stored options" do
+      document =
+        [sanitize: [link_rel: nil]]
+        |> MDEx.new()
+        |> Document.put_sanitize_options(add_tag_attributes: %{"a" => ["rel"]})
+
+      assert Document.get_option(document, :sanitize) == [link_rel: nil, add_tag_attributes: %{"a" => ["rel"]}]
+    end
+
     # https://github.com/leandrocp/mdex/issues/416
     test "converts partial options on top of the defaults" do
       defaults = Document.default_sanitize_options()
 
-      assert {:custom, sanitize} = Document.rust_options!(sanitize: [rm_tags: ["em"]]).sanitize
+      sanitize = Document.rust_options!(sanitize: [rm_tags: ["em"]]).sanitize
       assert sanitize.link_rel == "noopener noreferrer"
-      assert sanitize.tags == %{set: defaults[:tags], add: [], rm: ["em"]}
-      assert sanitize.tag_attributes.set == defaults[:tag_attributes]
+      assert {sanitize.tags, sanitize.add_tags, sanitize.rm_tags} == {defaults[:tags], [], ["em"]}
+      assert sanitize.tag_attributes == defaults[:tag_attributes]
     end
 
     test "keeps an explicit nil over the default" do
-      assert {:custom, %{link_rel: nil}} = Document.rust_options!(sanitize: [link_rel: nil]).sanitize
+      assert %{link_rel: nil} = Document.rust_options!(sanitize: [link_rel: nil]).sanitize
     end
 
     test "drops the default class attribute from tags with allowed classes" do
-      assert {:custom, sanitize} = Document.rust_options!(sanitize: [add_allowed_classes: %{"code" => ["language-elixir"]}]).sanitize
-      assert sanitize.tag_attributes.set["code"] == ["style", "translate", "tabindex"]
-      assert sanitize.tag_attributes.set["span"] == ["class", "style", "data-line"]
+      sanitize = Document.rust_options!(sanitize: [add_allowed_classes: %{"code" => ["language-elixir"]}]).sanitize
+      assert sanitize.tag_attributes["code"] == ["style", "translate", "tabindex"]
+      assert sanitize.tag_attributes["span"] == ["class", "style", "data-line"]
     end
 
-    test "keeps given tag attributes next to allowed classes" do
-      tag_attributes = %{"code" => ["class"]}
+    test "refuses given tag attributes that allow class next to allowed classes" do
+      error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          Document.rust_options!(sanitize: [tag_attributes: %{"code" => ["class"]}, allowed_classes: %{"code" => []}])
+        end
 
-      assert {:custom, sanitize} =
-               Document.rust_options!(sanitize: [tag_attributes: tag_attributes, allowed_classes: %{"code" => []}]).sanitize
-
-      assert sanitize.tag_attributes.set == tag_attributes
+      assert {error.keys_path, error.key} == {[], :sanitize}
+      assert Exception.message(error) =~ "remove `class` from :tag_attributes for `code`"
     end
 
-    test "filters CSS style properties by default and allows configuring filter_style_properties" do
-      input =
-        ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
+    @styled_div ~S|<div style="color: red; position: fixed; z-index: 9999; background-image: url(https://evil.example)">hi</div>|
 
+    @tag :sanitize
+    test "filters CSS style properties by default" do
       styled =
         ~S|<div style="text-align: center; font-size: 2em; margin: -999px 0; padding: 4px; border: 1px solid #ccc; cursor: url(https://evil.example/c.png), auto">hi</div>|
 
       assert MDEx.to_html!(styled, render: [unsafe: true], sanitize: []) ==
                ~s|<div style="text-align:center;font-size:2em;padding:4px;border:1px solid #ccc">hi</div>|
+    end
 
-      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: [filter_style_properties: ["color"]]) ==
+    @tag :sanitize
+    test ~s(filter_style_properties: ["color"] keeps only color) do
+      assert MDEx.to_html!(@styled_div, render: [unsafe: true], sanitize: [filter_style_properties: ["color"]]) ==
                ~s|<div style="color:red">hi</div>|
+    end
 
-      assert MDEx.to_html!(input,
+    @tag :sanitize
+    test ~s(filter_style_properties: ["position"] keeps only position) do
+      assert MDEx.to_html!(@styled_div,
                render: [unsafe: true],
                sanitize: [filter_style_properties: ["position"]]
              ) == ~s|<div style="position:fixed">hi</div>|
+    end
 
-      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) ==
+    @tag :sanitize
+    test "default_sanitize_options/0 filters CSS style properties" do
+      assert MDEx.to_html!(@styled_div, render: [unsafe: true], sanitize: MDEx.Document.default_sanitize_options()) ==
                ~s|<div style="color:red">hi</div>|
+    end
 
-      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: [filter_style_properties: nil]) =~
+    @tag :sanitize
+    test "filter_style_properties: nil turns the style property filter off" do
+      assert MDEx.to_html!(@styled_div, render: [unsafe: true], sanitize: [filter_style_properties: nil]) =~
                "color: red; position: fixed; z-index: 9999"
     end
 
+    @tag :sanitize
     test "the default filter keeps the html_multi_themes CSS variables" do
       markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
 
@@ -1672,6 +1874,7 @@ defmodule MDEx.DocumentTest do
       assert html =~ ~s(<div style="color:red">x</div>)
     end
 
+    @tag :sanitize
     test "allowing the style tag turns the style property filter off" do
       html =
         MDEx.to_html!(~s|<style>p{color:red}</style><div style="position: fixed">hi</div>|,
@@ -1733,41 +1936,41 @@ defmodule MDEx.DocumentTest do
     test "converts legacy formatter options to lumis opts" do
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, theme: "github_light"}])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}])
     end
 
-    test "preserves the MDEx theme for legacy html_inline formatter defaults" do
+    test "preserves the MDEx theme for legacy formatter: :html_inline" do
       options = Document.rust_options!(syntax_highlight: [formatter: :html_inline])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark"}])
+    end
 
+    test "preserves the MDEx theme for legacy html_inline formatter options without a theme" do
       options = Document.rust_options!(syntax_highlight: [formatter: {:html_inline, pre_class: "code"}])
 
-      assert options.syntax_highlight == [
-               engine: :lumis,
-               opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}]
-             ]
+      assert options.syntax_highlight ==
+               parser_syntax_highlight(engine: :lumis, opts: [formatter: {:html_inline, theme: "onedark", pre_class: "code"}])
     end
 
     test "allows theme-less html_inline output through explicit Lumis opts" do
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: [formatter: :html_inline]])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: [formatter: :html_inline]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: [formatter: :html_inline])
     end
 
-    test "passes lumis opts to mdex_native unconverted" do
+    test "passes lumis opts to the parser package unconverted" do
       opts = [formatter: {:html_inline, theme: "github_light", pre_class: "code-block-example"}]
 
       options = Document.rust_options!(syntax_highlight: [engine: :lumis, opts: opts])
 
-      assert options.syntax_highlight == [engine: :lumis, opts: opts]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :lumis, opts: opts)
     end
 
-    test "passes syntect opts to mdex_native unconverted" do
+    test "passes syntect opts to the parser package unconverted" do
       options =
         Document.rust_options!(syntax_highlight: [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]])
 
-      assert options.syntax_highlight == [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]]
+      assert options.syntax_highlight == parser_syntax_highlight(engine: :syntect, opts: [theme: "Catppuccin Macchiato"])
     end
 
     test "does not support legacy formatter syntax with syntect" do
@@ -1786,13 +1989,10 @@ defmodule MDEx.DocumentTest do
       assert {:type, {:md_node, {:type, _, :union, node_types}, []}} =
                Enum.find(types, fn {_kind, {name, _, _}} -> name == :md_node end)
 
-      Enum.each(node_types, fn
-        {:remote_type, _, [{:atom, _, module}, {:atom, _, :t}, []]} ->
-          assert Document.fragment?(struct!(module)), "#{inspect(module)} must be a fragment"
+      modules = for {:remote_type, _, [{:atom, _, module}, {:atom, _, :t}, []]} <- node_types, do: module
 
-        {:user_type, _, :document, []} ->
-          :ok
-      end)
+      assert length(modules) == length(node_types)
+      assert Enum.reject(modules -- [MDEx.Root], &Document.fragment?(struct!(&1))) == []
     end
 
     test "continues to accept lists of fragments for rendering" do
@@ -2375,4 +2575,17 @@ defmodule MDEx.DocumentTest do
       refute options[:extension][:strikethrough]
     end
   end
+
+  defp parser_syntax_highlight(options) do
+    {:ok, validated} = @parser.validate_options(syntax_highlight: options)
+    validated.syntax_highlight
+  end
+end
+
+defmodule MDEx.DocumentTest.SanitizeOptionsDoctest do
+  use ExUnit.Case, async: true
+
+  @moduletag :sanitize
+
+  doctest MDEx.Document, import: true, only: [sanitize_options: 0]
 end

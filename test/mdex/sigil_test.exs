@@ -4,18 +4,6 @@ defmodule MDEx.SigilTest do
   alias MDEx.Code
   alias Phoenix.HTML.Safe
 
-  defmodule WithLegacyLumis do
-    use MDEx, syntax_highlight: [formatter: :html_inline]
-
-    def render do
-      ~MD|```elixir highlight_lines=2
-      defmodule Test do
-        @langs [:elixir, :rust]
-      end
-      ```|HTML
-    end
-  end
-
   defp assert_json(json, expected) do
     assert Jason.decode!(json) == expected
   end
@@ -187,17 +175,6 @@ defmodule MDEx.SigilTest do
     test "document to delta" do
       assert ~MD|%MDEx.Document{nodes: [%MDEx.Paragraph{nodes: [%Code{num_backticks: 1, literal: "lang = :elixir"}]}]}|DELTA ==
                [%{"insert" => "lang = :elixir", "attributes" => %{"code" => true}}, %{"insert" => "\n"}]
-    end
-  end
-
-  describe "sigil_MD with code block decorators" do
-    test "highlight_lines" do
-      html = WithLegacyLumis.render()
-
-      assert html =~ "<span class=\"l-line\" data-line=\"1\">"
-
-      assert html =~
-               "<span class=\"l-line\" style=\"display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #3b4252;\" data-line=\"2\">"
     end
   end
 

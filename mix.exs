@@ -212,9 +212,9 @@ defmodule MDEx.MixProject do
 
   defp mdex_native_dep do
     if path = System.get_env("MDEX_NATIVE_PATH") do
-      {:mdex_native, path: path}
+      {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "main", only: [:dev, :test]}
     end
   end
 
