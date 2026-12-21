@@ -16,6 +16,13 @@ defmodule MDEx.ErrorsTest do
       assert Exception.message(error) == "expected either a Markdown string or a MDEx.Document struct, got: :invalid"
     end
 
+    test "Markdown that is not valid UTF-8 shows its first bytes" do
+      {:error, error} = MDEx.to_html(<<97, 255, 98>>)
+
+      assert %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<97, 255, 98>>} = error
+      assert Exception.message(error) == "Markdown is not valid UTF-8, starts with: <<97, 255, 98>>"
+    end
+
     test "a parse result passed as the input gives a short one-line message" do
       result = MDEx.parse_document(String.duplicate("# Title\n\ntext\n\n", 200))
       {:error, error} = MDEx.to_html(result)
