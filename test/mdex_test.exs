@@ -3067,29 +3067,52 @@ defmodule MDExTest do
       end
     end
 
-    @parse_document_utf8_functions [
-      {"parse_document/2", &MDEx.parse_document/2},
-      {"to_html/2", &MDEx.to_html/2},
-      {"to_xml/2", &MDEx.to_xml/2},
-      {"to_json/2", &MDEx.to_json/2},
-      {"to_delta/2", &MDEx.to_delta/2},
-      {"to_slack/2", &MDEx.to_slack/2}
-    ]
+    test "parse_document/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.parse_document(<<255, ?a>>, [])
+    end
 
-    @parse_document_utf8_options [
-      {"no options", []},
-      {"auto_close: true", [auto_close: true]}
-    ]
+    test "parse_document/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.parse_document(<<255, ?a>>, auto_close: true)
+    end
 
-    for {fun_name, fun} <- @parse_document_utf8_functions,
-        {options_name, options} <- @parse_document_utf8_options do
-      @parse_document_fun fun
-      @parse_document_options options
+    test "to_html/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_html(<<255, ?a>>, [])
+    end
 
-      test "#{fun_name} returns an error for invalid UTF-8 with #{options_name}" do
-        assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} =
-                 @parse_document_fun.(<<255, ?a>>, @parse_document_options)
-      end
+    test "to_html/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_html(<<255, ?a>>, auto_close: true)
+    end
+
+    test "to_xml/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_xml(<<255, ?a>>, [])
+    end
+
+    test "to_xml/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_xml(<<255, ?a>>, auto_close: true)
+    end
+
+    test "to_json/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_json(<<255, ?a>>, [])
+    end
+
+    test "to_json/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_json(<<255, ?a>>, auto_close: true)
+    end
+
+    test "to_delta/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_delta(<<255, ?a>>, [])
+    end
+
+    test "to_delta/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_delta(<<255, ?a>>, auto_close: true)
+    end
+
+    test "to_slack/2 returns an error for invalid UTF-8 with no options" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_slack(<<255, ?a>>, [])
+    end
+
+    test "to_slack/2 returns an error for invalid UTF-8 with auto_close: true" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_utf8, found: <<255, ?a>>}} = MDEx.to_slack(<<255, ?a>>, auto_close: true)
     end
 
     test "every native renderer returns a decode error for a document it cannot decode" do
@@ -3098,6 +3121,87 @@ defmodule MDExTest do
       for fun <- [:to_html, :to_xml, :to_markdown],
           document <- [document, Document.put_markdown(document, "more")] do
         assert {:error, %MDEx.DecodeError{document: ^document}} = apply(MDEx, fun, [document, []]), "#{fun}"
+      end
+    end
+
+    test "to_json and to_slack return a decode error for nodes that are not a list of nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+      for nodes <- [[1], :x, nil, [%{nodes: [], sourcepos: sourcepos}], [heading | :x], [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]],
+          fun <- [:to_json, :to_slack] do
+        document = %Document{nodes: nodes}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = apply(MDEx, fun, [document, []]), "#{fun} #{inspect(nodes)}"
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", [document, []]) end
+      end
+
+      for fun <- [:to_json, :to_slack] do
+        map = %{nodes: [1], sourcepos: sourcepos}
+        assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = apply(MDEx, fun, [map, []]), "#{fun}"
+      end
+
+      for nodes <- [[heading | :x], :x, [1]], fun <- [:to_json, :to_slack] do
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = apply(MDEx, fun, ["# hi", [plugins: [plugin]]]),
+               "#{fun} #{inspect(nodes)}"
+
+        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", ["# hi", [plugins: [plugin]]]) end
+      end
+    end
+
+    test "to_slack and to_json return a decode error for a node field of the wrong type" do
+      for node <- [
+            %Text{literal: 123},
+            %Text{literal: nil},
+            %MDEx.Code{literal: :x},
+            %MDEx.HtmlInline{literal: 123},
+            %MDEx.Math{literal: nil},
+            %MDEx.Image{url: "u", title: 123, nodes: []},
+            %MDEx.ShortCode{code: "smile", emoji: nil},
+            %MDEx.FootnoteReference{name: 123}
+          ],
+          document <- [%Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}] do
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      for block <- [
+            %MDEx.CodeBlock{literal: 123},
+            %MDEx.MathBlock{literal: :x},
+            %MDEx.Alert{title: 123, nodes: []},
+            %MDEx.BlockDirective{info: nil, nodes: []}
+          ] do
+        document = %Document{nodes: [block]}
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(block)
+      end
+
+      for url <- [nil, 123, :x, ["a"], %{}, {1, 2}, <<1::3>>, ["a" | :x], %MDEx.Sourcepos{}],
+          node <- [
+            %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]},
+            %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}
+          ] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document), inspect(node)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+      end
+
+      sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
+      document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+
+      for texts <- [123, nil, [1], [{"a", 1} | :x]] do
+        document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
+        assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document), inspect(texts)
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
       end
     end
 
