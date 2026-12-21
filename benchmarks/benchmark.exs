@@ -624,7 +624,7 @@ defmodule Bench.Report do
     - Machine: #{env.cpu}, #{env.logical_cpus} logical CPUs, #{env.memory_gb} GB RAM, #{env.os}
     - Elixir #{env.elixir}, Erlang/OTP #{env.otp} (erts #{env.erts}#{if env.jit, do: ", JIT"})#{if env.pandoc, do: ", #{env.pandoc}"}
     - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM, so rows of two libraries come from different BEAMs and times.
-    - For each MDEx row, results.json also holds paired calls of MDEx and its parser, alternating one by one in MDEx's BEAM. The README's mdex+native and mdex+pure columns are the ratio of their medians.
+    - For each MDEx row, results.json also holds paired calls of MDEx and its parser, alternating one by one in MDEx's BEAM.
     - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on the machine doesn't decide a row.
     - Before a row is benchmarked, one call runs on its own: a call over #{env.timeout_s} s is a **timeout**, a call that raises or returns an error is an **error**.
     - ips is calls per second (higher is better). Memory is what Benchee measures on the BEAM process heap, so it leaves out memory a NIF or an external program allocates.
