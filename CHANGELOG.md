@@ -10,6 +10,7 @@
 ### Features
 
 - Recompile modules that render `~MD` at compile time when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
+- Render the document map a parser returns in [\#578](https://github.com/leandrocp/mdex/pull/578)
 
 ### Bug Fixes
 
