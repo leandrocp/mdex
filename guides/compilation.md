@@ -14,7 +14,7 @@
 - `x86_64-unknown-linux-gnu`
 - `x86_64-unknown-linux-musl`
 
-The Linux binaries need glibc 2.35 or newer, as in Ubuntu 22 and Debian Bookworm. On older systems, compile manually.
+The `x86_64` and `aarch64` Linux binaries need glibc 2.28 or newer. On older systems, compile manually.
 
 For CPUs without modern features, use the legacy binaries:
 
