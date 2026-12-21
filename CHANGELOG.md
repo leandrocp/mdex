@@ -14,6 +14,7 @@
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+- Keep the root position in sourcepos in [\#580](https://github.com/leandrocp/mdex/pull/580)
 
 ### Code Refactoring
 
