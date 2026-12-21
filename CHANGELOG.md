@@ -17,6 +17,7 @@
 - Keep the root position in sourcepos in [\#580](https://github.com/leandrocp/mdex/pull/580)
 - Return DecodeError from to_json and to_slack in [\#580](https://github.com/leandrocp/mdex/pull/580)
 - Run plugin steps once in each renderer in [\#581](https://github.com/leandrocp/mdex/pull/581)
+- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#583](https://github.com/leandrocp/mdex/pull/583)
 
 ### Code Refactoring
 
