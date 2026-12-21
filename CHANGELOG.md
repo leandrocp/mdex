@@ -21,6 +21,7 @@
 - Run plugin steps once in each renderer in [\#582](https://github.com/leandrocp/mdex/pull/582)
 - Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#583](https://github.com/leandrocp/mdex/pull/583)
 - Raise plugin halt errors in MDEx.stream/2 in [\#584](https://github.com/leandrocp/mdex/pull/584)
+- Keep struct options in documents that parse_document/2 parses in [\#595](https://github.com/leandrocp/mdex/pull/595)
 
 ### Code Refactoring
 
