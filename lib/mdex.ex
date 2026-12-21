@@ -175,6 +175,8 @@ defmodule MDEx do
   JSON is loaded as a document as it is, so nodes like `MDEx.Raw` render verbatim.
   See the [Safety guide](https://hexdocs.pm/mdex/safety.html) before rendering JSON from untrusted sources.
 
+  The options can also be an `MDEx.Options` struct, as `to_html/2` explains.
+
   This function is essentially a shortcut for `MDEx.new(markdown: source) |> MDEx.Document.run()`
 
   ## Examples
@@ -253,13 +255,23 @@ defmodule MDEx do
         }
 
   """
-  @spec parse_document(markdown :: String.t() | {:json, String.t()}, MDEx.Document.options()) ::
+  @spec parse_document(markdown :: String.t() | {:json, String.t()}, MDEx.Document.options() | MDEx.Options.t()) ::
           {:ok, Document.t()} | {:error, NimbleOptions.ValidationError.t() | DecodeError.t() | MDEx.Parser.markdown_error() | Exception.t()}
   # TODO: support :xml :json :delta
   def parse_document(source, options \\ [])
 
-  def parse_document(source, options) when is_binary(source) and is_list(options) do
+  def parse_document(source, options) when is_binary(source) and (is_list(options) or is_struct(options, MDEx.Options)) do
     parse_document({:markdown, source}, options)
+  end
+
+  def parse_document({:markdown, markdown}, %MDEx.Options{} = options) when is_binary(markdown) do
+    with {:ok, %{nodes: nodes, sourcepos: sourcepos}} <- MDEx.ParserChoice.parser().parse_document(markdown, options) do
+      {:ok, %{new() | nodes: nodes, sourcepos: sourcepos}}
+    end
+  end
+
+  def parse_document({:json, json}, %MDEx.Options{}) when is_binary(json) do
+    parse_document({:json, json}, [])
   end
 
   def parse_document({:markdown, markdown}, []) when is_binary(markdown) do
@@ -359,7 +371,7 @@ defmodule MDEx do
   @doc """
   Same as `parse_document/2` but raises if the parsing fails.
   """
-  @spec parse_document!(markdown :: String.t() | {:json, String.t()}, MDEx.Document.options()) :: Document.t()
+  @spec parse_document!(markdown :: String.t() | {:json, String.t()}, MDEx.Document.options() | MDEx.Options.t()) :: Document.t()
   def parse_document!(source, options \\ []) do
     case parse_document(source, options) do
       {:ok, document} -> document
@@ -465,8 +477,20 @@ defmodule MDEx do
       iex> MDEx.to_html(%{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "MDEx"}], level: 1}], sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 6}}})
       {:ok, "<h1>MDEx</h1>"}
 
+  ## Options struct
+
+  To validate the options once, build an `MDEx.Options` struct with `MDEx.Options.validate!/1`
+  and pass it to every call. `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` take it.
+  MDEx passes the struct to the parser as it is: it does not add its own defaults
+  `extension: [inline_code_attributes: true]` and `parse: [relaxed_autolinks: true]`.
+  A document still runs its plugins with its own options before the parser renders it with the struct.
+
+      iex> options = MDEx.Options.validate!(extension: [strikethrough: true])
+      iex> MDEx.to_html("Hello ~world~", options)
+      {:ok, "<p>Hello <del>world</del></p>"}
+
   """
-  @spec to_html(source(), Document.options()) ::
+  @spec to_html(source(), Document.options() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
@@ -484,9 +508,18 @@ defmodule MDEx do
     end
   end
 
+  def to_html(markdown, %MDEx.Options{} = options) when is_binary(markdown) do
+    MDEx.ParserChoice.parser().to_html(markdown, options)
+  end
+
   def to_html(%Document{} = document, options) when is_list(options) do
     parser = MDEx.ParserChoice.parser()
     run_pipeline(document, options, parser, &parser.to_html/2, &parser.to_html/2)
+  end
+
+  def to_html(%Document{} = document, %MDEx.Options{} = options) do
+    parser = MDEx.ParserChoice.parser()
+    render_with_options(document, options, &parser.to_html/2)
   end
 
   if Code.ensure_loaded?(Phoenix.LiveView.Rendered) do
@@ -504,7 +537,7 @@ defmodule MDEx do
 
   def to_html(source, options) do
     cond do
-      not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
+      not (is_struct(options, MDEx.Options) or Keyword.keyword?(options)) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_html(options)
       true -> invalid_source(source, options)
     end
@@ -513,7 +546,7 @@ defmodule MDEx do
   @doc """
   Same as `to_html/2` but raises error if the conversion fails.
   """
-  @spec to_html!(source(), MDEx.Document.options()) :: String.t()
+  @spec to_html!(source(), MDEx.Document.options() | MDEx.Options.t()) :: String.t()
   def to_html!(source, options \\ []) do
     case to_html(source, options) do
       {:ok, html} -> html
@@ -688,6 +721,8 @@ defmodule MDEx do
   Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to XML.
 
+  The options can also be an `MDEx.Options` struct, as `to_html/2` explains.
+
   ## Examples
 
       iex> {:ok, xml} = MDEx.to_xml("Hello ~world~ there", extension: [strikethrough: true])
@@ -732,7 +767,7 @@ defmodule MDEx do
       </document>|
 
   """
-  @spec to_xml(source(), MDEx.Document.options()) ::
+  @spec to_xml(source(), MDEx.Document.options() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
@@ -748,9 +783,18 @@ defmodule MDEx do
     end
   end
 
+  def to_xml(markdown, %MDEx.Options{} = options) when is_binary(markdown) do
+    MDEx.ParserChoice.parser().to_xml(markdown, options)
+  end
+
   def to_xml(%Document{} = document, options) when is_list(options) do
     parser = MDEx.ParserChoice.parser()
     run_pipeline(document, options, parser, &parser.to_xml/2)
+  end
+
+  def to_xml(%Document{} = document, %MDEx.Options{} = options) do
+    parser = MDEx.ParserChoice.parser()
+    render_with_options(document, options, &parser.to_xml/2)
   end
 
   def to_xml(source, options) when is_map(source) and not is_struct(source) do
@@ -759,7 +803,7 @@ defmodule MDEx do
 
   def to_xml(source, options) do
     cond do
-      not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
+      not (is_struct(options, MDEx.Options) or Keyword.keyword?(options)) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> to_xml(%Document{nodes: List.wrap(source)}, options)
       true -> invalid_source(source, options)
     end
@@ -797,7 +841,7 @@ defmodule MDEx do
   @doc """
   Same as `to_xml/2` but raises error if the conversion fails.
   """
-  @spec to_xml!(source(), MDEx.Document.options()) :: String.t()
+  @spec to_xml!(source(), MDEx.Document.options() | MDEx.Options.t()) :: String.t()
   def to_xml!(source, options \\ []) do
     case to_xml(source, options) do
       {:ok, xml} -> xml
@@ -1169,6 +1213,8 @@ defmodule MDEx do
   Convert `MDEx.Document`, a node, a non-empty list of nodes, or the `t:MDEx.Root.t/0` map that a parser's
   `c:MDEx.Parser.parse_document/2` returns, to Markdown using default options.
 
+  The options can also be an `MDEx.Options` struct, as `to_html/2` explains.
+
   ## Example
 
       iex> MDEx.to_markdown(%MDEx.Document{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "Hello"}], level: 3, setext: false}]})
@@ -1180,7 +1226,7 @@ defmodule MDEx do
       {:ok, "### Hello"}
 
   """
-  @spec to_markdown(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options()) ::
+  @spec to_markdown(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options() | MDEx.Options.t()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
@@ -1192,13 +1238,18 @@ defmodule MDEx do
     run_pipeline(document, options, parser, &parser.to_markdown/2)
   end
 
+  def to_markdown(%Document{} = document, %MDEx.Options{} = options) do
+    parser = MDEx.ParserChoice.parser()
+    render_with_options(document, options, &parser.to_markdown/2)
+  end
+
   def to_markdown(source, options) when is_map(source) and not is_struct(source) do
     map_result(source, options, &to_markdown/2)
   end
 
   def to_markdown(source, options) do
     cond do
-      not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
+      not (is_struct(options, MDEx.Options) or Keyword.keyword?(options)) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> source |> Document.wrap() |> to_markdown(options)
       true -> invalid_source(source, options)
     end
@@ -1207,7 +1258,7 @@ defmodule MDEx do
   @doc """
   Same as `to_markdown/2` but raises `MDEx.DecodeError` or `MDEx.InvalidInputError` if the conversion fails.
   """
-  @spec to_markdown!(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options()) :: String.t()
+  @spec to_markdown!(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options() | MDEx.Options.t()) :: String.t()
   def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md
@@ -1344,10 +1395,26 @@ defmodule MDEx do
     end
   end
 
+  @spec render_with_options(Document.t(), MDEx.Options.t(), converter()) ::
+          {:ok, String.t()} | {:error, MDEx.Parser.markdown_error() | MDEx.Parser.document_error() | Exception.t()}
+  defp render_with_options(document, options, converter) do
+    with {:ok, document} <- run_result(document) do
+      document = apply_codefence_renderers_to_document(document, document.options[:codefence_renderers])
+
+      document
+      |> converter.(options)
+      |> document_result(document)
+    end
+  end
+
   defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
   defp document_result(result, _document), do: result
 
-  @spec map_result(map(), Document.options(), (Document.t(), Document.options() -> {:ok, String.t() | [map()]} | {:error, Exception.t()})) ::
+  @spec map_result(
+          map(),
+          Document.options() | MDEx.Options.t(),
+          (Document.t(), Document.options() | MDEx.Options.t() -> {:ok, String.t() | [map()]} | {:error, Exception.t()})
+        ) ::
           {:ok, String.t() | [map()]} | {:error, Exception.t()}
   defp map_result(%{nodes: nodes, sourcepos: %MDEx.Sourcepos{} = sourcepos} = map, options, convert) when is_list(nodes) do
     %Document{nodes: nodes, sourcepos: sourcepos} |> convert.(options) |> document_result(map)
@@ -1373,13 +1440,15 @@ defmodule MDEx do
     error in NimbleOptions.ValidationError -> {:error, error}
   end
 
-  @spec invalid_source(InvalidInputError.input(), Document.options() | InvalidInputError.input()) ::
+  @spec invalid_source(InvalidInputError.input(), Document.options() | MDEx.Options.t() | InvalidInputError.input()) ::
           {:error, NimbleOptions.ValidationError.t() | InvalidInputError.t()}
   defp invalid_source(source, options) do
     with :ok <- check_options(options), do: {:error, InvalidInputError.exception(reason: :invalid_type, found: source)}
   end
 
-  @spec check_options(Document.options() | InvalidInputError.input()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
+  @spec check_options(Document.options() | MDEx.Options.t() | InvalidInputError.input()) :: :ok | {:error, NimbleOptions.ValidationError.t()}
+  defp check_options(%MDEx.Options{}), do: :ok
+
   defp check_options(options) do
     with {:ok, _document} <- new_with_options(options), do: :ok
   end
