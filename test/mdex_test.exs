@@ -1402,114 +1402,2331 @@ defmodule MDExTest do
       def attach(document), do: MDEx.Document.append_steps(document, boom: fn _document -> raise ArgumentError, "from a step" end)
     end
 
-    test "non-bang functions return them as NimbleOptions.ValidationError, which the bang functions raise" do
-      document = MDEx.parse_document!("# Hi")
-
-      calls =
-        for function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :parse_document, :parse_fragment] do
-          {function, "# Hi"}
-        end ++ for(function <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown], do: {function, document})
-
-      for {function, source} <- calls,
-          {options, message} <- [
-            {[extension: [nope: true]], ~r/unknown options \[:nope\]/},
-            {[render: [unsafe: 1]], ~r/expected boolean, got: 1/},
-            {:x, "expected options to be a keyword list, got: :x"},
-            {[1], "expected options to be a keyword list, got: [1]"},
-            {[{:extension, []} | :x], "expected options to be a keyword list, got: [{:extension, []} | :x]"},
-            {[extension: [{:table, true} | :x]], "expected a keyword list for :extension, got: [{:table, true} | :x]"},
-            {[render: [{:unsafe, true} | :x]], "expected a keyword list for :render, got: [{:unsafe, true} | :x]"},
-            {[sanitize: [{:add_tags, []} | :x]], "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"},
-            {[extension: :x], "invalid value for :extension option: expected keyword list, got: :x"},
-            {[extension: %{table: true}], "invalid value for :extension option: expected keyword list, got: %{table: true}"},
-            {[unknown_top: 1], "unknown option :unknown_top"},
-            {[rendr: [unsafe: true]], "unknown option :rendr. Did you mean :render?"},
-            {[plugins: [:not_a_module]], "plugin :not_a_module is not available: :nofile"}
-          ] do
-        assert {:error, %NimbleOptions.ValidationError{} = error} = apply(MDEx, function, [source, options])
-        assert {function, options, Exception.message(error) =~ message} == {function, options, true}
-        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, options]) end
-      end
-    end
-
-    test "a :document option of the wrong type returns NimbleOptions.ValidationError" do
-      document = MDEx.parse_document!("# Hi")
-
-      for {function, source, value} <- [
-            {:to_html, "# Hi", document},
-            {:to_xml, "# Hi", :x},
-            {:parse_document, "# Hi", :x},
-            {:to_html, document, :x},
-            {:to_xml, document, :x},
-            {:to_json, document, :x},
-            {:to_delta, document, :x},
-            {:to_slack, document, :x},
-            {:to_markdown, document, :x}
-          ] do
-        assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = apply(MDEx, function, [source, [document: value]])
-        assert Exception.message(error) =~ "invalid value for :document option: expected string"
-        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, [document: value]]) end
-      end
-    end
-
     test "to_xml/2 with Markdown renders a :document option that is an MDEx.Document" do
       document = MDEx.parse_document!("## Other *x*")
 
       assert MDEx.to_xml("# Hi", document: document) == MDEx.to_xml(document)
     end
 
-    test "new/1 and safe_html/2 raise NimbleOptions.ValidationError, as Document.put_options/2 does" do
-      for options <- [:x, [{:extension, []} | :x]] do
-        message = "expected options to be a keyword list, got: #{inspect(options)}"
-        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.Document.put_options(MDEx.new(), options) end
-        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new(options) end
-        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.safe_html("<b>x</b>", options) end
-      end
+    @tag :syntax_highlight
+    test "to_html/2 returns a ValidationError for Lumis opts the parser does not know" do
+      assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight} = error} =
+               MDEx.to_html("```elixir\na\n```", syntax_highlight: [engine: :lumis, opts: [nope: 1]])
 
-      for group <- [:extension, :parse, :render, :sanitize] do
-        message = "expected a keyword list for #{inspect(group)}, got: [{:x, true} | :x]"
-        assert_raise NimbleOptions.ValidationError, message, fn -> MDEx.new([{group, [{:x, true} | :x]}]) end
-
-        assert {:error, %NimbleOptions.ValidationError{key: ^group, message: ^message}} =
-                 MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{group, [{:x, true} | :x]}])
-      end
+      assert Exception.message(error) =~ "unknown option :nope"
     end
 
     @tag :syntax_highlight
-    test "Lumis opts the parser does not know return NimbleOptions.ValidationError" do
-      options = [syntax_highlight: [engine: :lumis, opts: [nope: 1]]]
+    test "to_html!/2 raises the error to_html/2 returns for Lumis opts the parser does not know" do
+      assert {:error, error} = MDEx.to_html("```elixir\na\n```", syntax_highlight: [engine: :lumis, opts: [nope: 1]])
 
-      assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight} = error} = MDEx.to_html("```elixir\na\n```", options)
-      assert Exception.message(error) =~ "unknown option :nope"
-      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("```elixir\na\n```", options) end
-    end
-
-    test "a source of the wrong type returns InvalidInputError, after the options are checked" do
-      for {function, source} <- [
-            {:parse_document, 123},
-            {:parse_fragment, nil},
-            {:to_markdown, "# Hi"},
-            {:to_html, 123},
-            {:to_xml, :x},
-            {:to_json, 1.5},
-            {:to_delta, []},
-            {:to_slack, {:x}}
-          ] do
-        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source} = error} = apply(MDEx, function, [source, []])
-        assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> apply(MDEx, :"#{function}!", [source, []]) end
-        assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, :x])
-
-        valid = if function == :to_markdown, do: MDEx.parse_document!("x"), else: "x"
-
-        for options <- [[nope: 1], [render: [nope: 1]], [extension: [nope: true]], [render: [unsafe: 1]], [extension: :x]] do
-          assert {function, options, apply(MDEx, function, [source, options])} == {function, options, apply(MDEx, function, [valid, options])}
-          assert {:error, %NimbleOptions.ValidationError{}} = apply(MDEx, function, [source, options])
-        end
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn ->
+        MDEx.to_html!("```elixir\na\n```", syntax_highlight: [engine: :lumis, opts: [nope: 1]])
       end
     end
 
     test "an exception raised by a plugin step keeps raising" do
       assert_raise ArgumentError, "from a step", fn -> MDEx.to_html("# Hi", plugins: [RaisingStepPlugin]) end
+    end
+  end
+
+  describe "invalid options for to_html with Markdown" do
+    test "to_html/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.to_html("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", extension: [nope: true]) end
+    end
+
+    test "to_html/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.to_html("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "to_html/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.to_html("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", :x) end
+    end
+
+    test "to_html/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.to_html("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", [1]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.to_html("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.to_html("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.to_html("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.to_html("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.to_html("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", extension: :x) end
+    end
+
+    test "to_html/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.to_html("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", extension: %{table: true}) end
+    end
+
+    test "to_html/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.to_html("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", unknown_top: 1) end
+    end
+
+    test "to_html/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.to_html("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "to_html/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.to_html("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_xml with Markdown" do
+    test "to_xml/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.to_xml("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", extension: [nope: true]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.to_xml("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.to_xml("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", :x) end
+    end
+
+    test "to_xml/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.to_xml("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", [1]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.to_xml("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.to_xml("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.to_xml("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.to_xml("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.to_xml("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", extension: :x) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.to_xml("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", extension: %{table: true}) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.to_xml("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", unknown_top: 1) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.to_xml("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.to_xml("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_json with Markdown" do
+    test "to_json/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.to_json("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", extension: [nope: true]) end
+    end
+
+    test "to_json/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.to_json("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "to_json/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.to_json("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", :x) end
+    end
+
+    test "to_json/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.to_json("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", [1]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.to_json("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.to_json("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.to_json("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.to_json("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.to_json("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", extension: :x) end
+    end
+
+    test "to_json/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.to_json("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", extension: %{table: true}) end
+    end
+
+    test "to_json/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.to_json("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", unknown_top: 1) end
+    end
+
+    test "to_json/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.to_json("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "to_json/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.to_json("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_delta with Markdown" do
+    test "to_delta/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.to_delta("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", extension: [nope: true]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.to_delta("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.to_delta("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", :x) end
+    end
+
+    test "to_delta/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.to_delta("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", [1]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.to_delta("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.to_delta("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.to_delta("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.to_delta("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.to_delta("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", extension: :x) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.to_delta("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", extension: %{table: true}) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.to_delta("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", unknown_top: 1) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.to_delta("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.to_delta("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_slack with Markdown" do
+    test "to_slack/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.to_slack("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", extension: [nope: true]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.to_slack("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.to_slack("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", :x) end
+    end
+
+    test "to_slack/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.to_slack("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", [1]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.to_slack("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.to_slack("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.to_slack("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.to_slack("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.to_slack("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", extension: :x) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.to_slack("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", extension: %{table: true}) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.to_slack("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", unknown_top: 1) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.to_slack("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.to_slack("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for parse_document with Markdown" do
+    test "parse_document/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.parse_document("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", extension: [nope: true]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.parse_document("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.parse_document("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", :x) end
+    end
+
+    test "parse_document/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.parse_document("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", [1]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.parse_document("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.parse_document("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.parse_document("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.parse_document("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.parse_document("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", extension: :x) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.parse_document("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", extension: %{table: true}) end
+    end
+
+    test "parse_document/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.parse_document("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", unknown_top: 1) end
+    end
+
+    test "parse_document/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.parse_document("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "parse_document/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_document("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.parse_document("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for parse_fragment with Markdown" do
+    test "parse_fragment/2 returns a ValidationError for an unknown :extension option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an unknown :extension option" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", extension: [nope: true]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for a :render option of the wrong type" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for a :render option of the wrong type" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", render: [unsafe: 1]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for options that are an atom" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", :x) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for options that are a list of integers" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for options that are a list of integers" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", [1]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an improper options list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an improper options list" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", [{:extension, []} | :x]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an improper :extension list" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", extension: [{:table, true} | :x]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an improper :render list" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", render: [{:unsafe, true} | :x]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an improper :sanitize list" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an :extension option that is an atom" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an :extension option that is an atom" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", extension: :x) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an :extension option that is a map" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an :extension option that is a map" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", extension: %{table: true}) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for an unknown top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for an unknown top-level option" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", unknown_top: 1) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for a misspelled top-level option" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for a misspelled top-level option" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", rendr: [unsafe: true]) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for a plugin that is not available" do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.parse_fragment("# Hi", plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for a plugin that is not available" do
+      assert {:error, error} = MDEx.parse_fragment("# Hi", plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_fragment!("# Hi", plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_html with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_html/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, extension: [nope: true]) end
+    end
+
+    test "to_html/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_html/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, :x) end
+    end
+
+    test "to_html/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, [1]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_html/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, extension: :x) end
+    end
+
+    test "to_html/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, extension: %{table: true}) end
+    end
+
+    test "to_html/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, unknown_top: 1) end
+    end
+
+    test "to_html/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_html/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_html(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_xml with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_xml/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, extension: [nope: true]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, :x) end
+    end
+
+    test "to_xml/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, [1]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, extension: :x) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, extension: %{table: true}) end
+    end
+
+    test "to_xml/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, unknown_top: 1) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_xml/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_xml(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_json with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_json/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, extension: [nope: true]) end
+    end
+
+    test "to_json/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_json/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, :x) end
+    end
+
+    test "to_json/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, [1]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_json/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, extension: :x) end
+    end
+
+    test "to_json/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, extension: %{table: true}) end
+    end
+
+    test "to_json/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, unknown_top: 1) end
+    end
+
+    test "to_json/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_json/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_json(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_delta with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_delta/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, extension: [nope: true]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, :x) end
+    end
+
+    test "to_delta/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, [1]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, extension: :x) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, extension: %{table: true}) end
+    end
+
+    test "to_delta/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, unknown_top: 1) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_delta/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_delta(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_slack with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_slack/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, extension: [nope: true]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, :x) end
+    end
+
+    test "to_slack/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, [1]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, extension: :x) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, extension: %{table: true}) end
+    end
+
+    test "to_slack/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, unknown_top: 1) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_slack/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_slack(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "invalid options for to_markdown with a document" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_markdown/2 returns a ValidationError for an unknown :extension option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, extension: [nope: true])
+      assert Exception.message(error) =~ ~r/unknown options \[:nope\]/
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an unknown :extension option", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, extension: [nope: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, extension: [nope: true]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for a :render option of the wrong type", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, render: [unsafe: 1])
+      assert Exception.message(error) =~ ~r/expected boolean, got: 1/
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for a :render option of the wrong type", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, render: [unsafe: 1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, render: [unsafe: 1]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for options that are an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, :x)
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: :x"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for options that are an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, :x) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for options that are a list of integers", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, [1])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [1]"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for options that are a list of integers", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, [1])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, [1]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an improper options list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, [{:extension, []} | :x])
+      assert Exception.message(error) =~ "expected options to be a keyword list, got: [{:extension, []} | :x]"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an improper options list", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, [{:extension, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, [{:extension, []} | :x]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an improper :extension list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, extension: [{:table, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :extension, got: [{:table, true} | :x]"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an improper :extension list", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, extension: [{:table, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, extension: [{:table, true} | :x]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an improper :render list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, render: [{:unsafe, true} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :render, got: [{:unsafe, true} | :x]"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an improper :render list", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, render: [{:unsafe, true} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, render: [{:unsafe, true} | :x]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an improper :sanitize list", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, sanitize: [{:add_tags, []} | :x])
+      assert Exception.message(error) =~ "expected a keyword list for :sanitize, got: [{:add_tags, []} | :x]"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an improper :sanitize list", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, sanitize: [{:add_tags, []} | :x])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, sanitize: [{:add_tags, []} | :x]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an :extension option that is an atom", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, extension: :x)
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: :x"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an :extension option that is an atom", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, extension: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, extension: :x) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an :extension option that is a map", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, extension: %{table: true})
+      assert Exception.message(error) =~ "invalid value for :extension option: expected keyword list, got: %{table: true}"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an :extension option that is a map", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, extension: %{table: true})
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, extension: %{table: true}) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for an unknown top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, unknown_top: 1)
+      assert Exception.message(error) =~ "unknown option :unknown_top"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for an unknown top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, unknown_top: 1)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, unknown_top: 1) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for a misspelled top-level option", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, rendr: [unsafe: true])
+      assert Exception.message(error) =~ "unknown option :rendr. Did you mean :render?"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for a misspelled top-level option", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, rendr: [unsafe: true])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, rendr: [unsafe: true]) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for a plugin that is not available", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{} = error} = MDEx.to_markdown(document, plugins: [:not_a_module])
+      assert Exception.message(error) =~ "plugin :not_a_module is not available: :nofile"
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for a plugin that is not available", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, plugins: [:not_a_module])
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, plugins: [:not_a_module]) end
+    end
+  end
+
+  describe "a :document option of the wrong type" do
+    setup do
+      %{document: MDEx.parse_document!("# Hi")}
+    end
+
+    test "to_html/2 with Markdown returns a ValidationError for document: an MDEx.Document", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_html("# Hi", document: document)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_html!/2 with Markdown raises the error to_html/2 returns for document: an MDEx.Document", %{document: document} do
+      assert {:error, error} = MDEx.to_html("# Hi", document: document)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!("# Hi", document: document) end
+    end
+
+    test "to_xml/2 with Markdown returns a ValidationError for document: :x" do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_xml("# Hi", document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_xml!/2 with Markdown raises the error to_xml/2 returns for document: :x" do
+      assert {:error, error} = MDEx.to_xml("# Hi", document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!("# Hi", document: :x) end
+    end
+
+    test "parse_document/2 with Markdown returns a ValidationError for document: :x" do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.parse_document("# Hi", document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "parse_document!/2 with Markdown raises the error parse_document/2 returns for document: :x" do
+      assert {:error, error} = MDEx.parse_document("# Hi", document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.parse_document!("# Hi", document: :x) end
+    end
+
+    test "to_html/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_html(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_html!/2 with a document raises the error to_html/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_html(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_html!(document, document: :x) end
+    end
+
+    test "to_xml/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_xml(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_xml!/2 with a document raises the error to_xml/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_xml(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_xml!(document, document: :x) end
+    end
+
+    test "to_json/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_json(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_json!/2 with a document raises the error to_json/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_json(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_json!(document, document: :x) end
+    end
+
+    test "to_delta/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_delta(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_delta!/2 with a document raises the error to_delta/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_delta(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_delta!(document, document: :x) end
+    end
+
+    test "to_slack/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_slack(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_slack!/2 with a document raises the error to_slack/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_slack(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_slack!(document, document: :x) end
+    end
+
+    test "to_markdown/2 with a document returns a ValidationError for document: :x", %{document: document} do
+      assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = MDEx.to_markdown(document, document: :x)
+      assert Exception.message(error) =~ "invalid value for :document option: expected string"
+    end
+
+    test "to_markdown!/2 with a document raises the error to_markdown/2 returns for document: :x", %{document: document} do
+      assert {:error, error} = MDEx.to_markdown(document, document: :x)
+      assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> MDEx.to_markdown!(document, document: :x) end
+    end
+  end
+
+  describe "options that are not keyword lists" do
+    test "Document.put_options/2 raises a ValidationError for options that are an atom" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: :x", fn ->
+        MDEx.Document.put_options(MDEx.new(), :x)
+      end
+    end
+
+    test "Document.put_options/2 raises a ValidationError for an improper options list" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: [{:extension, []} | :x]", fn ->
+        MDEx.Document.put_options(MDEx.new(), [{:extension, []} | :x])
+      end
+    end
+
+    test "new/1 raises a ValidationError for options that are an atom" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: :x", fn -> MDEx.new(:x) end
+    end
+
+    test "new/1 raises a ValidationError for an improper options list" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: [{:extension, []} | :x]", fn ->
+        MDEx.new([{:extension, []} | :x])
+      end
+    end
+
+    test "safe_html/2 raises a ValidationError for options that are an atom" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: :x", fn -> MDEx.safe_html("<b>x</b>", :x) end
+    end
+
+    test "safe_html/2 raises a ValidationError for an improper options list" do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: [{:extension, []} | :x]", fn ->
+        MDEx.safe_html("<b>x</b>", [{:extension, []} | :x])
+      end
+    end
+
+    test "new/1 raises a ValidationError for an improper :extension list" do
+      assert_raise NimbleOptions.ValidationError, "expected a keyword list for :extension, got: [{:x, true} | :x]", fn ->
+        MDEx.new([{:extension, [{:x, true} | :x]}])
+      end
+    end
+
+    test "new/1 raises a ValidationError for an improper :parse list" do
+      assert_raise NimbleOptions.ValidationError, "expected a keyword list for :parse, got: [{:x, true} | :x]", fn ->
+        MDEx.new([{:parse, [{:x, true} | :x]}])
+      end
+    end
+
+    test "new/1 raises a ValidationError for an improper :render list" do
+      assert_raise NimbleOptions.ValidationError, "expected a keyword list for :render, got: [{:x, true} | :x]", fn ->
+        MDEx.new([{:render, [{:x, true} | :x]}])
+      end
+    end
+
+    test "new/1 raises a ValidationError for an improper :sanitize list" do
+      assert_raise NimbleOptions.ValidationError, "expected a keyword list for :sanitize, got: [{:x, true} | :x]", fn ->
+        MDEx.new([{:sanitize, [{:x, true} | :x]}])
+      end
+    end
+
+    test "parse_document/2 with JSON returns a ValidationError for an improper :extension list" do
+      assert {:error, %NimbleOptions.ValidationError{key: :extension, message: "expected a keyword list for :extension, got: [{:x, true} | :x]"}} =
+               MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{:extension, [{:x, true} | :x]}])
+    end
+
+    test "parse_document/2 with JSON returns a ValidationError for an improper :parse list" do
+      assert {:error, %NimbleOptions.ValidationError{key: :parse, message: "expected a keyword list for :parse, got: [{:x, true} | :x]"}} =
+               MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{:parse, [{:x, true} | :x]}])
+    end
+
+    test "parse_document/2 with JSON returns a ValidationError for an improper :render list" do
+      assert {:error, %NimbleOptions.ValidationError{key: :render, message: "expected a keyword list for :render, got: [{:x, true} | :x]"}} =
+               MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{:render, [{:x, true} | :x]}])
+    end
+
+    test "parse_document/2 with JSON returns a ValidationError for an improper :sanitize list" do
+      assert {:error, %NimbleOptions.ValidationError{key: :sanitize, message: "expected a keyword list for :sanitize, got: [{:x, true} | :x]"}} =
+               MDEx.parse_document({:json, ~s({"node_type": "MDEx.Document", "nodes": []})}, [{:sanitize, [{:x, true} | :x]}])
+    end
+  end
+
+  describe "a source of the wrong type" do
+    test "parse_document/2 returns an InvalidInputError for 123" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: 123}} = MDEx.parse_document(123, [])
+    end
+
+    test "parse_document!/2 raises the error parse_document/2 returns for 123" do
+      assert {:error, error} = MDEx.parse_document(123, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.parse_document!(123, []) end
+    end
+
+    test "parse_document/2 returns a ValidationError for 123 with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.parse_document(123, :x)
+    end
+
+    test "parse_document/2 returns for 123 with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_document(123, nope: 1)
+
+      assert result == MDEx.parse_document("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_document/2 returns for 123 with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_document(123, render: [nope: 1])
+
+      assert result == MDEx.parse_document("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_document/2 returns for 123 with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_document(123, extension: [nope: true])
+
+      assert result == MDEx.parse_document("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_document/2 returns for 123 with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_document(123, render: [unsafe: 1])
+
+      assert result == MDEx.parse_document("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_document/2 returns for 123 with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_document(123, extension: :x)
+
+      assert result == MDEx.parse_document("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_fragment/2 returns an InvalidInputError for nil" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: nil}} = MDEx.parse_fragment(nil, [])
+    end
+
+    test "parse_fragment!/2 raises the error parse_fragment/2 returns for nil" do
+      assert {:error, error} = MDEx.parse_fragment(nil, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.parse_fragment!(nil, []) end
+    end
+
+    test "parse_fragment/2 returns a ValidationError for nil with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.parse_fragment(nil, :x)
+    end
+
+    test "parse_fragment/2 returns for nil with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_fragment(nil, nope: 1)
+
+      assert result == MDEx.parse_fragment("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_fragment/2 returns for nil with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_fragment(nil, render: [nope: 1])
+
+      assert result == MDEx.parse_fragment("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_fragment/2 returns for nil with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_fragment(nil, extension: [nope: true])
+
+      assert result == MDEx.parse_fragment("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_fragment/2 returns for nil with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_fragment(nil, render: [unsafe: 1])
+
+      assert result == MDEx.parse_fragment("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "parse_fragment/2 returns for nil with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.parse_fragment(nil, extension: :x)
+
+      assert result == MDEx.parse_fragment("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_markdown/2 returns an InvalidInputError for a string" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: "# Hi"}} = MDEx.to_markdown("# Hi", [])
+    end
+
+    test "to_markdown!/2 raises the error to_markdown/2 returns for a string" do
+      assert {:error, error} = MDEx.to_markdown("# Hi", [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_markdown!("# Hi", []) end
+    end
+
+    test "to_markdown/2 returns a ValidationError for a string with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_markdown("# Hi", :x)
+    end
+
+    test "to_markdown/2 returns for a string with an unknown option the ValidationError it returns for a document" do
+      result = MDEx.to_markdown("# Hi", nope: 1)
+
+      assert result == MDEx.to_markdown(MDEx.parse_document!("x"), nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_markdown/2 returns for a string with an unknown :render option the ValidationError it returns for a document" do
+      result = MDEx.to_markdown("# Hi", render: [nope: 1])
+
+      assert result == MDEx.to_markdown(MDEx.parse_document!("x"), render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_markdown/2 returns for a string with an unknown :extension option the ValidationError it returns for a document" do
+      result = MDEx.to_markdown("# Hi", extension: [nope: true])
+
+      assert result == MDEx.to_markdown(MDEx.parse_document!("x"), extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_markdown/2 returns for a string with a :render option of the wrong type the ValidationError it returns for a document" do
+      result = MDEx.to_markdown("# Hi", render: [unsafe: 1])
+
+      assert result == MDEx.to_markdown(MDEx.parse_document!("x"), render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_markdown/2 returns for a string with an :extension option that is an atom the ValidationError it returns for a document" do
+      result = MDEx.to_markdown("# Hi", extension: :x)
+
+      assert result == MDEx.to_markdown(MDEx.parse_document!("x"), extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_html/2 returns an InvalidInputError for 123" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: 123}} = MDEx.to_html(123, [])
+    end
+
+    test "to_html!/2 raises the error to_html/2 returns for 123" do
+      assert {:error, error} = MDEx.to_html(123, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_html!(123, []) end
+    end
+
+    test "to_html/2 returns a ValidationError for 123 with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_html(123, :x)
+    end
+
+    test "to_html/2 returns for 123 with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_html(123, nope: 1)
+
+      assert result == MDEx.to_html("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_html/2 returns for 123 with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_html(123, render: [nope: 1])
+
+      assert result == MDEx.to_html("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_html/2 returns for 123 with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_html(123, extension: [nope: true])
+
+      assert result == MDEx.to_html("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_html/2 returns for 123 with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_html(123, render: [unsafe: 1])
+
+      assert result == MDEx.to_html("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_html/2 returns for 123 with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_html(123, extension: :x)
+
+      assert result == MDEx.to_html("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_xml/2 returns an InvalidInputError for :x" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: :x}} = MDEx.to_xml(:x, [])
+    end
+
+    test "to_xml!/2 raises the error to_xml/2 returns for :x" do
+      assert {:error, error} = MDEx.to_xml(:x, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_xml!(:x, []) end
+    end
+
+    test "to_xml/2 returns a ValidationError for :x with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_xml(:x, :x)
+    end
+
+    test "to_xml/2 returns for :x with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_xml(:x, nope: 1)
+
+      assert result == MDEx.to_xml("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_xml/2 returns for :x with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_xml(:x, render: [nope: 1])
+
+      assert result == MDEx.to_xml("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_xml/2 returns for :x with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_xml(:x, extension: [nope: true])
+
+      assert result == MDEx.to_xml("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_xml/2 returns for :x with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_xml(:x, render: [unsafe: 1])
+
+      assert result == MDEx.to_xml("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_xml/2 returns for :x with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_xml(:x, extension: :x)
+
+      assert result == MDEx.to_xml("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_json/2 returns an InvalidInputError for 1.5" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: 1.5}} = MDEx.to_json(1.5, [])
+    end
+
+    test "to_json!/2 raises the error to_json/2 returns for 1.5" do
+      assert {:error, error} = MDEx.to_json(1.5, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_json!(1.5, []) end
+    end
+
+    test "to_json/2 returns a ValidationError for 1.5 with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_json(1.5, :x)
+    end
+
+    test "to_json/2 returns for 1.5 with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_json(1.5, nope: 1)
+
+      assert result == MDEx.to_json("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_json/2 returns for 1.5 with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_json(1.5, render: [nope: 1])
+
+      assert result == MDEx.to_json("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_json/2 returns for 1.5 with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_json(1.5, extension: [nope: true])
+
+      assert result == MDEx.to_json("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_json/2 returns for 1.5 with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_json(1.5, render: [unsafe: 1])
+
+      assert result == MDEx.to_json("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_json/2 returns for 1.5 with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_json(1.5, extension: :x)
+
+      assert result == MDEx.to_json("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_delta/2 returns an InvalidInputError for []" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_delta([], [])
+    end
+
+    test "to_delta!/2 raises the error to_delta/2 returns for []" do
+      assert {:error, error} = MDEx.to_delta([], [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_delta!([], []) end
+    end
+
+    test "to_delta/2 returns a ValidationError for [] with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta([], :x)
+    end
+
+    test "to_delta/2 returns for [] with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_delta([], nope: 1)
+
+      assert result == MDEx.to_delta("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_delta/2 returns for [] with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_delta([], render: [nope: 1])
+
+      assert result == MDEx.to_delta("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_delta/2 returns for [] with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_delta([], extension: [nope: true])
+
+      assert result == MDEx.to_delta("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_delta/2 returns for [] with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_delta([], render: [unsafe: 1])
+
+      assert result == MDEx.to_delta("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_delta/2 returns for [] with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_delta([], extension: :x)
+
+      assert result == MDEx.to_delta("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_slack/2 returns an InvalidInputError for {:x}" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: {:x}}} = MDEx.to_slack({:x}, [])
+    end
+
+    test "to_slack!/2 raises the error to_slack/2 returns for {:x}" do
+      assert {:error, error} = MDEx.to_slack({:x}, [])
+      assert_raise MDEx.InvalidInputError, Exception.message(error), fn -> MDEx.to_slack!({:x}, []) end
+    end
+
+    test "to_slack/2 returns a ValidationError for {:x} with options that are an atom" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_slack({:x}, :x)
+    end
+
+    test "to_slack/2 returns for {:x} with an unknown option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_slack({:x}, nope: 1)
+
+      assert result == MDEx.to_slack("x", nope: 1)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_slack/2 returns for {:x} with an unknown :render option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_slack({:x}, render: [nope: 1])
+
+      assert result == MDEx.to_slack("x", render: [nope: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_slack/2 returns for {:x} with an unknown :extension option the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_slack({:x}, extension: [nope: true])
+
+      assert result == MDEx.to_slack("x", extension: [nope: true])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_slack/2 returns for {:x} with a :render option of the wrong type the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_slack({:x}, render: [unsafe: 1])
+
+      assert result == MDEx.to_slack("x", render: [unsafe: 1])
+      assert {:error, %NimbleOptions.ValidationError{}} = result
+    end
+
+    test "to_slack/2 returns for {:x} with an :extension option that is an atom the ValidationError it returns for valid Markdown" do
+      result = MDEx.to_slack({:x}, extension: :x)
+
+      assert result == MDEx.to_slack("x", extension: :x)
+      assert {:error, %NimbleOptions.ValidationError{}} = result
     end
   end
 
@@ -1608,14 +3825,6 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    @invalid_safe_html_options [
-      {[escape_content: false], :escape_content, "unknown option :escape_content"},
-      {[escape: [unknown: true]], :unknown, "unknown option :unknown"},
-      {[escape: false], nil, "expected options to be a keyword list, got: false"},
-      {[escape: true], nil, "expected options to be a keyword list, got: true"},
-      {[escape: [:curly_braces_in_code]], nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
-    ]
-
     test "raises on an unknown top-level option with its key" do
       error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape_content: false) end
 
@@ -1628,21 +3837,61 @@ defmodule MDExTest do
       assert {error.key, Exception.message(error)} == {:unknown, "unknown option :unknown"}
     end
 
-    test "raises when escape: is not a keyword list" do
-      for escape <- [false, true, [:curly_braces_in_code]] do
-        error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: escape) end
+    test "raises when escape: is false" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: false) end
 
-        assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: #{inspect(escape)}"}
-      end
+      assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: false"}
     end
 
-    test "raises the key and message the parser raises for an invalid option" do
-      for {options, key, message} <- @invalid_safe_html_options do
-        parser_error =
-          assert_raise NimbleOptions.ValidationError, fn -> MDEx.ParserChoice.parser().safe_html("<b>x</b>", [{:sanitize, false} | options]) end
+    test "raises when escape: is true" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: true) end
 
-        assert {options, parser_error.key, Exception.message(parser_error)} == {options, key, message}
-      end
+      assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: true"}
+    end
+
+    test "raises when escape: is a list of atoms" do
+      error = assert_raise NimbleOptions.ValidationError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: [:curly_braces_in_code]) end
+
+      assert {error.key, Exception.message(error)} == {nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
+    end
+
+    test "the parser raises for an unknown top-level option with its key" do
+      parser_error =
+        assert_raise NimbleOptions.ValidationError, fn -> MDEx.ParserChoice.parser().safe_html("<b>x</b>", sanitize: false, escape_content: false) end
+
+      assert {parser_error.key, Exception.message(parser_error)} == {:escape_content, "unknown option :escape_content"}
+    end
+
+    test "the parser raises for an unknown option inside escape: with its key" do
+      parser_error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDEx.ParserChoice.parser().safe_html("<b>x</b>", sanitize: false, escape: [unknown: true])
+        end
+
+      assert {parser_error.key, Exception.message(parser_error)} == {:unknown, "unknown option :unknown"}
+    end
+
+    test "the parser raises when escape: is false" do
+      parser_error =
+        assert_raise NimbleOptions.ValidationError, fn -> MDEx.ParserChoice.parser().safe_html("<b>x</b>", sanitize: false, escape: false) end
+
+      assert {parser_error.key, Exception.message(parser_error)} == {nil, "expected options to be a keyword list, got: false"}
+    end
+
+    test "the parser raises when escape: is true" do
+      parser_error =
+        assert_raise NimbleOptions.ValidationError, fn -> MDEx.ParserChoice.parser().safe_html("<b>x</b>", sanitize: false, escape: true) end
+
+      assert {parser_error.key, Exception.message(parser_error)} == {nil, "expected options to be a keyword list, got: true"}
+    end
+
+    test "the parser raises when escape: is a list of atoms" do
+      parser_error =
+        assert_raise NimbleOptions.ValidationError, fn ->
+          MDEx.ParserChoice.parser().safe_html("<b>x</b>", sanitize: false, escape: [:curly_braces_in_code])
+        end
+
+      assert {parser_error.key, Exception.message(parser_error)} == {nil, "expected options to be a keyword list, got: [:curly_braces_in_code]"}
     end
 
     @tag :sanitize
@@ -1655,16 +3904,48 @@ defmodule MDExTest do
   end
 
   describe "to_markdown" do
-    test "renders a node or a list of nodes as MDEx.Parser implementations do" do
-      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}
-      paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}
+    test "to_markdown/1 renders a heading" do
+      assert MDEx.to_markdown(%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}) == {:ok, "# Hi"}
+    end
 
-      for {source, markdown} <- [{heading, "# Hi"}, {[heading, paragraph], "# Hi\n\ntext"}, {%MDEx.Text{literal: "a"}, "a"}] do
-        assert MDEx.to_markdown(source) == {:ok, markdown}
-        assert MDEx.to_markdown!(source) == markdown
-        assert MDEx.ParserChoice.parser().to_markdown(source, []) == {:ok, markdown}
-      end
+    test "to_markdown/1 renders a list of nodes" do
+      assert MDEx.to_markdown([%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}, %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}]) ==
+               {:ok, "# Hi\n\ntext"}
+    end
 
+    test "to_markdown/1 renders a text node" do
+      assert MDEx.to_markdown(%MDEx.Text{literal: "a"}) == {:ok, "a"}
+    end
+
+    test "to_markdown!/1 renders a heading" do
+      assert MDEx.to_markdown!(%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}) == "# Hi"
+    end
+
+    test "to_markdown!/1 renders a list of nodes" do
+      assert MDEx.to_markdown!([%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}, %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}]) ==
+               "# Hi\n\ntext"
+    end
+
+    test "to_markdown!/1 renders a text node" do
+      assert MDEx.to_markdown!(%MDEx.Text{literal: "a"}) == "a"
+    end
+
+    test "the parser's to_markdown/2 renders a heading" do
+      assert MDEx.ParserChoice.parser().to_markdown(%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}, []) == {:ok, "# Hi"}
+    end
+
+    test "the parser's to_markdown/2 renders a list of nodes" do
+      assert MDEx.ParserChoice.parser().to_markdown(
+               [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "Hi"}]}, %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "text"}]}],
+               []
+             ) == {:ok, "# Hi\n\ntext"}
+    end
+
+    test "the parser's to_markdown/2 renders a text node" do
+      assert MDEx.ParserChoice.parser().to_markdown(%MDEx.Text{literal: "a"}, []) == {:ok, "a"}
+    end
+
+    test "to_markdown/1 returns an InvalidInputError for an empty list" do
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_markdown([])
     end
 
@@ -2214,10 +4495,28 @@ defmodule MDExTest do
       %{document: document, both: Document.put_sanitize_options(document, add_tags: ["video"])}
     end
 
-    test "each converter returns the validation error", %{both: both} do
-      for converter <- [:to_html, :to_xml, :to_json, :to_delta, :to_slack, :to_markdown] do
-        assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = apply(MDEx, converter, [both])
-      end
+    test "to_html/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_html(both)
+    end
+
+    test "to_xml/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_xml(both)
+    end
+
+    test "to_json/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_json(both)
+    end
+
+    test "to_delta/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_delta(both)
+    end
+
+    test "to_slack/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_slack(both)
+    end
+
+    test "to_markdown/1 returns the validation error", %{both: both} do
+      assert {:error, %NimbleOptions.ValidationError{message: @conflict_message}} = MDEx.to_markdown(both)
     end
 
     test "to_html/2 returns the validation error for a sanitize call option", %{document: document} do

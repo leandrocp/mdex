@@ -1455,24 +1455,34 @@ defmodule MDEx.DocumentTest do
       end
     end
 
-    test "validate built-in options", %{document: document} do
-      assert_raise NimbleOptions.ValidationError, "unknown option :invalid", fn ->
-        Document.put_options(document, invalid: 1)
-      end
+    test "validate an unknown built-in option", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, "unknown option :invalid", fn -> Document.put_options(document, invalid: 1) end
+    end
 
-      for options <- [:x, [1], [{"render", []}]] do
-        assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: #{inspect(options)}", fn ->
-          Document.put_options(document, options)
-        end
-      end
+    test "validate options that are an atom", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: :x", fn -> Document.put_options(document, :x) end
+    end
 
-      for plugin <- [:not_a_module, "MDExGFM"] do
-        assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, plugins: [plugin]) end
-      end
+    test "validate options that are a list of integers", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, "expected options to be a keyword list, got: [1]", fn -> Document.put_options(document, [1]) end
+    end
 
-      assert_raise NimbleOptions.ValidationError, fn ->
-        Document.put_options(document, render: [foo: 1])
+    test "validate options with a string key", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, ~s(expected options to be a keyword list, got: [{"render", []}]), fn ->
+        Document.put_options(document, [{"render", []}])
       end
+    end
+
+    test "validate a plugin that is an unknown atom", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, plugins: [:not_a_module]) end
+    end
+
+    test "validate a plugin that is a string", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, plugins: ["MDExGFM"]) end
+    end
+
+    test "validate an unknown render option", %{document: document} do
+      assert_raise NimbleOptions.ValidationError, fn -> Document.put_options(document, render: [foo: 1]) end
     end
 
     test "refuses extension: nil", %{document: document} do

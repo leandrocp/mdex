@@ -648,22 +648,284 @@ defmodule MDEx.DeltaIntegrationTest do
              ]
     end
 
-    test "checks custom_converters before the Markdown is parsed and before the source type" do
+    test "to_delta/2 rejects custom_converters: :bad for invalid UTF-8" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(<<255>>, custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for invalid UTF-8" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(<<255>>, custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for invalid UTF-8" do
       me = self()
       plugin = fn document -> send(me, :attached) && document end
-      bad = [[custom_converters: :bad], [plugins: [plugin], custom_converters: :bad], [extension: [nope: 1], custom_converters: :bad]]
 
-      for source <- [<<255>>, "hi", 123, nil, :x, [1], {:markdown, "hi"}], options <- bad do
-        assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(source, options)
-        assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(source, options) end
-      end
-
-      for source <- [123, nil, :x, [1], {:markdown, "hi"}] do
-        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta(source, custom_converters: %{})
-        assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!(source, custom_converters: %{}) end
-      end
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(<<255>>, plugins: [plugin], custom_converters: :bad)
 
       refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for invalid UTF-8" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(<<255>>, plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for invalid UTF-8" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(<<255>>, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for invalid UTF-8" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(<<255>>, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for Markdown" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta("hi", custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for Markdown" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!("hi", custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for Markdown" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta("hi", plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for Markdown" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!("hi", plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for Markdown" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta("hi", extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for Markdown" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!("hi", extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for 123" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(123, custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for 123" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(123, custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for 123" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(123, plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for 123" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(123, plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for 123" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(123, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for 123" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(123, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for nil" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(nil, custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for nil" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(nil, custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for nil" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(nil, plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for nil" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(nil, plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for nil" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(nil, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for nil" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(nil, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for :x" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(:x, custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for :x" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(:x, custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for :x" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(:x, plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for :x" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(:x, plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for :x" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(:x, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for :x" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(:x, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for [1]" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta([1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for [1]" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!([1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for [1]" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta([1], plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for [1]" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!([1], plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for [1]" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta([1], extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for [1]" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!([1], extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad for a {:markdown, _} tuple" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta({:markdown, "hi"}, custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad for a {:markdown, _} tuple" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!({:markdown, "hi"}, custom_converters: :bad) end
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with a plugin for a {:markdown, _} tuple" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta({:markdown, "hi"}, plugins: [plugin], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with a plugin for a {:markdown, _} tuple" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!({:markdown, "hi"}, plugins: [plugin], custom_converters: :bad) end
+
+      refute_received :attached
+    end
+
+    test "to_delta/2 rejects custom_converters: :bad with an unknown extension option for a {:markdown, _} tuple" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta({:markdown, "hi"}, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta!/2 raises for custom_converters: :bad with an unknown extension option for a {:markdown, _} tuple" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!({:markdown, "hi"}, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta/2 returns an InvalidInputError for 123 with valid custom_converters" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta(123, custom_converters: %{})
+    end
+
+    test "to_delta!/2 raises an InvalidInputError for 123 with valid custom_converters" do
+      assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!(123, custom_converters: %{}) end
+    end
+
+    test "to_delta/2 returns an InvalidInputError for nil with valid custom_converters" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta(nil, custom_converters: %{})
+    end
+
+    test "to_delta!/2 raises an InvalidInputError for nil with valid custom_converters" do
+      assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!(nil, custom_converters: %{}) end
+    end
+
+    test "to_delta/2 returns an InvalidInputError for :x with valid custom_converters" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta(:x, custom_converters: %{})
+    end
+
+    test "to_delta!/2 raises an InvalidInputError for :x with valid custom_converters" do
+      assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!(:x, custom_converters: %{}) end
+    end
+
+    test "to_delta/2 returns an InvalidInputError for [1] with valid custom_converters" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta([1], custom_converters: %{})
+    end
+
+    test "to_delta!/2 raises an InvalidInputError for [1] with valid custom_converters" do
+      assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!([1], custom_converters: %{}) end
+    end
+
+    test "to_delta/2 returns an InvalidInputError for a {:markdown, _} tuple with valid custom_converters" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta({:markdown, "hi"}, custom_converters: %{})
+    end
+
+    test "to_delta!/2 raises an InvalidInputError for a {:markdown, _} tuple with valid custom_converters" do
+      assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!({:markdown, "hi"}, custom_converters: %{}) end
     end
 
     test "paragraph spacing preserves blank lines" do
