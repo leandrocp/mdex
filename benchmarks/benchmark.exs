@@ -209,7 +209,7 @@ defmodule Bench.Orchestrator do
       {output, status} =
         System.cmd("elixir", [__ENV__.file, "--library", library.name, out],
           stderr_to_stdout: true,
-          env: [{"BENCH_TIMEOUT", to_string(timeout)}, {"MDEX_NATIVE_BUILD", "1"}]
+          env: [{"BENCH_TIMEOUT", to_string(timeout)}, {"MDEX_NATIVE_BUILD", "1"}, {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "1"}]
         )
 
       case File.read(out) do
