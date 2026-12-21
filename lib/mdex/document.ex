@@ -1462,22 +1462,11 @@ defmodule MDEx.Document do
 
   def put_sanitize_options(%MDEx.Document{} = document, options) when is_list(options) do
     # Only the given keys are stored, so later calls merge into earlier ones.
-    validate_sanitize_options!(options)
-
-    %{
-      document
-      | options:
-          update_in(document.options, [:sanitize], fn
-            nil -> options
-            :clean when options == [] -> :clean
-            :clean -> Keyword.merge(MDEx.Options.clean_sanitize_options(), options)
-            sanitize -> Keyword.merge(sanitize, options)
-          end)
-    }
+    validate_sanitize_update!(options, document.options[:sanitize])
+    %{document | options: update_in(document.options, [:sanitize], &merge_sanitize_options(&1, options))}
   end
 
   def put_sanitize_options(%MDEx.Document{} = document, options) when is_map(options) and not is_struct(options) do
-    validate_sanitize_options!(options)
     put_sanitize_options(document, Map.to_list(options))
   end
 
@@ -1506,6 +1495,27 @@ defmodule MDEx.Document do
     case MDEx.Options.validate_sanitize(options) do
       {:ok, :clean} -> put_sanitize_options(document, :clean)
       {:error, error} -> raise error
+    end
+  end
+
+  @spec merge_sanitize_options(sanitize_options() | :clean | nil, sanitize_options()) :: sanitize_options() | :clean
+  defp merge_sanitize_options(nil, options), do: options
+  defp merge_sanitize_options(:clean, []), do: :clean
+  defp merge_sanitize_options(:clean, options), do: Keyword.merge(MDEx.Options.clean_sanitize_options(), options)
+  defp merge_sanitize_options(sanitize, options), do: Keyword.merge(sanitize, options)
+
+  @spec validate_sanitize_update!(sanitize_options(), sanitize_options() | :clean | nil) :: :ok
+  defp validate_sanitize_update!(options, _sanitize) when options === @default_sanitize_options, do: :ok
+
+  defp validate_sanitize_update!(options, sanitize) do
+    case MDEx.Options.validate_sanitize(options) do
+      {:ok, _sanitize} ->
+        :ok
+
+      {:error, error} ->
+        if !Keyword.keyword?(options), do: raise(error)
+        validate_sanitize_options!(merge_sanitize_options(sanitize, options))
+        :ok
     end
   end
 
