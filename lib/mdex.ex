@@ -479,11 +479,7 @@ defmodule MDEx do
 
   ## Options struct
 
-  To validate the options once, build an `MDEx.Options` struct with `MDEx.Options.validate!/1`
-  and pass it to every call. `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` take it.
-  MDEx passes the struct to the parser as it is: it does not add its own defaults
-  `extension: [inline_code_attributes: true]` and `parse: [relaxed_autolinks: true]`.
-  A document still runs its plugins with its own options before the parser renders it with the struct.
+  Pass an `MDEx.Options` struct to validate the options once. MDEx gives it to the parser as it is, without MDEx's defaults.
 
       iex> options = MDEx.Options.validate!(extension: [strikethrough: true])
       iex> MDEx.to_html("Hello ~world~", options)
