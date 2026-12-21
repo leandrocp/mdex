@@ -648,6 +648,24 @@ defmodule MDEx.DeltaIntegrationTest do
              ]
     end
 
+    test "checks custom_converters before the Markdown is parsed and before the source type" do
+      me = self()
+      plugin = fn document -> send(me, :attached) && document end
+      bad = [[custom_converters: :bad], [plugins: [plugin], custom_converters: :bad], [extension: [nope: 1], custom_converters: :bad]]
+
+      for source <- [<<255>>, "hi", 123, nil, :x, [1], {:markdown, "hi"}], options <- bad do
+        assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(source, options)
+        assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(source, options) end
+      end
+
+      for source <- [123, nil, :x, [1], {:markdown, "hi"}] do
+        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_delta(source, custom_converters: %{})
+        assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!(source, custom_converters: %{}) end
+      end
+
+      refute_received :attached
+    end
+
     test "paragraph spacing preserves blank lines" do
       input = """
       First paragraph.
