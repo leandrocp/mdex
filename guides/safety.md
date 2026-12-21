@@ -35,6 +35,8 @@ iex> MDEx.to_html!("<a href=https://elixir-lang.org>Elixir</a>", render: [unsafe
 
 Note that you must pass the `unsafe: true` option to first generate the raw HTML in order to sanitize it.
 
+A document's `:sanitize` doesn't run when the call passes an `MDEx.Options` struct, so the struct must carry `sanitize:` itself.
+
 It does clean HTML with a [conservative set of defaults](https://docs.rs/ammonia/latest/ammonia/fn.clean.html)
 that works for most cases, allowing `style` attributes on `code`, `div`, `pre`, and `span` for inline syntax highlighting while restricting CSS properties via [`:filter_style_properties`](MDEx.Document.html#default_sanitize_options/0). You can overwrite those rules for further customization.
 

@@ -480,6 +480,7 @@ defmodule MDEx do
   ## Options struct
 
   Pass an `MDEx.Options` struct to validate the options once. MDEx gives it to the parser as it is, without MDEx's defaults.
+  The struct is the full set of options for the call: a document's own options, such as `:render` and `:sanitize`, are not used to render it.
 
       iex> options = MDEx.Options.validate!(extension: [strikethrough: true])
       iex> MDEx.to_html("Hello ~world~", options)
