@@ -65,24 +65,22 @@
 
 ## Installation
 
-Add `:mdex` and a parser. mdex_native parses and renders with [comrak](https://crates.io/crates/comrak):
+Add `:mdex` and a parser:
 
 ```elixir
 def deps do
   [
     {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.5"}
+    {:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1.0"}
   ]
 end
 ```
 
-Without `config :mdex, parser:`, MDEx uses the parser installed by the application. When both mdex_native and mdex_pure are installed, MDEx uses mdex_native and prints a warning at its first call. With no parser, the first call raises an error that lists both packages. To use another parser, add its package and select it in `config/config.exs`:
+Set the parser in `config/config.exs`:
 
 ```elixir
-config :mdex, parser: MyParser
+config :mdex, parser: MDExNative # or MDExPure
 ```
-
-Set the key in `config/config.exs` or a file it imports. Function calls and `~MD` sigils use it, and Mix compiles the sigils again when it changes. A key set only in `config/runtime.exs` changes the parser of function calls, but `~MD` sigils compile before Mix reads `config/runtime.exs`, so they use the installed mdex_native or mdex_pure. An application with `~MD` sets the key in `config/config.exs`. When `config/runtime.exs` sets a different value, a release of that application stops at start with Elixir's error that the application `:mdex` has a different value set for key `:parser`. Under `mix run`, `mix phx.server` or `mix test`, the same two files give no error: `~MD` sigils use the value from `config/config.exs`, and function calls use the value from `config/runtime.exs`.
 
 Or use [Igniter](https://hexdocs.pm/igniter):
 
