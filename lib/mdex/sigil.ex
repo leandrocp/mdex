@@ -218,6 +218,7 @@ defmodule MDEx.Sigil do
     expr = expr(expr, __CALLER__)
     user_opts = caller_mdex_opts(__CALLER__)
     opts = MDEx.merge_options(@opts, user_opts)
+    if modifiers != ~c"MD" or not is_binary(expr), do: track_parser(__CALLER__)
 
     sigil_md_result(modifiers, expr, opts, __CALLER__)
   end
@@ -281,6 +282,26 @@ defmodule MDEx.Sigil do
 
     html = MDEx.to_html!(expr, heex_opts)
     MDEx.__compile_heex__(html, caller)
+  end
+
+  @spec track_parser(Macro.Env.t()) :: :ok
+  defp track_parser(caller) do
+    Application.compile_env(caller, :mdex, :parser, nil)
+
+    with %Macro.Env{module: module} when module != nil <- caller,
+         path when is_list(path) <- :code.which(MDEx.ParserChoice.parser()),
+         path = List.to_string(path),
+         true <- File.regular?(path) do
+      path
+      |> Path.dirname()
+      |> Path.join("*")
+      |> Path.wildcard()
+      |> Enum.filter(&File.regular?/1)
+      |> Enum.reject(&(&1 in Module.get_attribute(module, :external_resource)))
+      |> Enum.each(&Module.put_attribute(module, :external_resource, &1))
+    end
+
+    :ok
   end
 
   defp caller_mdex_opts(%Macro.Env{module: nil}), do: []
