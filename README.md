@@ -341,24 +341,27 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 
 ## Benchmark
 
-The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-18 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
+The [benchmark](benchmarks/benchmark.exs) compares MDEx, its parsers and the other Elixir and Erlang Markdown libraries. [RESULTS.md](benchmarks/RESULTS.md) has every library, input and operation. Median time per call, run on 2026-12-21 on an Apple M1 Pro with 10 cores, Elixir 1.21.0-dev and Erlang/OTP 29:
 
-| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | MDEx / mdex_native |
-|---|---|---:|---:|---:|---:|
-| Markdown → HTML, defaults | small (540 B) | 10 µs | 181 µs | 18x | 1.11x |
-| | medium (13 KB) | 120 µs | 2.55 ms | 21x | 1.02x |
-| | large (204 KB) | 2.14 ms | 45.3 ms | 21x | 1.01x |
-| Markdown → HTML, GFM options | small | 19 µs | 229 µs | 12x | 1.40x |
-| | medium | 187 µs | 3.79 ms | 20x | 1.05x |
-| | large | 2.51 ms | 52.7 ms | 21x | 1.01x |
-| Markdown → AST | small | 23 µs | 120 µs | 5.2x | 1.02x |
-| | medium | 207 µs | 2.08 ms | 10x | 1.00x |
-| | large | 2.70 ms | 35.2 ms | 13x | 1.00x |
-| AST → HTML | small | 27 µs | 66 µs | 2.4x | 1.05x |
-| | medium | 217 µs | 594 µs | 2.7x | 1.01x |
-| | large | 2.89 ms | 11.9 ms | 4.1x | 1.00x |
+| Operation | Input | mdex_native | mdex_pure | mdex_pure / mdex_native | mdex+native / mdex_native | mdex+pure / mdex_pure |
+|---|---|---:|---:|---:|---:|---:|
+| Markdown → HTML, defaults | small (540 B) | 11 µs | 180 µs | 16x | 1.03x | 1.00x |
+| | medium (13 KB) | 121 µs | 2.52 ms | 21x | 1.01x | 1.00x |
+| | large (205 KB) | 2.13 ms | 45.0 ms | 21x | 1.00x | 1.00x |
+| Markdown → HTML, GFM options as a keyword list | small | 20 µs | 220 µs | 11x | 1.42x | 1.04x |
+| | medium | 188 µs | 3.82 ms | 20x | 1.04x | 1.01x |
+| | large | 2.48 ms | 51.0 ms | 21x | 1.01x | 1.01x |
+| Markdown → HTML, GFM options as an `MDEx.Options` struct | small | 20 µs | 219 µs | 11x | 1.01x | 1.00x |
+| | medium | 188 µs | 3.80 ms | 20x | 1.00x | 1.00x |
+| | large | 2.50 ms | 50.8 ms | 20x | 1.00x | 1.00x |
+| Markdown → AST | small | 24 µs | 118 µs | 4.9x | 1.03x | 1.01x |
+| | medium | 202 µs | 2.07 ms | 10x | 1.01x | 1.00x |
+| | large | 2.69 ms | 34.6 ms | 13x | 1.01x | 1.00x |
+| AST → HTML | small | 28 µs | 81 µs | 3.0x | 1.02x | 1.01x |
+| | medium | 221 µs | 647 µs | 2.9x | 1.01x | 1.00x |
+| | large | 2.97 ms | 14.0 ms | 4.7x | 1.00x | 1.00x |
 
-On the small input a mdex_native call reads on one of two levels about 6 µs apart, depending on the BEAM process that calls it, even on an idle machine, so the small rows of the `mdex_native` column and their `mdex_pure / mdex_native` ratios carry that 6 µs. On the medium and large inputs, a Benchee median differs by up to 10% between runs on the same build. MDEx calls mdex_native, so the last column times MDEx against the mdex_native call of the same row, alternating call by call in one BEAM. On the large input MDEx adds 1% or less. On the small input it adds 2% and 5% to the AST rows, and 11% with defaults, because MDEx passes mdex_native its full options while `MDExNative.to_html(md)` passes none. With GFM options as a keyword list, MDEx adds about 5.8 µs on the small input, because it validates the keyword list and converts it for the parser on every call.
+The last two columns time MDEx against its parser, call by call in one BEAM. GFM options as a keyword list cost 1.42x on the small input, because MDEx validates them on every call. Validate them once with `MDEx.Options.validate!/1` and pass the struct instead, which costs 1.01x.
 
 The most performance gain is using the `~MD` sigil to compile the Markdown instead of parsing it at runtime,
 prefer using it when possible.
