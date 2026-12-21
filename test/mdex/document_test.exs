@@ -1779,6 +1779,15 @@ defmodule MDEx.DocumentTest do
       assert Document.get_option(document, :sanitize) == [rm_tags: ["em"], link_rel: "nofollow"]
     end
 
+    test "accepts an update that is valid only with the stored options" do
+      document =
+        [sanitize: [link_rel: nil]]
+        |> MDEx.new()
+        |> Document.put_sanitize_options(add_tag_attributes: %{"a" => ["rel"]})
+
+      assert Document.get_option(document, :sanitize) == [link_rel: nil, add_tag_attributes: %{"a" => ["rel"]}]
+    end
+
     # https://github.com/leandrocp/mdex/issues/416
     test "converts partial options on top of the defaults" do
       defaults = Document.default_sanitize_options()
