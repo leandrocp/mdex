@@ -5186,91 +5186,666 @@ defmodule MDExTest do
       end
     end
 
-    test "to_json and to_slack return a decode error for nodes that are not a list of nodes" do
-      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
-      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
-
-      for nodes <- [[1], :x, nil, [%{nodes: [], sourcepos: sourcepos}], [heading | :x], [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]],
-          fun <- [:to_json, :to_slack] do
-        document = %Document{nodes: nodes}
-        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = apply(MDEx, fun, [document, []]), "#{fun} #{inspect(nodes)}"
-        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", [document, []]) end
-      end
-
-      for fun <- [:to_json, :to_slack] do
-        map = %{nodes: [1], sourcepos: sourcepos}
-        assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = apply(MDEx, fun, [map, []]), "#{fun}"
-      end
-
-      for nodes <- [[heading | :x], :x, [1]], fun <- [:to_json, :to_slack] do
-        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
-
-        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = apply(MDEx, fun, ["# hi", [plugins: [plugin]]]),
-               "#{fun} #{inspect(nodes)}"
-
-        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{fun}!", ["# hi", [plugins: [plugin]]]) end
+    test "raises on invalid json with bang version" do
+      assert_raise MDEx.DecodeError, fn ->
+        MDEx.parse_document!({:json, "invalid"})
       end
     end
+  end
 
-    test "to_slack and to_json return a decode error for a node field of the wrong type" do
-      for node <- [
-            %Text{literal: 123},
-            %Text{literal: nil},
-            %MDEx.Code{literal: :x},
-            %MDEx.HtmlInline{literal: 123},
-            %MDEx.Math{literal: nil},
-            %MDEx.Image{url: "u", title: 123, nodes: []},
-            %MDEx.ShortCode{code: "smile", emoji: nil},
-            %MDEx.FootnoteReference{name: 123}
-          ],
-          document <- [%Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}] do
-        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(node)
-        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
-      end
+  describe "to_json decode errors" do
+    test "to_json returns a decode error for nodes [1]" do
+      document = %Document{nodes: [1]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
 
-      for block <- [
-            %MDEx.CodeBlock{literal: 123},
-            %MDEx.MathBlock{literal: :x},
-            %MDEx.Alert{title: 123, nodes: []},
-            %MDEx.BlockDirective{info: nil, nodes: []}
-          ] do
-        document = %Document{nodes: [block]}
-        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document), inspect(block)
-      end
+    test "to_json! raises a decode error for nodes [1]" do
+      document = %Document{nodes: [1]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
 
-      for url <- [nil, 123, :x, ["a"], %{}, {1, 2}, <<1::3>>, ["a" | :x], %MDEx.Sourcepos{}],
-          node <- [
-            %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]},
-            %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]},
-            %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}
-          ] do
-        document = %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
-        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document), inspect(node)
-        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
-      end
+    test "to_json returns a decode error for nodes :x" do
+      document = %Document{nodes: :x}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
 
+    test "to_json! raises a decode error for nodes :x" do
+      document = %Document{nodes: :x}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
+
+    test "to_json returns a decode error for nodes nil" do
+      document = %Document{nodes: nil}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
+
+    test "to_json! raises a decode error for nodes nil" do
+      document = %Document{nodes: nil}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
+
+    test "to_json returns a decode error for a map that is not a node in nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      document = %Document{nodes: [%{nodes: [], sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
+
+    test "to_json! raises a decode error for a map that is not a node in nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      document = %Document{nodes: [%{nodes: [], sourcepos: sourcepos}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
+
+    test "to_json returns a decode error for nodes as an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [heading | :x]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
+
+    test "to_json! raises a decode error for nodes as an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [heading | :x]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
+
+    test "to_json returns a decode error for an improper list in a list item" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+    end
+
+    test "to_json! raises a decode error for an improper list in a list item" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document, []) end
+    end
+
+    test "to_json returns a decode error for a map with nodes [1]" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      map = %{nodes: [1], sourcepos: sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = MDEx.to_json(map, [])
+    end
+
+    test "to_json returns a decode error for a plugin step that sets nodes to an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      nodes = [heading | :x]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_json("# hi", plugins: [plugin])
+    end
+
+    test "to_json! raises a decode error for a plugin step that sets nodes to an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      nodes = [heading | :x]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_json returns a decode error for a plugin step that sets nodes to :x" do
+      nodes = :x
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_json("# hi", plugins: [plugin])
+    end
+
+    test "to_json! raises a decode error for a plugin step that sets nodes to :x" do
+      nodes = :x
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_json returns a decode error for a plugin step that sets nodes to [1]" do
+      nodes = [1]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_json("# hi", plugins: [plugin])
+    end
+
+    test "to_json! raises a decode error for a plugin step that sets nodes to [1]" do
+      nodes = [1]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_json returns a decode error with a Jason.EncodeError for an invalid sourcepos" do
       sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
       document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
       assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
 
+    test "to_json returns a decode error for a plugin step that sets integer FootnoteReference texts" do
       plugin = fn document ->
         Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
       end
 
       assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
-      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
-
-      for texts <- [123, nil, [1], [{"a", 1} | :x]] do
-        document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
-        assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document), inspect(texts)
-        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
-      end
     end
 
-    test "raises on invalid json with bang version" do
-      assert_raise MDEx.DecodeError, fn ->
-        MDEx.parse_document!({:json, "invalid"})
+    test "to_json! raises a decode error for a plugin step that sets integer FootnoteReference texts" do
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
       end
+
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+    end
+
+    test "to_json returns a decode error for an integer FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
+
+    test "to_json! raises a decode error for an integer FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
+    end
+
+    test "to_json returns a decode error for a nil FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: nil}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
+
+    test "to_json! raises a decode error for a nil FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: nil}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
+    end
+
+    test "to_json returns a decode error for [1] as FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: [1]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
+
+    test "to_json! raises a decode error for [1] as FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: [1]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
+    end
+
+    test "to_json returns a decode error for an improper list FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: [{"a", 1} | :x]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
+
+    test "to_json! raises a decode error for an improper list FootnoteReference texts" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: [{"a", 1} | :x]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(document) end
+    end
+  end
+
+  describe "to_slack decode errors" do
+    test "to_slack returns a decode error for nodes [1]" do
+      document = %Document{nodes: [1]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for nodes [1]" do
+      document = %Document{nodes: [1]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for nodes :x" do
+      document = %Document{nodes: :x}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for nodes :x" do
+      document = %Document{nodes: :x}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for nodes nil" do
+      document = %Document{nodes: nil}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for nodes nil" do
+      document = %Document{nodes: nil}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for a map that is not a node in nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      document = %Document{nodes: [%{nodes: [], sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for a map that is not a node in nodes" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      document = %Document{nodes: [%{nodes: [], sourcepos: sourcepos}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for nodes as an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [heading | :x]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for nodes as an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [heading | :x]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for an improper list in a list item" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+    end
+
+    test "to_slack! raises a decode error for an improper list in a list item" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      document = %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [heading | :x]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document, []) end
+    end
+
+    test "to_slack returns a decode error for a map with nodes [1]" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      map = %{nodes: [1], sourcepos: sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = MDEx.to_slack(map, [])
+    end
+
+    test "to_slack returns a decode error for a plugin step that sets nodes to an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      nodes = [heading | :x]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_slack("# hi", plugins: [plugin])
+    end
+
+    test "to_slack! raises a decode error for a plugin step that sets nodes to an improper list" do
+      heading = %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+      nodes = [heading | :x]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_slack returns a decode error for a plugin step that sets nodes to :x" do
+      nodes = :x
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_slack("# hi", plugins: [plugin])
+    end
+
+    test "to_slack! raises a decode error for a plugin step that sets nodes to :x" do
+      nodes = :x
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_slack returns a decode error for a plugin step that sets nodes to [1]" do
+      nodes = [1]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_slack("# hi", plugins: [plugin])
+    end
+
+    test "to_slack! raises a decode error for a plugin step that sets nodes to [1]" do
+      nodes = [1]
+      plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!("# hi", plugins: [plugin]) end
+    end
+
+    test "to_slack returns a decode error for an integer Text literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: 123}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer Text literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: 123}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a nil Text literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: nil}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil Text literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: nil}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an atom Code literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Code{literal: :x}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an atom Code literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Code{literal: :x}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer HtmlInline literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.HtmlInline{literal: 123}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer HtmlInline literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.HtmlInline{literal: 123}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a nil Math literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Math{literal: nil}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil Math literal" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Math{literal: nil}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer Image title" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", title: 123, nodes: []}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer Image title" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: "u", title: 123, nodes: []}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a nil ShortCode emoji" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.ShortCode{code: "smile", emoji: nil}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil ShortCode emoji" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.ShortCode{code: "smile", emoji: nil}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer FootnoteReference name" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: 123}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer FootnoteReference name" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: 123}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer CodeBlock literal" do
+      document = %Document{nodes: [%MDEx.CodeBlock{literal: 123}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack returns a decode error for an atom MathBlock literal" do
+      document = %Document{nodes: [%MDEx.MathBlock{literal: :x}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack returns a decode error for an integer Alert title" do
+      document = %Document{nodes: [%MDEx.Alert{title: 123, nodes: []}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack returns a decode error for a nil BlockDirective info" do
+      document = %Document{nodes: [%MDEx.BlockDirective{info: nil, nodes: []}]}
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack returns a decode error for a nil Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: nil, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: nil, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a nil Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: nil, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: nil, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a nil WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: nil, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a nil WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: nil, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: 123, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: 123, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: 123, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: 123, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an integer WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: 123, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an integer WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: 123, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an atom Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: :x, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an atom Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: :x, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an atom Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: :x, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an atom Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: :x, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an atom WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: :x, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an atom WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: :x, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a list Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: ["a"], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a list Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: ["a"], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a list Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: ["a"], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a list Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: ["a"], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a list WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: ["a"], nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a list WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: ["a"], nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a map Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: %{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a map Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: %{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a map Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: %{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a map Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: %{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a map WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: %{}, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a map WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: %{}, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a tuple Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: {1, 2}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a tuple Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: {1, 2}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a tuple Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: {1, 2}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a tuple Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: {1, 2}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a tuple WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: {1, 2}, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a tuple WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: {1, 2}, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a bitstring Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: <<1::3>>, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a bitstring Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: <<1::3>>, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a bitstring Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: <<1::3>>, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a bitstring Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: <<1::3>>, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a bitstring WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: <<1::3>>, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a bitstring WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: <<1::3>>, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an improper list Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: ["a" | :x], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an improper list Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: ["a" | :x], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an improper list Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: ["a" | :x], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an improper list Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: ["a" | :x], title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for an improper list WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: ["a" | :x], nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for an improper list WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: ["a" | :x], nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a struct Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: %MDEx.Sourcepos{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a struct Link url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Link{url: %MDEx.Sourcepos{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a struct Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: %MDEx.Sourcepos{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a struct Image url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Image{url: %MDEx.Sourcepos{}, title: "", nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
+    end
+
+    test "to_slack returns a decode error for a struct WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: %MDEx.Sourcepos{}, nodes: [%Text{literal: "l"}]}]}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+    end
+
+    test "to_slack! raises a decode error for a struct WikiLink url" do
+      document = %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.WikiLink{url: %MDEx.Sourcepos{}, nodes: [%Text{literal: "l"}]}]}]}
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(document) end
     end
   end
 
