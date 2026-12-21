@@ -20,12 +20,12 @@ defmodule MDEx.ParserTest do
   end
 
   test "a module with ~MD lists every file of the parser's ebin as an external resource" do
-    compile_tracked(Tracked)
+    [{tracked, _binary}] = compile_tracked(Tracked)
 
     ebin = MDEx.ParserChoice.parser() |> :code.which() |> List.to_string() |> Path.dirname()
     expected = ebin |> Path.join("*") |> Path.wildcard() |> Enum.sort()
 
-    assert Enum.sort(Tracked.resources()) == expected
+    assert Enum.sort(tracked.resources()) == expected
     assert Path.join(ebin, "#{Application.get_application(MDEx.ParserChoice.parser())}.app") in expected
   end
 
