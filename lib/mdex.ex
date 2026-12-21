@@ -150,7 +150,7 @@ defmodule MDEx do
         "<h1>Hello</h1>"
 
   """
-  @type source :: markdown :: String.t() | Document.t() | MDEx.Fragment.t()
+  @type source :: markdown :: String.t() | Document.t() | MDEx.Fragment.t() | MDEx.Root.t()
 
   @deprecated "Use `MDEx.Document.default_extension_options/0` instead"
   def default_extension_options, do: Document.default_extension_options()
@@ -423,7 +423,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown or `MDEx.Document` to HTML.
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to HTML.
 
   > #### Phoenix Components Not Supported in to_html {: .warning}
   >
@@ -458,6 +459,12 @@ defmodule MDEx do
       iex> MDEx.to_html(%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "MDEx"}]})
       {:ok, "<p>MDEx</p>"}
 
+  So is the `t:MDEx.Root.t/0` map that a parser's `c:MDEx.Parser.parse_document/2` returns.
+  MDEx reads only those two keys:
+
+      iex> MDEx.to_html(%{nodes: [%MDEx.Heading{nodes: [%MDEx.Text{literal: "MDEx"}], level: 1}], sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 6}}})
+      {:ok, "<h1>MDEx</h1>"}
+
   """
   @spec to_html(source(), Document.options()) ::
           {:ok, String.t()}
@@ -489,6 +496,10 @@ defmodule MDEx do
        |> Phoenix.HTML.html_escape()
        |> Phoenix.HTML.safe_to_string()}
     end
+  end
+
+  def to_html(source, options) when is_map(source) and not is_struct(source) do
+    map_result(source, options, &to_html/2)
   end
 
   def to_html(source, options) do
@@ -674,7 +685,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown or `MDEx.Document` to XML.
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to XML.
 
   ## Examples
 
@@ -745,6 +757,10 @@ defmodule MDEx do
     run_pipeline(document, options, parser, &parser.to_xml/2)
   end
 
+  def to_xml(source, options) when is_map(source) and not is_struct(source) do
+    map_result(source, options, &to_xml/2)
+  end
+
   def to_xml(source, options) do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
@@ -775,7 +791,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown or `MDEx.Document` to JSON.
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to JSON.
 
   ## Examples
 
@@ -827,6 +844,10 @@ defmodule MDEx do
     end
   end
 
+  def to_json(source, options) when is_map(source) and not is_struct(source) do
+    map_result(source, options, &to_json/2)
+  end
+
   def to_json(source, options) do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
@@ -847,7 +868,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown or `MDEx.Document` to Quill Delta format.
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to Quill Delta format.
 
   Quill Delta is a JSON-based format that represents documents as a sequence
   of insert, retain, and delete operations. This format is commonly used by
@@ -977,6 +999,13 @@ defmodule MDEx do
     with :ok <- keyword_options(options), do: document_to_delta(document, options)
   end
 
+  def to_delta(source, options) when is_map(source) and not is_struct(source) do
+    with :ok <- keyword_options(options), {:ok, _} <- delta_converter_options(options) do
+      converters = Keyword.take(options, [:custom_converters])
+      map_result(source, Keyword.delete(options, :custom_converters), &to_delta(&1, &2 ++ converters))
+    end
+  end
+
   def to_delta(source, options) do
     cond do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
@@ -1034,7 +1063,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert Markdown or `MDEx.Document` to Slack mrkdwn format.
+  Convert Markdown, `MDEx.Document`, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to Slack mrkdwn format.
 
   Slack uses its own Markdown dialect named mrkdwn that differs from CommonMark
   described at https://docs.slack.dev/messaging/formatting-message-text
@@ -1074,6 +1104,10 @@ defmodule MDEx do
          {:ok, document} <- run_result(document) do
       SlackConverter.convert(document, unsafe: get_in(options, [:render, :unsafe]) || false)
     end
+  end
+
+  def to_slack(source, options) when is_map(source) and not is_struct(source) do
+    map_result(source, options, &to_slack/2)
   end
 
   def to_slack(source, options) do
@@ -1116,7 +1150,8 @@ defmodule MDEx do
   end
 
   @doc """
-  Convert `MDEx.Document`, a node or a non-empty list of nodes to Markdown using default options.
+  Convert `MDEx.Document`, a node, a non-empty list of nodes, or the `t:MDEx.Root.t/0` map that a parser's
+  `c:MDEx.Parser.parse_document/2` returns, to Markdown using default options.
 
   ## Example
 
@@ -1129,7 +1164,7 @@ defmodule MDEx do
       {:ok, "### Hello"}
 
   """
-  @spec to_markdown(Document.t() | MDEx.Fragment.t(), MDEx.Document.options()) ::
+  @spec to_markdown(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options()) ::
           {:ok, String.t()}
           | {:error, NimbleOptions.ValidationError.t()}
           | {:error, MDEx.DecodeError.t()}
@@ -1139,6 +1174,10 @@ defmodule MDEx do
   def to_markdown(%Document{} = document, options) when is_list(options) do
     parser = MDEx.ParserChoice.parser()
     run_pipeline(document, options, parser, &parser.to_markdown/2)
+  end
+
+  def to_markdown(source, options) when is_map(source) and not is_struct(source) do
+    map_result(source, options, &to_markdown/2)
   end
 
   def to_markdown(source, options) do
@@ -1152,7 +1191,7 @@ defmodule MDEx do
   @doc """
   Same as `to_markdown/2` but raises `MDEx.DecodeError` or `MDEx.InvalidInputError` if the conversion fails.
   """
-  @spec to_markdown!(Document.t() | MDEx.Fragment.t(), MDEx.Document.options()) :: String.t()
+  @spec to_markdown!(Document.t() | MDEx.Fragment.t() | MDEx.Root.t(), MDEx.Document.options()) :: String.t()
   def to_markdown!(document, options \\ []) do
     case to_markdown(document, options) do
       {:ok, md} -> md
@@ -1291,6 +1330,16 @@ defmodule MDEx do
 
   defp document_result({:error, %DecodeError{} = error}, document), do: {:error, %{error | document: document}}
   defp document_result(result, _document), do: result
+
+  @spec map_result(map(), Document.options(), (Document.t(), Document.options() -> {:ok, String.t() | [map()]} | {:error, Exception.t()})) ::
+          {:ok, String.t() | [map()]} | {:error, Exception.t()}
+  defp map_result(%{nodes: nodes, sourcepos: %MDEx.Sourcepos{} = sourcepos} = map, options, convert) when is_list(nodes) do
+    %Document{nodes: nodes, sourcepos: sourcepos} |> convert.(options) |> document_result(map)
+  end
+
+  defp map_result(map, options, _convert) do
+    with :ok <- check_options(options), do: {:error, %DecodeError{document: map, error: nil}}
+  end
 
   # `Document.run/1` returns `{document, exception}` when a step or a native
   # parse halts the pipeline; non-bang functions report that as `{:error, exception}`.
