@@ -9,7 +9,7 @@
 
 ### Features
 
-- Render the document map a parser returns in [\#577](https://github.com/leandrocp/mdex/pull/577)
+- Render the document map a parser returns in [\#578](https://github.com/leandrocp/mdex/pull/578)
 
 ### Bug Fixes
 
