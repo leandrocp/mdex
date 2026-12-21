@@ -2533,6 +2533,197 @@ defmodule MDExTest do
     end
   end
 
+  describe "to_json decode errors" do
+    @json_decode_heading %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+    for {name, document} <- [
+          {"nodes [1]", %Document{nodes: [1]}},
+          {"nodes :x", %Document{nodes: :x}},
+          {"nodes nil", %Document{nodes: nil}},
+          {"a map that is not a node in nodes", %Document{nodes: [%{nodes: [], sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}}]}},
+          {"nodes as an improper list", %Document{nodes: [@json_decode_heading | :x]}},
+          {"an improper list in a list item", %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [@json_decode_heading | :x]}]}]}}
+        ] do
+      @json_decode_document document
+
+      test "to_json returns a decode error for #{name}" do
+        document = @json_decode_document
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_json(document, [])
+      end
+
+      test "to_json! raises a decode error for #{name}" do
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(@json_decode_document, []) end
+      end
+    end
+
+    test "to_json returns a decode error for a map with nodes [1]" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      map = %{nodes: [1], sourcepos: sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = MDEx.to_json(map, [])
+    end
+
+    for {name, nodes} <- [{"an improper list", [@json_decode_heading | :x]}, {":x", :x}, {"[1]", [1]}] do
+      @json_decode_nodes nodes
+
+      test "to_json returns a decode error for a plugin step that sets nodes to #{name}" do
+        nodes = @json_decode_nodes
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_json("# hi", plugins: [plugin])
+      end
+
+      test "to_json! raises a decode error for a plugin step that sets nodes to #{name}" do
+        nodes = @json_decode_nodes
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("# hi", plugins: [plugin]) end
+      end
+    end
+
+    test "to_json returns a decode error with a Jason.EncodeError for an invalid sourcepos" do
+      sourcepos = %MDEx.Sourcepos{start: 1, end: nil}
+      document = %Document{nodes: [%Text{literal: "a", sourcepos: sourcepos}]}
+      assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+    end
+
+    test "to_json returns a decode error for a plugin step that sets integer FootnoteReference texts" do
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert {:error, %MDEx.DecodeError{error: %Jason.EncodeError{}}} = MDEx.to_json("hi", plugins: [plugin])
+    end
+
+    test "to_json! raises a decode error for a plugin step that sets integer FootnoteReference texts" do
+      plugin = fn document ->
+        Document.append_steps(document, texts: fn document -> %{document | nodes: [%MDEx.FootnoteReference{name: "1", texts: 123}]} end)
+      end
+
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!("hi", plugins: [plugin]) end
+    end
+
+    for {name, texts} <- [{"an integer", 123}, {"a nil", nil}, {"[1] as", [1]}, {"an improper list", [{"a", 1} | :x]}] do
+      @json_decode_texts_document %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.FootnoteReference{name: "1", texts: texts}]}]}
+
+      test "to_json returns a decode error for #{name} FootnoteReference texts" do
+        document = @json_decode_texts_document
+        assert {:error, %MDEx.DecodeError{document: ^document, error: %Jason.EncodeError{}}} = MDEx.to_json(document)
+      end
+
+      test "to_json! raises a decode error for #{name} FootnoteReference texts" do
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(@json_decode_texts_document) end
+      end
+    end
+  end
+
+  describe "to_slack decode errors" do
+    @slack_decode_heading %Heading{level: 1, nodes: [%Text{literal: "Hi"}]}
+
+    for {name, document} <- [
+          {"nodes [1]", %Document{nodes: [1]}},
+          {"nodes :x", %Document{nodes: :x}},
+          {"nodes nil", %Document{nodes: nil}},
+          {"a map that is not a node in nodes", %Document{nodes: [%{nodes: [], sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}}]}},
+          {"nodes as an improper list", %Document{nodes: [@slack_decode_heading | :x]}},
+          {"an improper list in a list item", %Document{nodes: [%MDEx.List{nodes: [%MDEx.ListItem{nodes: [@slack_decode_heading | :x]}]}]}}
+        ] do
+      @slack_decode_document document
+
+      test "to_slack returns a decode error for #{name}" do
+        document = @slack_decode_document
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document, [])
+      end
+
+      test "to_slack! raises a decode error for #{name}" do
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(@slack_decode_document, []) end
+      end
+    end
+
+    test "to_slack returns a decode error for a map with nodes [1]" do
+      sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+      map = %{nodes: [1], sourcepos: sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map, error: nil}} = MDEx.to_slack(map, [])
+    end
+
+    for {name, nodes} <- [{"an improper list", [@slack_decode_heading | :x]}, {":x", :x}, {"[1]", [1]}] do
+      @slack_decode_nodes nodes
+
+      test "to_slack returns a decode error for a plugin step that sets nodes to #{name}" do
+        nodes = @slack_decode_nodes
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+        assert {:error, %MDEx.DecodeError{document: %Document{nodes: ^nodes}, error: nil}} = MDEx.to_slack("# hi", plugins: [plugin])
+      end
+
+      test "to_slack! raises a decode error for a plugin step that sets nodes to #{name}" do
+        nodes = @slack_decode_nodes
+        plugin = fn document -> Document.append_steps(document, bad: fn document -> %{document | nodes: nodes} end) end
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!("# hi", plugins: [plugin]) end
+      end
+    end
+
+    for {name, node} <- [
+          {"an integer Text literal", %Text{literal: 123}},
+          {"a nil Text literal", %Text{literal: nil}},
+          {"an atom Code literal", %MDEx.Code{literal: :x}},
+          {"an integer HtmlInline literal", %MDEx.HtmlInline{literal: 123}},
+          {"a nil Math literal", %MDEx.Math{literal: nil}},
+          {"an integer Image title", %MDEx.Image{url: "u", title: 123, nodes: []}},
+          {"a nil ShortCode emoji", %MDEx.ShortCode{code: "smile", emoji: nil}},
+          {"an integer FootnoteReference name", %MDEx.FootnoteReference{name: 123}}
+        ] do
+      @slack_decode_inline_document %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+
+      test "to_slack returns a decode error for #{name}" do
+        document = @slack_decode_inline_document
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+      end
+
+      test "to_slack! raises a decode error for #{name}" do
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(@slack_decode_inline_document) end
+      end
+    end
+
+    for {name, node} <- [
+          {"an integer CodeBlock literal", %MDEx.CodeBlock{literal: 123}},
+          {"an atom MathBlock literal", %MDEx.MathBlock{literal: :x}},
+          {"an integer Alert title", %MDEx.Alert{title: 123, nodes: []}},
+          {"a nil BlockDirective info", %MDEx.BlockDirective{info: nil, nodes: []}}
+        ] do
+      @slack_decode_block_document %Document{nodes: [node]}
+
+      test "to_slack returns a decode error for #{name}" do
+        document = @slack_decode_block_document
+        assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
+      end
+    end
+
+    for {url_name, url} <- [
+          {"a nil", nil},
+          {"an integer", 123},
+          {"an atom", :x},
+          {"a list", ["a"]},
+          {"a map", %{}},
+          {"a tuple", {1, 2}},
+          {"a bitstring", <<1::3>>},
+          {"an improper list", ["a" | :x]},
+          {"a struct", %MDEx.Sourcepos{}}
+        ],
+        {node_name, node} <- [
+          {"Link", %MDEx.Link{url: url, title: "", nodes: [%Text{literal: "l"}]}},
+          {"Image", %MDEx.Image{url: url, title: "", nodes: [%Text{literal: "l"}]}},
+          {"WikiLink", %MDEx.WikiLink{url: url, nodes: [%Text{literal: "l"}]}}
+        ] do
+      @slack_decode_url_document %Document{nodes: [%MDEx.Paragraph{nodes: [node]}]}
+
+      test "to_slack returns a decode error for #{url_name} #{node_name} url" do
+        document = @slack_decode_url_document
+        assert {:error, %MDEx.DecodeError{document: ^document, error: nil}} = MDEx.to_slack(document)
+      end
+
+      test "to_slack! raises a decode error for #{url_name} #{node_name} url" do
+        assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(@slack_decode_url_document) end
+      end
+    end
+  end
+
   describe "new with invalid markdown option" do
     test "raises on non-binary markdown" do
       assert_raise NimbleOptions.ValidationError, "invalid value for :markdown option: expected string, got: :invalid", fn ->
