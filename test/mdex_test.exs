@@ -3107,6 +3107,15 @@ defmodule MDExTest do
                MDEx.parse_document("~a~", MDEx.Options.validate!(extension: [strikethrough: true]))
     end
 
+    test "parse_document/2 with Markdown keeps the struct's options in the document" do
+      assert {:ok, document} = MDEx.parse_document("a", MDEx.Options.validate!(render: [unsafe: true]))
+      assert document.options[:render][:unsafe] == true
+    end
+
+    test "to_html/1 with a document parsed with the struct renders with its options" do
+      assert MDEx.to_html(MDEx.parse_document!("<b>x</b>", MDEx.Options.validate!(render: [unsafe: true]))) == {:ok, "<p><b>x</b></p>"}
+    end
+
     test "parse_document/2 with JSON returns the document it returns without options", %{hardbreaks: hardbreaks} do
       json = ~s|{"nodes":[{"nodes":[{"literal":"a","node_type":"MDEx.Text"}],"node_type":"MDEx.Paragraph"}],"node_type":"MDEx.Document"}|
       assert MDEx.parse_document({:json, json}, hardbreaks) == MDEx.parse_document({:json, json})

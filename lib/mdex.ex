@@ -266,7 +266,7 @@ defmodule MDEx do
 
   def parse_document({:markdown, markdown}, %MDEx.Options{} = options) when is_binary(markdown) do
     with {:ok, %{nodes: nodes, sourcepos: sourcepos}} <- MDEx.ParserChoice.parser().parse_document(markdown, options) do
-      {:ok, %{new() | nodes: nodes, sourcepos: sourcepos}}
+      {:ok, %{new() | nodes: nodes, sourcepos: sourcepos, options: document_options(options)}}
     end
   end
 
@@ -1427,6 +1427,18 @@ defmodule MDEx do
     with :ok <- keyword_options(options), do: {:ok, new(options)}
   rescue
     error in NimbleOptions.ValidationError -> {:error, error}
+  end
+
+  @spec document_options(MDEx.Options.t()) :: Document.options()
+  defp document_options(%MDEx.Options{} = options) do
+    Keyword.merge(default_document().options,
+      extension: Map.to_list(options.extension),
+      parse: Map.to_list(options.parse),
+      render: Map.to_list(options.render),
+      syntax_highlight: options.syntax_highlight,
+      sanitize: options.sanitize,
+      budget: Map.to_list(options.budget)
+    )
   end
 
   @spec put_call_options(Document.t(), Document.options()) :: {:ok, Document.t()} | {:error, NimbleOptions.ValidationError.t()}
