@@ -743,12 +743,8 @@ defmodule MDEx do
     with :ok <- keyword_options(options),
          {document, options} = Keyword.pop(options, :document, nil),
          {:ok, source} <- xml_source(document || markdown),
-         {:ok, document} <- put_call_options(MDEx.new(), options),
-         parser = MDEx.ParserChoice.parser(),
-         {:ok, rust_options} <- __rust_options__(document.options, parser) do
-      source
-      |> maybe_auto_close(document)
-      |> parser.to_xml(rust_options)
+         {:ok, document} <- put_call_options(MDEx.new(), options) do
+      markdown_to_xml(source, document)
     end
   end
 
@@ -766,6 +762,25 @@ defmodule MDEx do
       not Keyword.keyword?(options) -> {:error, Document.not_keyword_error(options)}
       fragment?(source) -> to_xml(%Document{nodes: List.wrap(source)}, options)
       true -> invalid_source(source, options)
+    end
+  end
+
+  @spec markdown_to_xml(String.t() | Document.t(), Document.t()) :: {:ok, String.t()} | {:error, Exception.t()}
+  defp markdown_to_xml(markdown, %Document{current_steps: [_ | _]} = document) when is_binary(markdown) do
+    parser = MDEx.ParserChoice.parser()
+
+    document
+    |> Document.put_markdown(markdown)
+    |> run_pipeline([], parser, &parser.to_xml/2)
+  end
+
+  defp markdown_to_xml(source, document) do
+    parser = MDEx.ParserChoice.parser()
+
+    with {:ok, rust_options} <- __rust_options__(document.options, parser) do
+      source
+      |> maybe_auto_close(document)
+      |> parser.to_xml(rust_options)
     end
   end
 
@@ -1021,7 +1036,7 @@ defmodule MDEx do
 
     with {:ok, _validated_options} <- delta_converter_options(options),
          {:ok, document} <- parse_document(source, parse_options) do
-      to_delta(document, options)
+      to_delta(document, Keyword.delete(options, :plugins))
     end
   end
 
@@ -1135,7 +1150,7 @@ defmodule MDEx do
         else: options
 
     with {:ok, document} <- parse_document(source, parse_options) do
-      to_slack(document, options)
+      to_slack(document, Keyword.delete(options, :plugins))
     end
   end
 
