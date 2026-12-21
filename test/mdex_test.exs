@@ -2449,6 +2449,12 @@ defmodule MDExTest do
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: []}} = MDEx.to_markdown([])
     end
 
+    test "to_html returns InvalidInputError for a list whose first element is a list of nodes" do
+      source = [[%MDEx.Text{literal: "a"}]]
+
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^source}} = MDEx.to_html(source)
+    end
+
     test "document to markdown with default options" do
       assert MDEx.to_markdown!(%Document{nodes: [%Heading{nodes: [%Text{literal: "Test"}]}]}) == "# Test"
     end
