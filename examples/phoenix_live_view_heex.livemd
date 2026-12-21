@@ -3,7 +3,8 @@
 ```elixir
 Mix.install(
   [
-    {:mdex, ">= 0.13.3"},
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5"},
     {:lumis_wasm_elixir, "~> 0.26"},
     {:phoenix_playground, "~> 0.1"},
     {:req_embed, "~> 0.3"}
