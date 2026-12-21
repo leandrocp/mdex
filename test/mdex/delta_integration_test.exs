@@ -26,6 +26,11 @@ defmodule MDEx.DeltaIntegrationTest do
     MDEx.to_delta(markdown, extension: @extension)
   end
 
+  @spec attaching_plugin(pid()) :: (MDEx.Document.t() -> MDEx.Document.t())
+  defp attaching_plugin(test_pid) do
+    fn document -> send(test_pid, :attached) && document end
+  end
+
   describe "real-world document conversion" do
     test "renders dangerous URLs as empty strings by default" do
       input = "[click me](javascript:alert(document.cookie))\n\n![pwn](javascript:alert(1))"
@@ -928,30 +933,162 @@ defmodule MDEx.DeltaIntegrationTest do
       assert_raise MDEx.InvalidInputError, fn -> MDEx.to_delta!({:markdown, "hi"}, custom_converters: %{}) end
     end
 
-    test "checks custom_converters for a document map that MDEx rejects" do
-      me = self()
-      plugin = fn document -> send(me, :attached) && document end
-      heading = %MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}
+    test "to_delta with empty custom_converters returns the DecodeError of to_delta/1 for an empty document map" do
+      map = %{}
+      assert {:error, %MDEx.DecodeError{} = error} = MDEx.to_delta(map)
+      assert MDEx.to_delta(map, custom_converters: %{}) == {:error, error}
+    end
 
-      for map <- [%{}, %{nodes: [heading]}, %{nodes: :x, sourcepos: %MDEx.Sourcepos{}}] do
-        assert {:error, %MDEx.DecodeError{} = error} = MDEx.to_delta(map)
-        assert {:error, ^error} = MDEx.to_delta(map, custom_converters: %{})
-        assert {:error, %NimbleOptions.ValidationError{keys_path: [:extension]}} = MDEx.to_delta(map, custom_converters: %{}, extension: [nope: 1])
-        assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta(map, :x)
+    test "to_delta checks extension before the document for an empty document map" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:extension]}} = MDEx.to_delta(%{}, custom_converters: %{}, extension: [nope: 1])
+    end
 
-        for options <- [[custom_converters: :bad], [plugins: [plugin], custom_converters: :bad], [extension: [nope: 1], custom_converters: :bad]] do
-          assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(map, options)
-          assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(map, options) end
-        end
+    test "to_delta checks that options are a list before the document for an empty document map" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta(%{}, :x)
+    end
+
+    test "to_delta checks custom_converters before the document for an empty document map" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(%{}, custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters before the document for an empty document map" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(%{}, custom_converters: :bad) end
+    end
+
+    test "to_delta checks custom_converters with a plugin before the document for an empty document map" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{}, plugins: [attaching_plugin(self())], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta! raises on custom_converters with a plugin before the document for an empty document map" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(%{}, plugins: [attaching_plugin(self())], custom_converters: :bad) end
+      refute_received :attached
+    end
+
+    test "to_delta checks custom_converters with a bad extension before the document for an empty document map" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} = MDEx.to_delta(%{}, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters with a bad extension before the document for an empty document map" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(%{}, extension: [nope: 1], custom_converters: :bad) end
+    end
+
+    test "to_delta with empty custom_converters returns the DecodeError of to_delta/1 for a document map without :sourcepos" do
+      map = %{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}
+      assert {:error, %MDEx.DecodeError{} = error} = MDEx.to_delta(map)
+      assert MDEx.to_delta(map, custom_converters: %{}) == {:error, error}
+    end
+
+    test "to_delta checks extension before the document for a document map without :sourcepos" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:extension]}} =
+               MDEx.to_delta(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, custom_converters: %{}, extension: [nope: 1])
+    end
+
+    test "to_delta checks that options are a list before the document for a document map without :sourcepos" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, :x)
+    end
+
+    test "to_delta checks custom_converters before the document for a document map without :sourcepos" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters before the document for a document map without :sourcepos" do
+      assert_raise NimbleOptions.ValidationError, fn ->
+        MDEx.to_delta!(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, custom_converters: :bad)
+      end
+    end
+
+    test "to_delta checks custom_converters with a plugin before the document for a document map without :sourcepos" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]},
+                 plugins: [attaching_plugin(self())],
+                 custom_converters: :bad
+               )
+
+      refute_received :attached
+    end
+
+    test "to_delta! raises on custom_converters with a plugin before the document for a document map without :sourcepos" do
+      assert_raise NimbleOptions.ValidationError, fn ->
+        MDEx.to_delta!(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]},
+          plugins: [attaching_plugin(self())],
+          custom_converters: :bad
+        )
       end
 
       refute_received :attached
+    end
 
+    test "to_delta checks custom_converters with a bad extension before the document for a document map without :sourcepos" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters with a bad extension before the document for a document map without :sourcepos" do
+      assert_raise NimbleOptions.ValidationError, fn ->
+        MDEx.to_delta!(%{nodes: [%MDEx.Heading{level: 1, nodes: [%MDEx.Text{literal: "a"}]}]}, extension: [nope: 1], custom_converters: :bad)
+      end
+    end
+
+    test "to_delta with empty custom_converters returns the DecodeError of to_delta/1 for a document map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: %MDEx.Sourcepos{}}
+      assert {:error, %MDEx.DecodeError{} = error} = MDEx.to_delta(map)
+      assert MDEx.to_delta(map, custom_converters: %{}) == {:error, error}
+    end
+
+    test "to_delta checks extension before the document for a document map with an atom :nodes" do
+      assert {:error, %NimbleOptions.ValidationError{keys_path: [:extension]}} =
+               MDEx.to_delta(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, custom_converters: %{}, extension: [nope: 1])
+    end
+
+    test "to_delta checks that options are a list before the document for a document map with an atom :nodes" do
+      assert {:error, %NimbleOptions.ValidationError{}} = MDEx.to_delta(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, :x)
+    end
+
+    test "to_delta checks custom_converters before the document for a document map with an atom :nodes" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters before the document for a document map with an atom :nodes" do
+      assert_raise NimbleOptions.ValidationError, fn -> MDEx.to_delta!(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, custom_converters: :bad) end
+    end
+
+    test "to_delta checks custom_converters with a plugin before the document for a document map with an atom :nodes" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, plugins: [attaching_plugin(self())], custom_converters: :bad)
+
+      refute_received :attached
+    end
+
+    test "to_delta! raises on custom_converters with a plugin before the document for a document map with an atom :nodes" do
+      assert_raise NimbleOptions.ValidationError, fn ->
+        MDEx.to_delta!(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, plugins: [attaching_plugin(self())], custom_converters: :bad)
+      end
+
+      refute_received :attached
+    end
+
+    test "to_delta checks custom_converters with a bad extension before the document for a document map with an atom :nodes" do
+      assert {:error, %NimbleOptions.ValidationError{key: :custom_converters}} =
+               MDEx.to_delta(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, extension: [nope: 1], custom_converters: :bad)
+    end
+
+    test "to_delta! raises on custom_converters with a bad extension before the document for a document map with an atom :nodes" do
+      assert_raise NimbleOptions.ValidationError, fn ->
+        MDEx.to_delta!(%{nodes: :x, sourcepos: %MDEx.Sourcepos{}}, extension: [nope: 1], custom_converters: :bad)
+      end
+    end
+
+    test "to_delta applies custom_converters to a document map as to its MDEx.Document" do
       document = MDEx.parse_document!("# a")
       map = %{nodes: document.nodes, sourcepos: document.sourcepos}
       converters = %{MDEx.Heading => fn _node, _options -> [%{"insert" => "H"}] end}
-      assert MDEx.to_delta(map, custom_converters: converters) == MDEx.to_delta(document, custom_converters: converters)
-      assert {:ok, [%{"insert" => "H"} | _]} = MDEx.to_delta(map, custom_converters: converters)
+      assert {:ok, [%{"insert" => "H"} | _]} = result = MDEx.to_delta(map, custom_converters: converters)
+      assert MDEx.to_delta(document, custom_converters: converters) == result
     end
 
     test "paragraph spacing preserves blank lines" do

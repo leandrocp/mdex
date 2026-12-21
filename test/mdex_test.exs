@@ -4372,27 +4372,147 @@ defmodule MDExTest do
     end
   end
 
-  describe "a parser's document map" do
-    @heading %MDEx.Heading{
-      level: 1,
-      nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
-      sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
-    }
-    @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  @heading %MDEx.Heading{
+    level: 1,
+    nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
+    sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  }
+  @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  @document_map %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
+  @map_document %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
 
-    test "renders as an MDEx.Document with its :nodes and :sourcepos, and ignores other keys" do
-      map = %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
-      document = %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
+  @spec step_plugin(pid()) :: (MDEx.Document.t() -> MDEx.Document.t())
+  defp step_plugin(test_pid) do
+    fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+  end
 
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack], options <- [[], [render: [sourcepos: true]]] do
-        assert {:ok, result} = apply(MDEx, function, [map, options])
-        assert {function, options, result} == {function, options, elem(apply(MDEx, function, [document, options]), 1)}
-        assert apply(MDEx, :"#{function}!", [map, options]) == result
-      end
+  describe "render a parser's document map" do
+    test "to_html renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_html(@document_map, [])
+      assert MDEx.to_html(@map_document, []) == {:ok, result}
+    end
 
-      assert MDEx.to_xml!(map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+    test "to_html! returns what to_html returns for the map without options" do
+      assert {:ok, result} = MDEx.to_html(@document_map, [])
+      assert MDEx.to_html!(@document_map, []) == result
+    end
 
-      assert MDEx.to_html!(map,
+    test "to_html renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_html(@document_map, render: [sourcepos: true])
+      assert MDEx.to_html(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_html! returns what to_html returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_html(@document_map, render: [sourcepos: true])
+      assert MDEx.to_html!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_xml renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_xml(@document_map, [])
+      assert MDEx.to_xml(@map_document, []) == {:ok, result}
+    end
+
+    test "to_xml! returns what to_xml returns for the map without options" do
+      assert {:ok, result} = MDEx.to_xml(@document_map, [])
+      assert MDEx.to_xml!(@document_map, []) == result
+    end
+
+    test "to_xml renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_xml(@document_map, render: [sourcepos: true])
+      assert MDEx.to_xml(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_xml! returns what to_xml returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_xml(@document_map, render: [sourcepos: true])
+      assert MDEx.to_xml!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_markdown renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_markdown(@document_map, [])
+      assert MDEx.to_markdown(@map_document, []) == {:ok, result}
+    end
+
+    test "to_markdown! returns what to_markdown returns for the map without options" do
+      assert {:ok, result} = MDEx.to_markdown(@document_map, [])
+      assert MDEx.to_markdown!(@document_map, []) == result
+    end
+
+    test "to_markdown renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_markdown(@document_map, render: [sourcepos: true])
+      assert MDEx.to_markdown(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_markdown! returns what to_markdown returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_markdown(@document_map, render: [sourcepos: true])
+      assert MDEx.to_markdown!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_json renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_json(@document_map, [])
+      assert MDEx.to_json(@map_document, []) == {:ok, result}
+    end
+
+    test "to_json! returns what to_json returns for the map without options" do
+      assert {:ok, result} = MDEx.to_json(@document_map, [])
+      assert MDEx.to_json!(@document_map, []) == result
+    end
+
+    test "to_json renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_json(@document_map, render: [sourcepos: true])
+      assert MDEx.to_json(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_json! returns what to_json returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_json(@document_map, render: [sourcepos: true])
+      assert MDEx.to_json!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_delta renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_delta(@document_map, [])
+      assert MDEx.to_delta(@map_document, []) == {:ok, result}
+    end
+
+    test "to_delta! returns what to_delta returns for the map without options" do
+      assert {:ok, result} = MDEx.to_delta(@document_map, [])
+      assert MDEx.to_delta!(@document_map, []) == result
+    end
+
+    test "to_delta renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_delta(@document_map, render: [sourcepos: true])
+      assert MDEx.to_delta(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_delta! returns what to_delta returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_delta(@document_map, render: [sourcepos: true])
+      assert MDEx.to_delta!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_slack renders the map as an MDEx.Document of its :nodes and :sourcepos without options" do
+      assert {:ok, result} = MDEx.to_slack(@document_map, [])
+      assert MDEx.to_slack(@map_document, []) == {:ok, result}
+    end
+
+    test "to_slack! returns what to_slack returns for the map without options" do
+      assert {:ok, result} = MDEx.to_slack(@document_map, [])
+      assert MDEx.to_slack!(@document_map, []) == result
+    end
+
+    test "to_slack renders the map as an MDEx.Document of its :nodes and :sourcepos with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_slack(@document_map, render: [sourcepos: true])
+      assert MDEx.to_slack(@map_document, render: [sourcepos: true]) == {:ok, result}
+    end
+
+    test "to_slack! returns what to_slack returns for the map with render: [sourcepos: true]" do
+      assert {:ok, result} = MDEx.to_slack(@document_map, render: [sourcepos: true])
+      assert MDEx.to_slack!(@document_map, render: [sourcepos: true]) == result
+    end
+
+    test "to_xml! writes the map's :sourcepos on the document element" do
+      assert MDEx.to_xml!(@document_map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+    end
+
+    test "to_html! runs the steps a plugin appends to the map's document" do
+      assert MDEx.to_html!(@document_map,
                plugins: [
                  fn document ->
                    MDEx.Document.append_steps(document,
@@ -4407,44 +4527,556 @@ defmodule MDExTest do
              ) == "<h1>Up</h1>"
     end
 
-    test "a map of another shape returns a DecodeError with the map as given" do
-      for map <- [
-            %{nodes: [@heading]},
-            %{nodes: [@heading], sourcepos: nil},
-            %{nodes: [@heading], sourcepos: {1, 1}},
-            %{nodes: :x, sourcepos: @sourcepos},
-            %{"nodes" => [@heading], "sourcepos" => @sourcepos},
-            %{invalid: "input"},
-            %{}
-          ],
-          function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {function, apply(MDEx, function, [map, []])} == {function, {:error, %MDEx.DecodeError{document: map, error: nil}}}
-        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{function}!", [map, []]) end
+    test "to_html renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
 
-        if function in [:to_html, :to_xml, :to_markdown] do
-          assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
-        end
-      end
+    test "to_xml renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_xml(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
 
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {:ok, _result} = apply(MDEx, function, [%{nodes: [], sourcepos: @sourcepos}, []])
-      end
+    test "to_markdown renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_markdown(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
 
+    test "to_json renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_json(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
+
+    test "to_delta renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_delta(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
+
+    test "to_slack renders a map with empty :nodes" do
+      assert {:ok, _result} = MDEx.to_slack(%{nodes: [], sourcepos: @sourcepos}, [])
+    end
+
+    test "to_html/1 renders a map with empty :nodes as an empty string" do
       assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
+    end
+
+    test "to_html runs a plugin step for a map with :nodes and :sourcepos" do
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [step_plugin(self())])
+      assert_received :step_ran
+    end
+  end
+
+  describe "render a document map of another shape" do
+    test "to_html returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{nodes: [@heading]}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{nodes: [@heading]}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{nodes: [@heading]}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{nodes: [@heading]}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{nodes: [@heading]}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map without :sourcepos" do
+      map = %{nodes: [@heading]}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map without :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{nodes: [@heading]}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map with a nil :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: nil}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map with a nil :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{nodes: [@heading], sourcepos: nil}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map with a tuple :sourcepos" do
+      map = %{nodes: [@heading], sourcepos: {1, 1}}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map with a tuple :sourcepos" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{nodes: [@heading], sourcepos: {1, 1}}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map with an atom :nodes" do
+      map = %{nodes: :x, sourcepos: @sourcepos}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map with an atom :nodes" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{nodes: :x, sourcepos: @sourcepos}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map with string keys" do
+      map = %{"nodes" => [@heading], "sourcepos" => @sourcepos}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map with string keys" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{"nodes" => [@heading], "sourcepos" => @sourcepos}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{invalid: "input"}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{invalid: "input"}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{invalid: "input"}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{invalid: "input"}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{invalid: "input"}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map with only an unknown key" do
+      map = %{invalid: "input"}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map with only an unknown key" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{invalid: "input"}, []) end
+    end
+
+    test "to_html returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_html(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_html! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_html!(%{}, []) end
+    end
+
+    test "the parser's to_html returns a DecodeError with the map for a map that is empty" do
+      map = %{}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+    end
+
+    test "to_xml returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_xml(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_xml! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_xml!(%{}, []) end
+    end
+
+    test "the parser's to_xml returns a DecodeError with the map for a map that is empty" do
+      map = %{}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+    end
+
+    test "to_markdown returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_markdown(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_markdown! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_markdown!(%{}, []) end
+    end
+
+    test "the parser's to_markdown returns a DecodeError with the map for a map that is empty" do
+      map = %{}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+    end
+
+    test "to_json returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_json(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_json! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_json!(%{}, []) end
+    end
+
+    test "to_delta returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_delta(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_delta! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_delta!(%{}, []) end
+    end
+
+    test "to_slack returns a DecodeError with the map as given for a map that is empty" do
+      map = %{}
+      assert MDEx.to_slack(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+    end
+
+    test "to_slack! raises a DecodeError for a map that is empty" do
+      assert_raise MDEx.DecodeError, fn -> MDEx.to_slack!(%{}, []) end
+    end
+
+    test "to_html returns an InvalidInputError for a struct that is not a document" do
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
     end
 
-    test "a map of another shape runs no plugin step" do
-      test_pid = self()
-      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
-
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
-      end
-
+    test "to_html runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_html(%{}, plugins: [step_plugin(self())])
       refute_received :step_ran
-      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
-      assert_received :step_ran
+    end
+
+    test "to_xml runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_xml(%{}, plugins: [step_plugin(self())])
+      refute_received :step_ran
+    end
+
+    test "to_markdown runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_markdown(%{}, plugins: [step_plugin(self())])
+      refute_received :step_ran
+    end
+
+    test "to_json runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_json(%{}, plugins: [step_plugin(self())])
+      refute_received :step_ran
+    end
+
+    test "to_delta runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_delta(%{}, plugins: [step_plugin(self())])
+      refute_received :step_ran
+    end
+
+    test "to_slack runs no plugin step for an empty map" do
+      assert {:error, %MDEx.DecodeError{document: %{}}} = MDEx.to_slack(%{}, plugins: [step_plugin(self())])
+      refute_received :step_ran
     end
   end
 
