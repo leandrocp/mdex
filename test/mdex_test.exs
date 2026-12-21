@@ -2290,27 +2290,66 @@ defmodule MDExTest do
     end
   end
 
-  describe "a parser's document map" do
-    @heading %MDEx.Heading{
-      level: 1,
-      nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
-      sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
-    }
-    @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  @heading %MDEx.Heading{
+    level: 1,
+    nodes: [%MDEx.Text{literal: "Hi", sourcepos: %MDEx.Sourcepos{start: {1, 3}, end: {1, 4}}}],
+    sourcepos: %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  }
+  @sourcepos %MDEx.Sourcepos{start: {1, 1}, end: {1, 4}}
+  @document_map %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
+  @map_document %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
 
-    test "renders as an MDEx.Document with its :nodes and :sourcepos, and ignores other keys" do
-      map = %{nodes: [@heading], sourcepos: @sourcepos, options: [render: [unsafe: true]], steps: :x, foo: 1}
-      document = %MDEx.Document{nodes: [@heading], sourcepos: @sourcepos}
+  @spec step_plugin(pid()) :: (MDEx.Document.t() -> MDEx.Document.t())
+  defp step_plugin(test_pid) do
+    fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+  end
 
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack], options <- [[], [render: [sourcepos: true]]] do
-        assert {:ok, result} = apply(MDEx, function, [map, options])
-        assert {function, options, result} == {function, options, elem(apply(MDEx, function, [document, options]), 1)}
-        assert apply(MDEx, :"#{function}!", [map, options]) == result
+  describe "render a parser's document map" do
+    @map_render_funs [
+      {"to_html", &MDEx.to_html/2, &MDEx.to_html!/2},
+      {"to_xml", &MDEx.to_xml/2, &MDEx.to_xml!/2},
+      {"to_markdown", &MDEx.to_markdown/2, &MDEx.to_markdown!/2},
+      {"to_json", &MDEx.to_json/2, &MDEx.to_json!/2},
+      {"to_delta", &MDEx.to_delta/2, &MDEx.to_delta!/2},
+      {"to_slack", &MDEx.to_slack/2, &MDEx.to_slack!/2}
+    ]
+
+    @map_render_option_sets [
+      {"without options", []},
+      {"with render: [sourcepos: true]", [render: [sourcepos: true]]}
+    ]
+
+    for {fun_name, fun, bang_fun} <- @map_render_funs,
+        {options_name, options} <- @map_render_option_sets do
+      @map_render_fun fun
+      @map_render_bang_fun bang_fun
+      @map_render_options options
+
+      test "#{fun_name} renders the map as an MDEx.Document of its :nodes and :sourcepos #{options_name}" do
+        assert {:ok, result} = @map_render_fun.(@document_map, @map_render_options)
+        assert @map_render_fun.(@map_document, @map_render_options) == {:ok, result}
       end
 
-      assert MDEx.to_xml!(map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+      test "#{fun_name}! returns what #{fun_name} returns for the map #{options_name}" do
+        assert {:ok, result} = @map_render_fun.(@document_map, @map_render_options)
+        assert @map_render_bang_fun.(@document_map, @map_render_options) == result
+      end
+    end
 
-      assert MDEx.to_html!(map,
+    for {fun_name, fun, _bang_fun} <- @map_render_funs do
+      @map_render_fun fun
+
+      test "#{fun_name} renders a map with empty :nodes" do
+        assert {:ok, _result} = @map_render_fun.(%{nodes: [], sourcepos: @sourcepos}, [])
+      end
+    end
+
+    test "to_xml! writes the map's :sourcepos on the document element" do
+      assert MDEx.to_xml!(@document_map, render: [sourcepos: true]) =~ ~s(<document sourcepos="1:1-1:4")
+    end
+
+    test "to_html! runs the steps a plugin appends to the map's document" do
+      assert MDEx.to_html!(@document_map,
                plugins: [
                  fn document ->
                    MDEx.Document.append_steps(document,
@@ -2325,44 +2364,82 @@ defmodule MDExTest do
              ) == "<h1>Up</h1>"
     end
 
-    test "a map of another shape returns a DecodeError with the map as given" do
-      for map <- [
-            %{nodes: [@heading]},
-            %{nodes: [@heading], sourcepos: nil},
-            %{nodes: [@heading], sourcepos: {1, 1}},
-            %{nodes: :x, sourcepos: @sourcepos},
-            %{"nodes" => [@heading], "sourcepos" => @sourcepos},
-            %{invalid: "input"},
-            %{}
-          ],
-          function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {function, apply(MDEx, function, [map, []])} == {function, {:error, %MDEx.DecodeError{document: map, error: nil}}}
-        assert_raise MDEx.DecodeError, fn -> apply(MDEx, :"#{function}!", [map, []]) end
-
-        if function in [:to_html, :to_xml, :to_markdown] do
-          assert {:error, %MDEx.DecodeError{document: ^map}} = apply(MDEx.ParserChoice.parser(), function, [map, []])
-        end
-      end
-
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {:ok, _result} = apply(MDEx, function, [%{nodes: [], sourcepos: @sourcepos}, []])
-      end
-
+    test "to_html/1 renders a map with empty :nodes as an empty string" do
       assert MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}) == {:ok, ""}
+    end
+
+    test "to_html runs a plugin step for a map with :nodes and :sourcepos" do
+      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [step_plugin(self())])
+      assert_received :step_ran
+    end
+  end
+
+  describe "render a document map of another shape" do
+    @other_shape_render_funs [
+      {"to_html", &MDEx.to_html/2, &MDEx.to_html!/2},
+      {"to_xml", &MDEx.to_xml/2, &MDEx.to_xml!/2},
+      {"to_markdown", &MDEx.to_markdown/2, &MDEx.to_markdown!/2},
+      {"to_json", &MDEx.to_json/2, &MDEx.to_json!/2},
+      {"to_delta", &MDEx.to_delta/2, &MDEx.to_delta!/2},
+      {"to_slack", &MDEx.to_slack/2, &MDEx.to_slack!/2}
+    ]
+
+    @other_shape_maps [
+      {"a map without :sourcepos", %{nodes: [@heading]}},
+      {"a map with a nil :sourcepos", %{nodes: [@heading], sourcepos: nil}},
+      {"a map with a tuple :sourcepos", %{nodes: [@heading], sourcepos: {1, 1}}},
+      {"a map with an atom :nodes", %{nodes: :x, sourcepos: @sourcepos}},
+      {"a map with string keys", %{"nodes" => [@heading], "sourcepos" => @sourcepos}},
+      {"a map with only an unknown key", %{invalid: "input"}},
+      {"a map that is empty", %{}}
+    ]
+
+    for {fun_name, fun, bang_fun} <- @other_shape_render_funs,
+        {map_name, map} <- @other_shape_maps do
+      @other_shape_render_fun fun
+      @other_shape_render_bang_fun bang_fun
+      @other_shape_map map
+
+      test "#{fun_name} returns a DecodeError with the map as given for #{map_name}" do
+        map = @other_shape_map
+        assert @other_shape_render_fun.(map, []) == {:error, %MDEx.DecodeError{document: map, error: nil}}
+      end
+
+      test "#{fun_name}! raises a DecodeError for #{map_name}" do
+        assert_raise MDEx.DecodeError, fn -> @other_shape_render_bang_fun.(@other_shape_map, []) end
+      end
+    end
+
+    for {map_name, map} <- @other_shape_maps do
+      @other_shape_map map
+
+      test "the parser's to_html returns a DecodeError with the map for #{map_name}" do
+        map = @other_shape_map
+        assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_html(map, [])
+      end
+
+      test "the parser's to_xml returns a DecodeError with the map for #{map_name}" do
+        map = @other_shape_map
+        assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_xml(map, [])
+      end
+
+      test "the parser's to_markdown returns a DecodeError with the map for #{map_name}" do
+        map = @other_shape_map
+        assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.ParserChoice.parser().to_markdown(map, [])
+      end
+    end
+
+    test "to_html returns an InvalidInputError for a struct that is not a document" do
       assert {:error, %MDEx.InvalidInputError{reason: :invalid_type}} = MDEx.to_html(%URI{})
     end
 
-    test "a map of another shape runs no plugin step" do
-      test_pid = self()
-      plugin = fn document -> MDEx.Document.append_steps(document, ping: fn document -> send(test_pid, :step_ran) && document end) end
+    for {fun_name, fun, _bang_fun} <- @other_shape_render_funs do
+      @other_shape_render_fun fun
 
-      for function <- [:to_html, :to_xml, :to_markdown, :to_json, :to_delta, :to_slack] do
-        assert {:error, %MDEx.DecodeError{document: %{}}} = apply(MDEx, function, [%{}, [plugins: [plugin]]])
+      test "#{fun_name} runs no plugin step for an empty map" do
+        assert {:error, %MDEx.DecodeError{document: %{}}} = @other_shape_render_fun.(%{}, plugins: [step_plugin(self())])
+        refute_received :step_ran
       end
-
-      refute_received :step_ran
-      assert {:ok, _html} = MDEx.to_html(%{nodes: [], sourcepos: @sourcepos}, plugins: [plugin])
-      assert_received :step_ran
     end
   end
 
