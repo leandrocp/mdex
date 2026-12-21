@@ -10,6 +10,7 @@
 ### Features
 
 - Render the document map a parser returns in [\#577](https://github.com/leandrocp/mdex/pull/577)
+- Run the suite on mdex_pure in [\#586](https://github.com/leandrocp/mdex/pull/586)
 
 ### Bug Fixes
 
