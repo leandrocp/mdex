@@ -2,10 +2,12 @@ defmodule MDEx.ErrorsTest do
   use ExUnit.Case, async: true
 
   describe "InvalidInputError" do
-    test "an input of the wrong type stays in :found" do
-      for input <- [nil, :invalid] do
-        assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: ^input}} = MDEx.to_html(input)
-      end
+    test "a nil input stays in :found" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: nil}} = MDEx.to_html(nil)
+    end
+
+    test "an atom input stays in :found" do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: :invalid}} = MDEx.to_html(:invalid)
     end
 
     test "the message of an input of the wrong type shows its inspected text" do
