@@ -1155,35 +1155,54 @@ defmodule MDEx.ParseTest do
              ] = document.nodes
     end
 
-    test "document root" do
-      for {markdown, sourcepos} <- [
-            {"hello\n", %MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}},
-            {"", %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}},
-            {"a\n\nb\n\n\n", %MDEx.Sourcepos{start: {1, 1}, end: {5, 0}}}
-          ] do
-        assert {:ok, document} = MDEx.parse_document(markdown)
-        assert {markdown, document.sourcepos} == {markdown, sourcepos}
-        assert {markdown, MDEx.new(markdown: markdown) |> MDEx.Document.run() |> Map.get(:sourcepos)} == {markdown, sourcepos}
-      end
+    test "document root of parse_document/1 spans the Markdown" do
+      assert {:ok, document} = MDEx.parse_document("hello\n")
+      assert document.sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}
+    end
 
+    test "document root of parse_document/1 for empty Markdown" do
+      assert {:ok, document} = MDEx.parse_document("")
+      assert document.sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}
+    end
+
+    test "document root of parse_document/1 ends on the last blank line" do
+      assert {:ok, document} = MDEx.parse_document("a\n\nb\n\n\n")
+      assert document.sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {5, 0}}
+    end
+
+    test "document root of Document.run/1 spans the Markdown" do
+      assert (MDEx.new(markdown: "hello\n") |> MDEx.Document.run()).sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {1, 5}}
+    end
+
+    test "document root of Document.run/1 for empty Markdown" do
+      assert (MDEx.new(markdown: "") |> MDEx.Document.run()).sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}
+    end
+
+    test "document root of Document.run/1 ends on the last blank line" do
+      assert (MDEx.new(markdown: "a\n\nb\n\n\n") |> MDEx.Document.run()).sourcepos == %MDEx.Sourcepos{start: {1, 1}, end: {5, 0}}
+    end
+
+    test "document root of parse_document!/2 for empty Markdown ignores the :markdown option" do
       empty = %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}
       assert %MDEx.Document{nodes: [], sourcepos: ^empty} = MDEx.parse_document!("", markdown: "# Other")
-      assert %MDEx.Document{sourcepos: ^empty} = MDEx.new() |> MDEx.Document.put_markdown("") |> MDEx.Document.run()
-      assert %MDEx.Document{sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = MDEx.new() |> MDEx.Document.run()
+    end
 
+    test "document root after put_markdown/2 of empty Markdown on a new document" do
+      empty = %MDEx.Sourcepos{start: {1, 1}, end: {0, 0}}
+      assert %MDEx.Document{sourcepos: ^empty} = MDEx.new() |> MDEx.Document.put_markdown("") |> MDEx.Document.run()
+    end
+
+    test "document root of a new document with no Markdown" do
+      assert %MDEx.Document{sourcepos: %MDEx.Sourcepos{start: {0, 0}, end: {0, 0}}} = MDEx.new() |> MDEx.Document.run()
+    end
+
+    test "document root of a blank document stays after put_markdown/2 of empty Markdown" do
       blank = %MDEx.Sourcepos{start: {1, 1}, end: {1, 0}}
       assert %MDEx.Document{nodes: [], sourcepos: ^blank} = "\n" |> MDEx.parse_document!() |> MDEx.Document.put_markdown("") |> MDEx.Document.run()
+    end
 
-      bad_option = fn markdown ->
-        try do
-          {:error, error} = MDEx.parse_document(markdown, render: [nope: 1])
-          {:error, error.__struct__}
-        rescue
-          error -> {:raise, error.__struct__}
-        end
-      end
-
-      assert bad_option.("") == bad_option.("x")
+    test "parse_document/2 checks the options of empty Markdown as of other Markdown" do
+      assert bad_option_result("") == bad_option_result("x")
     end
   end
 
@@ -1197,5 +1216,13 @@ defmodule MDEx.ParseTest do
                nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "paragraph"}]}]
              }
            ] = document.nodes
+  end
+
+  @spec bad_option_result(String.t()) :: {:error | :raise, module()}
+  defp bad_option_result(markdown) do
+    {:error, error} = MDEx.parse_document(markdown, render: [nope: 1])
+    {:error, error.__struct__}
+  rescue
+    error -> {:raise, error.__struct__}
   end
 end
