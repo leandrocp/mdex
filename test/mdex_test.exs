@@ -3088,6 +3088,14 @@ defmodule MDExTest do
     test "converts text to anchor" do
       assert MDEx.anchorize("Hello World") == "hello-world"
     end
+
+    test "anchorize and dangerous_url? take invalid UTF-8" do
+      assert MDEx.anchorize("a" <> <<255>> <> "b c") == "ab-c"
+      assert MDEx.anchorize(<<255>>) == "-1"
+      assert MDEx.dangerous_url?("javascript:" <> <<255>>)
+      refute MDEx.dangerous_url?(<<255>>)
+      refute MDEx.dangerous_url?(<<255>> <> "data:text/html")
+    end
   end
 
   describe "parse_document error handling" do
