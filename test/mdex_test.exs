@@ -1583,13 +1583,17 @@ defmodule MDExTest do
       @doc_opt_bang_fun bang_fun
 
       test "#{fun_name}/2 with a document returns a ValidationError for document: :x", %{document: document} do
-        assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = @doc_opt_fun.(document, document: :x)
-        assert Exception.message(error) =~ "invalid value for :document option: expected string"
+        capture_io(:stderr, fn ->
+          assert {:error, %NimbleOptions.ValidationError{key: :document} = error} = @doc_opt_fun.(document, document: :x)
+          assert Exception.message(error) =~ "invalid value for :document option: expected string"
+        end)
       end
 
       test "#{fun_name}!/2 with a document raises the error #{fun_name}/2 returns for document: :x", %{document: document} do
-        assert {:error, error} = @doc_opt_fun.(document, document: :x)
-        assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> @doc_opt_bang_fun.(document, document: :x) end
+        capture_io(:stderr, fn ->
+          assert {:error, error} = @doc_opt_fun.(document, document: :x)
+          assert_raise NimbleOptions.ValidationError, Exception.message(error), fn -> @doc_opt_bang_fun.(document, document: :x) end
+        end)
       end
     end
   end
@@ -2936,6 +2940,11 @@ defmodule MDExTest do
         document = @slack_decode_block_document
         assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_slack(document)
       end
+    end
+
+    test "to_slack returns a decode error for a root map with a nil Text literal" do
+      map = %{nodes: [%Text{literal: nil}], sourcepos: %MDEx.Sourcepos{}}
+      assert {:error, %MDEx.DecodeError{document: ^map}} = MDEx.to_slack(map)
     end
 
     for {url_name, url} <- [
