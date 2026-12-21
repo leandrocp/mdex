@@ -9,22 +9,22 @@
 
 ### Features
 
-- Render the document map a parser returns in [\#577](https://github.com/leandrocp/mdex/pull/577)
+- Render the document map a parser returns in [\#578](https://github.com/leandrocp/mdex/pull/578)
 - Run the suite on mdex_pure in [\#586](https://github.com/leandrocp/mdex/pull/586)
 
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
 - Keep the root position in sourcepos in [\#580](https://github.com/leandrocp/mdex/pull/580)
-- Return DecodeError from to_json and to_slack in [\#580](https://github.com/leandrocp/mdex/pull/580)
-- Run plugin steps once in each renderer in [\#581](https://github.com/leandrocp/mdex/pull/581)
+- Return DecodeError from to_json and to_slack in [\#581](https://github.com/leandrocp/mdex/pull/581)
+- Run plugin steps once in each renderer in [\#582](https://github.com/leandrocp/mdex/pull/582)
 - Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#583](https://github.com/leandrocp/mdex/pull/583)
 - Raise plugin halt errors in MDEx.stream/2 in [\#584](https://github.com/leandrocp/mdex/pull/584)
 - Test that hand-built documents the parser refuses return DecodeError in [\#585](https://github.com/leandrocp/mdex/pull/585)
 
 ### Code Refactoring
 
-- Use `MDEx.Fragment` for lone nodes in [\#578](https://github.com/leandrocp/mdex/pull/578)
+- Use `MDEx.Fragment` for lone nodes in [\#579](https://github.com/leandrocp/mdex/pull/579)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
