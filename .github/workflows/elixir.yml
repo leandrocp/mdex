@@ -10,6 +10,10 @@ jobs:
   test:
     if: ${{ github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release-please--') }}
     uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
+    with:
+      env_vars: '{"MDEX_NATIVE_BUILD": "1"}'
+      rust-toolchain: stable
+      pairs: '[{"name": "OTP 25.1, Elixir 1.16.0", "elixir": "1.16.0", "otp": "25.1"}, {"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}, {"name": "OTP 29, Elixir main", "elixir": "main-otp-29", "otp": "maint-29"}]'
 
   # Replays the fuzz targets' seeds and failing fixtures.
   fuzz:
@@ -17,6 +21,8 @@ jobs:
     uses: leandrocp/github-actions/.github/workflows/elixir-test.yml@main
     with:
       working-directory: fuzz
+      env_vars: '{"MDEX_NATIVE_BUILD": "1"}'
+      rust-toolchain: stable
       pairs: '[{"name": "OTP 29.x, Elixir 1.20.x", "elixir": "1.20.x", "otp": "29.x"}]'
 
   lint:
@@ -24,4 +30,6 @@ jobs:
     uses: leandrocp/github-actions/.github/workflows/elixir-lint.yml@main
     with:
       credo: true
+      env_vars: '{"MDEX_NATIVE_BUILD": "1"}'
+      rust-toolchain: stable
       credo_args: '--strict'

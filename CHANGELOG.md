@@ -1,5 +1,10 @@
 # Changelog
 
+### Breaking Changes
+
+- Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
+
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.

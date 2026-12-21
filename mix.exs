@@ -8,7 +8,7 @@ defmodule MDEx.MixProject do
     [
       app: :mdex,
       version: @version,
-      elixir: "~> 1.15",
+      elixir: "~> 1.16",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       package: package(),
@@ -187,6 +187,7 @@ defmodule MDEx.MixProject do
 
   defp deps do
     [
+      mdex_core_dep(),
       mdex_native_dep(),
       {:nimble_options, "~> 1.0"},
       {:nimble_parsec, "~> 1.0"},
@@ -201,11 +202,19 @@ defmodule MDEx.MixProject do
     ]
   end
 
+  defp mdex_core_dep do
+    if path = System.get_env("MDEX_CORE_PATH") do
+      {:mdex_core, path: path}
+    else
+      {:mdex_core, github: "leandrocp/mdex_core"}
+    end
+  end
+
   defp mdex_native_dep do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, "0.4.0"}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}
     end
   end
 
