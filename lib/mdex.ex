@@ -1435,11 +1435,25 @@ defmodule MDEx do
       extension: Map.to_list(options.extension),
       parse: Map.to_list(options.parse),
       render: Map.to_list(options.render),
-      syntax_highlight: options.syntax_highlight,
-      sanitize: options.sanitize,
+      syntax_highlight: syntax_highlight_option(options.syntax_highlight),
+      sanitize: keyword_option(options.sanitize),
       budget: Map.to_list(options.budget)
     )
   end
+
+  @spec syntax_highlight_option(MDEx.Options.syntax_highlight()) :: keyword() | nil
+  defp syntax_highlight_option(syntax_highlight) when is_map(syntax_highlight),
+    do: syntax_highlight |> Map.to_list() |> syntax_highlight_option()
+
+  defp syntax_highlight_option(syntax_highlight) when is_list(syntax_highlight),
+    do: Keyword.replace_lazy(syntax_highlight, :opts, &keyword_option/1)
+
+  defp syntax_highlight_option(syntax_highlight), do: keyword_option(syntax_highlight)
+
+  @spec keyword_option(map() | keyword() | :clean | false | nil) :: keyword() | :clean | nil
+  defp keyword_option(value) when is_map(value), do: Map.to_list(value)
+  defp keyword_option(false), do: nil
+  defp keyword_option(value), do: value
 
   @spec put_call_options(Document.t(), Document.options()) :: {:ok, Document.t()} | {:error, NimbleOptions.ValidationError.t()}
   defp put_call_options(document, options) do
