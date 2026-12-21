@@ -2069,7 +2069,14 @@ defmodule MDEx.StreamTest do
 
     assert events != []
     assert Enum.all?(events, fn {_id, document} -> match?(%Document{halted: true}, document) end)
-    assert Enum.all?(events, fn {_id, document} -> is_binary(MDEx.to_html!(document)) end)
+  end
+
+  test "to_html! renders each halted document of a plugin step that calls halt/1" do
+    stop = fn document -> Document.append_steps(document, stop: &Document.halt/1) end
+
+    documents = for {_id, document} <- Enum.to_list(MDEx.stream(["# Title\n\n", "para"], plugins: [stop])), do: document
+
+    assert Enum.all?(documents, &is_binary(MDEx.to_html!(&1)))
   end
 
   defp final_html(events) do
