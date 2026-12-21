@@ -3043,6 +3043,67 @@ defmodule MDExTest do
     end
   end
 
+  describe "an MDEx.Options struct" do
+    setup do
+      %{hardbreaks: MDEx.Options.validate!(render: [hardbreaks: true])}
+    end
+
+    test "to_html/2 with Markdown leaves out the inline_code_attributes default of MDEx" do
+      assert MDEx.to_html("`x`{.y}", MDEx.Options.validate!([])) == {:ok, "<p><code>x</code>{.y}</p>"}
+    end
+
+    test "to_html/2 with a parsed document renders with the struct", %{hardbreaks: hardbreaks} do
+      assert MDEx.to_html(MDEx.parse_document!("a\nb"), hardbreaks) == {:ok, "<p>a<br />\nb</p>"}
+    end
+
+    test "to_html/2 with a document that holds Markdown parses it and renders with the struct", %{hardbreaks: hardbreaks} do
+      assert MDEx.to_html(MDEx.new(markdown: "a\nb"), hardbreaks) == {:ok, "<p>a<br />\nb</p>"}
+    end
+
+    test "to_html/2 with a document runs its plugin steps", %{hardbreaks: hardbreaks} do
+      document = Document.append_steps(MDEx.new(markdown: "a"), shout: &%{&1 | nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "A"}]}]})
+      assert MDEx.to_html(document, hardbreaks) == {:ok, "<p>A</p>"}
+    end
+
+    test "to_html/2 with a fragment renders with the struct", %{hardbreaks: hardbreaks} do
+      fragment = %MDEx.Paragraph{nodes: [%Text{literal: "a"}, %MDEx.SoftBreak{}, %Text{literal: "b"}]}
+      assert MDEx.to_html(fragment, hardbreaks) == {:ok, "<p>a<br />\nb</p>"}
+    end
+
+    test "to_html/2 with a root map renders with the struct", %{hardbreaks: hardbreaks} do
+      root = %{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "a"}, %MDEx.SoftBreak{}, %Text{literal: "b"}]}], sourcepos: %MDEx.Sourcepos{}}
+      assert MDEx.to_html(root, hardbreaks) == {:ok, "<p>a<br />\nb</p>"}
+    end
+
+    test "to_html/2 with a source of the wrong type returns an InvalidInputError", %{hardbreaks: hardbreaks} do
+      assert {:error, %MDEx.InvalidInputError{reason: :invalid_type, found: 123}} = MDEx.to_html(123, hardbreaks)
+    end
+
+    test "to_xml/2 with Markdown parses with the struct" do
+      assert {:ok, xml} = MDEx.to_xml("~a~", MDEx.Options.validate!(extension: [strikethrough: true]))
+      assert xml =~ "<strikethrough>"
+    end
+
+    test "to_xml/2 with a document renders with the struct" do
+      assert {:ok, xml} = MDEx.to_xml(MDEx.parse_document!("a"), MDEx.Options.validate!(render: [sourcepos: true]))
+      assert xml =~ ~s(<paragraph sourcepos="1:1-1:1">)
+    end
+
+    test "to_markdown/2 with a document renders with the struct" do
+      assert MDEx.to_markdown(MDEx.parse_document!("- a"), MDEx.Options.validate!(render: [list_style: :star])) == {:ok, "* a"}
+    end
+
+    test "parse_document/2 with Markdown parses with the struct" do
+      assert {:ok, %Document{nodes: [%MDEx.Paragraph{nodes: [%MDEx.Strikethrough{}]}]}} =
+               MDEx.parse_document("~a~", MDEx.Options.validate!(extension: [strikethrough: true]))
+    end
+
+    test "parse_document/2 with JSON returns the document it returns without options", %{hardbreaks: hardbreaks} do
+      json = ~s|{"nodes":[{"nodes":[{"literal":"a","node_type":"MDEx.Text"}],"node_type":"MDEx.Paragraph"}],"node_type":"MDEx.Document"}|
+      assert MDEx.parse_document({:json, json}, hardbreaks) == MDEx.parse_document({:json, json})
+    end
+  end
+
   @spec bang_xml() :: String.t()
   defp bang_xml do
     sourcepos = %MDEx.Sourcepos{start: {1, 1}, end: {1, 2}}
