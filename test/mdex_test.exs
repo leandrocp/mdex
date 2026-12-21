@@ -5086,6 +5086,276 @@ defmodule MDExTest do
     end
   end
 
+  @grid_table_options [extension: [grid_table: true]]
+
+  @spec nested_document([module(), ...]) :: Document.t()
+  defp nested_document(modules) do
+    paragraph = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}
+
+    node =
+      modules
+      |> Enum.reverse()
+      |> Enum.reduce([paragraph], fn module, nodes -> [struct(module, nodes: nodes)] end)
+      |> hd()
+
+    %Document{nodes: [node]}
+  end
+
+  @spec improper_heading_list() :: nonempty_improper_list(Heading.t(), :x)
+  defp improper_heading_list, do: [%Heading{level: 1, nodes: [%Text{literal: "a"}]} | :x]
+
+  @spec document_with_improper_nodes() :: Document.t()
+  defp document_with_improper_nodes, do: %Document{nodes: improper_heading_list()}
+
+  @spec document_with_improper_paragraph_nodes() :: Document.t()
+  defp document_with_improper_paragraph_nodes, do: %Document{nodes: [%MDEx.Paragraph{nodes: [%Text{literal: "a"} | :x]}]}
+
+  @spec table_cell(String.t()) :: MDEx.TableCell.t()
+  defp table_cell(literal), do: %MDEx.TableCell{nodes: [%Text{literal: literal}]}
+
+  @spec table_rows() :: [MDEx.TableRow.t(), ...]
+  defp table_rows do
+    [%MDEx.TableRow{header: true, nodes: [table_cell("a"), table_cell("b")]}, %MDEx.TableRow{nodes: [table_cell("c"), table_cell("d")]}]
+  end
+
+  @spec grid_cell(String.t(), non_neg_integer()) :: MDEx.GridTableCell.t()
+  defp grid_cell(literal, column), do: %MDEx.GridTableCell{column: column, nodes: [%MDEx.Paragraph{nodes: [%Text{literal: literal}]}]}
+
+  @spec spanning_grid_cell(non_neg_integer(), non_neg_integer(), non_neg_integer()) :: MDEx.GridTableCell.t()
+  defp spanning_grid_cell(column, colspan, rowspan) do
+    %MDEx.GridTableCell{column: column, colspan: colspan, rowspan: rowspan, nodes: [%MDEx.Paragraph{nodes: [%MDEx.Text{literal: "x"}]}]}
+  end
+
+  @spec grid_document([:none | :left | :center | :right], [{:head | :body | :foot, [MDEx.GridTableCell.t()]}]) :: Document.t()
+  defp grid_document(alignments, rows) do
+    %Document{
+      nodes: [
+        %MDEx.GridTable{
+          columns: Enum.map(alignments, &%MDEx.GridTableColumn{alignment: &1}),
+          nodes: Enum.map(rows, fn {section, cells} -> %MDEx.GridTableRow{section: section, nodes: cells} end)
+        }
+      ]
+    }
+  end
+
+  describe "hand-built documents" do
+    test "to_html returns DecodeError for a TableCell outside a TableRow" do
+      document = nested_document([MDEx.TableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html returns DecodeError for a TableRow outside a Table" do
+      document = nested_document([MDEx.TableRow, MDEx.TableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html returns DecodeError for a TableCell directly in a Table" do
+      document = nested_document([MDEx.Table, MDEx.TableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html renders a TableCell in a TableRow in a Table" do
+      document = nested_document([MDEx.Table, MDEx.TableRow, MDEx.TableCell])
+      assert {:ok, _} = MDEx.to_html(document, [])
+    end
+
+    test "to_html returns DecodeError for a GridTableCell outside a GridTable" do
+      document = nested_document([MDEx.GridTableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html returns DecodeError for a GridTableCell directly in a GridTable" do
+      document = nested_document([MDEx.GridTable, MDEx.GridTableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html returns DecodeError for a GridTableCell in a Paragraph in a GridTable" do
+      document = nested_document([MDEx.GridTable, MDEx.Paragraph, MDEx.GridTableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_html(document, [])
+    end
+
+    test "to_html renders a GridTableCell in a GridTableRow in a GridTable" do
+      document = nested_document([MDEx.GridTable, MDEx.GridTableRow, MDEx.GridTableCell])
+      assert {:ok, _} = MDEx.to_html(document, [])
+    end
+
+    test "to_xml returns DecodeError for a TableCell outside a TableRow" do
+      document = nested_document([MDEx.TableCell])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_xml(document, [])
+    end
+
+    test "to_xml renders a TableRow outside a Table" do
+      document = nested_document([MDEx.TableRow, MDEx.TableCell])
+      assert {:ok, _} = MDEx.to_xml(document, [])
+    end
+
+    test "to_xml renders a TableCell in a TableRow in a Table" do
+      document = nested_document([MDEx.Table, MDEx.TableRow, MDEx.TableCell])
+      assert {:ok, _} = MDEx.to_xml(document, [])
+    end
+
+    test "to_markdown returns DecodeError for a ListItem outside a List" do
+      document = nested_document([MDEx.ListItem])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown renders a ListItem in a List" do
+      document = nested_document([MDEx.List, MDEx.ListItem])
+      assert {:ok, _} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown returns DecodeError for DescriptionDetails outside a DescriptionItem" do
+      document = nested_document([MDEx.DescriptionDetails])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown returns DecodeError for a DescriptionItem outside a DescriptionList" do
+      document = nested_document([MDEx.DescriptionItem, MDEx.DescriptionDetails])
+      assert {:error, %MDEx.DecodeError{document: ^document}} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown renders DescriptionDetails in a DescriptionItem in a DescriptionList" do
+      document = nested_document([MDEx.DescriptionList, MDEx.DescriptionItem, MDEx.DescriptionDetails])
+      assert {:ok, _} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown renders a ListItem in Escaped" do
+      document = nested_document([MDEx.Escaped, MDEx.ListItem])
+      assert {:ok, _} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_markdown renders a ListItem in Escaped in a Heading" do
+      document = nested_document([MDEx.Heading, MDEx.Escaped, MDEx.ListItem])
+      assert {:ok, _} = MDEx.to_markdown(document, [])
+    end
+
+    test "to_html returns DecodeError for an improper list fragment" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_html(improper_heading_list(), [])
+    end
+
+    test "to_html returns DecodeError for a document with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_html(document_with_improper_nodes(), [])
+    end
+
+    test "to_html returns DecodeError for a paragraph with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_html(document_with_improper_paragraph_nodes(), [])
+    end
+
+    test "to_xml returns DecodeError for an improper list fragment" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_xml(improper_heading_list(), [])
+    end
+
+    test "to_xml returns DecodeError for a document with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_xml(document_with_improper_nodes(), [])
+    end
+
+    test "to_xml returns DecodeError for a paragraph with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_xml(document_with_improper_paragraph_nodes(), [])
+    end
+
+    test "to_markdown returns DecodeError for an improper list fragment" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(improper_heading_list(), [])
+    end
+
+    test "to_markdown returns DecodeError for a document with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document_with_improper_nodes(), [])
+    end
+
+    test "to_markdown returns DecodeError for a paragraph with improper nodes" do
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document_with_improper_paragraph_nodes(), [])
+    end
+
+    test "to_html renders a table without alignments" do
+      assert MDEx.to_html(%MDEx.Table{nodes: table_rows()}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a table with fewer alignments than cells" do
+      assert MDEx.to_html(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: table_rows()}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"center\">a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"center\">c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a table with more alignments than cells" do
+      assert MDEx.to_html(%MDEx.Table{alignments: [:left, :right, :center], num_columns: 3, nodes: table_rows()}) ==
+               {:ok,
+                "<table>\n<thead>\n<tr>\n<th align=\"left\">a</th>\n<th align=\"right\">b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align=\"left\">c</td>\n<td align=\"right\">d</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_xml renders a table with fewer alignments than cells" do
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{alignments: [:center], num_columns: 1, nodes: table_rows()})
+
+      assert xml =~
+               "<table_header>\n      <table_cell align=\"center\">\n        <text xml:space=\"preserve\">a</text>\n      </table_cell>\n      <table_cell>\n"
+    end
+
+    test "to_xml renders a table without alignments" do
+      assert {:ok, xml} = MDEx.to_xml(%MDEx.Table{nodes: table_rows()})
+      refute xml =~ "align="
+    end
+
+    test "to_html renders a grid table without columns" do
+      assert MDEx.to_html(%MDEx.GridTable{nodes: [%MDEx.GridTableRow{nodes: [grid_cell("a", 0)]}]}) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_html renders a grid table with fewer columns than cells" do
+      assert MDEx.to_html(%MDEx.GridTable{
+               columns: [%MDEx.GridTableColumn{}],
+               nodes: [%MDEx.GridTableRow{nodes: [grid_cell("a", 0), grid_cell("b", 1)]}]
+             }) ==
+               {:ok, "<table>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table>"}
+    end
+
+    test "to_markdown returns DecodeError for a grid table cell with colspan 0" do
+      document = grid_document([:none, :none], [{:body, [spanning_grid_cell(1, 0, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table cell with rowspan 0" do
+      document = grid_document([:none], [{:body, [spanning_grid_cell(0, 1, 0)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table cell spanning past the last column" do
+      document = grid_document([:none, :none], [{:body, [spanning_grid_cell(1, 2, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table cell spanning past the last row" do
+      document = grid_document([:none], [{:body, [spanning_grid_cell(0, 1, 2)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table cell in a grid table without columns" do
+      document = grid_document([], [{:body, [spanning_grid_cell(0, 1, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table body leaving an aligned column without cells" do
+      document = grid_document([:none, :left], [{:body, [spanning_grid_cell(0, 1, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table head and body leaving an aligned column without cells" do
+      document = grid_document([:none, :left], [{:head, [spanning_grid_cell(0, 1, 1)]}, {:body, [spanning_grid_cell(0, 1, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown returns DecodeError for a grid table body and foot leaving an aligned column without cells" do
+      document = grid_document([:none, :right], [{:body, [spanning_grid_cell(0, 1, 1)]}, {:foot, [spanning_grid_cell(0, 1, 1)]}])
+      assert {:error, %MDEx.DecodeError{}} = MDEx.to_markdown(document, @grid_table_options)
+    end
+
+    test "to_markdown renders a grid table whose body cell spans the column its head leaves empty" do
+      document = grid_document([:none, :left], [{:head, [spanning_grid_cell(0, 1, 1)]}, {:body, [spanning_grid_cell(0, 2, 1)]}])
+
+      assert MDEx.to_markdown(document, @grid_table_options) ==
+               {:ok, "+--+    \n| x|    \n+==+:==+\n| x    |\n+------+"}
+    end
+  end
+
   describe "to_json" do
     test "converts fragment to json" do
       frag = %MDEx.Paragraph{nodes: [%MDEx.Text{literal: "test"}]}
