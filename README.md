@@ -65,7 +65,7 @@
 
 ## Installation
 
-Add `:mdex` and a parser:
+Add `:mdex` and a parser, [mdex_native](https://hex.pm/packages/mdex_native) or [mdex_pure](https://hex.pm/packages/mdex_pure):
 
 ```elixir
 def deps do
