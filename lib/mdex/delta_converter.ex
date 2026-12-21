@@ -454,7 +454,7 @@ defmodule MDEx.DeltaConverter do
   defp render_url(url, _options), do: url
 
   defp dangerous_url?(url) do
-    MDExNative.Comrak.dangerous_url?(url)
+    MDEx.ParserChoice.parser().dangerous_url?(url)
   end
 
   # WHATWG URL preprocessing: browsers trim leading/trailing C0 controls and spaces

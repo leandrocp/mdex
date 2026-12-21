@@ -4,11 +4,9 @@ defmodule MDEx.OptionsFuzzTest do
 
   import ExUnit.CaptureIO
 
-  alias MDEx.ComrakConverter
   alias MDEx.Document
   alias MDEx.Fuzz.Markdown
   alias MDEx.Fuzz.Options
-  alias MDExNative.Comrak, as: NativeComrak
 
   require MDEx
 
@@ -25,12 +23,11 @@ defmodule MDEx.OptionsFuzzTest do
 
   property "parsing stays in parity with mdex_native" do
     check all({markdown, options} <- fuzz_case()) do
-      native_nodes = NativeComrak.parse_document!(markdown, native_options(options)).nodes
+      native_nodes = MDExNative.parse_document!(markdown, native_options(options)).nodes
 
       mdex_nodes =
         markdown
         |> MDEx.parse_document!(options)
-        |> ComrakConverter.from_mdex()
         |> Map.fetch!(:nodes)
 
       assert mdex_nodes == native_nodes
@@ -39,7 +36,7 @@ defmodule MDEx.OptionsFuzzTest do
 
   property "HTML rendering has Markdown and Document input parity" do
     check all({markdown, options} <- fuzz_case()) do
-      expected = NativeComrak.markdown_to_html!(markdown, native_options(options))
+      expected = MDExNative.to_html!(markdown, native_options(options))
       document = MDEx.parse_document!(markdown, options)
 
       assert html_tree(MDEx.to_html!(document)) == html_tree(expected)
@@ -67,8 +64,8 @@ defmodule MDEx.OptionsFuzzTest do
       # its indent without it.
       expected =
         markdown
-        |> NativeComrak.parse_document!(native_options)
-        |> NativeComrak.document_to_commonmark!(native_options)
+        |> MDExNative.parse_document!(native_options)
+        |> MDExNative.to_markdown!(native_options)
         |> String.trim_trailing("\n")
 
       document = MDEx.parse_document!(markdown, options)
@@ -181,7 +178,7 @@ defmodule MDEx.OptionsFuzzTest do
     end
   end
 
-  defp native_options(options), do: Document.rust_options!(options)
+  defp native_options(options), do: Document.rust_options!(options, MDExNative)
 
   defp heex_options(options) do
     options
