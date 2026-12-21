@@ -6,6 +6,10 @@
 - Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
 - Call the parser through `MDEx.Parser` and take the comrak and sanitize options from mdex_core in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, match on the `MDEx` exceptions instead of the `MDExNative` ones, match on `key` instead of `keys_path`, and follow the error message for sanitize options that ammonia cannot combine.
 
+### Features
+
+- Recompile modules that render `~MD` at compile time when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
+
 ### Bug Fixes
 
 - With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
