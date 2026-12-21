@@ -624,7 +624,7 @@ defmodule Bench.Report do
     - Machine: #{env.cpu}, #{env.logical_cpus} logical CPUs, #{env.memory_gb} GB RAM, #{env.os}
     - Elixir #{env.elixir}, Erlang/OTP #{env.otp} (erts #{env.erts}#{if env.jit, do: ", JIT"})#{if env.pandoc, do: ", #{env.pandoc}"}
     - Benchee per row: #{env.benchee.warmup} s warmup, #{env.benchee.time} s run time, #{env.benchee.memory_time} s memory, #{env.benchee.reduction_time} s reductions. Each library runs in its own BEAM, so rows of two libraries come from different BEAMs and times.
-    - MDEx calls its parser, so each table places mdex+native under mdex_native and mdex+pure under mdex_pure, and compares each pair from paired calls instead of their Benchee rows: the MDEx call and the same parser call with the options MDEx passes alternate one by one in MDEx's BEAM, and "x mdex_native (paired)" or "x mdex_pure (paired)" is the ratio of their medians. A ratio under 1.00x is noise. On the small input a paired median can sit about 6 µs from the Benchee median of the same call; on the medium and large inputs they differ by up to 6%.
+    - MDEx calls its parser, so each table places mdex+native under mdex_native and mdex+pure under mdex_pure, and compares each pair from paired calls instead of their Benchee rows: the MDEx call and the call of the same operation on its parser alternate one by one in MDEx's BEAM, and "x mdex_native (paired)" or "x mdex_pure (paired)" is the ratio of their medians. A ratio under 1.00x is noise. On the small input a paired median can sit about 6 µs from the Benchee median of the same call; on the medium and large inputs they differ by up to 6%.
     - Every library ran #{env.rounds} times, in separate rounds; each row reports the round with the lower median, so a burst of load on the machine doesn't decide a row.
     - Before a row is benchmarked, one call runs on its own: a call over #{env.timeout_s} s is a **timeout**, a call that raises or returns an error is an **error**.
     - ips is calls per second (higher is better). Memory is what Benchee measures on the BEAM process heap, so it leaves out memory a NIF or an external program allocates.
@@ -728,7 +728,7 @@ defmodule Bench.Report do
     rows = Enum.filter(op_rows, &(&1.input == input.name))
     {ok, failed} = Enum.split_with(rows, &(&1.status == "ok"))
     ok = Enum.sort_by(ok, & &1.ips, :desc)
-    fastest = List.first(ok)
+    fastest = Enum.find(ok, &(not is_map_key(&1, :paired)))
     ok = ok |> below_parser("mdex+native", "mdex_native") |> below_parser("mdex+pure", "mdex_pure")
 
     """
@@ -749,7 +749,7 @@ defmodule Bench.Report do
     end
   end
 
-  defp ok_row(%{paired: %{median_ns: mdex, partner_median_ns: parser}} = row, fastest) when row != fastest,
+  defp ok_row(%{paired: %{median_ns: mdex, partner_median_ns: parser}} = row, _fastest),
     do: row_line(row, "#{format_float(mdex / parser)}x #{String.replace(row.library, "mdex+", "mdex_")} (paired)")
 
   defp ok_row(row, fastest), do: row_line(row, if(row == fastest, do: "fastest", else: "#{format_float(fastest.ips / row.ips)}x slower"))
