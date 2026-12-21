@@ -1485,20 +1485,6 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    @safe_html_invalid_options [
-      {"raises on an unknown top-level option", [sanitize: false, escape_content: false]},
-      {"raises on an unknown option inside escape:", [sanitize: false, escape: [unknown: true]]},
-      {"raises on a bare atom inside escape:", [sanitize: false, escape: [:curly_braces_in_code]]}
-    ]
-
-    for {test_name, options} <- @safe_html_invalid_options do
-      @safe_html_options options
-
-      test test_name do
-        assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", @safe_html_options) end
-      end
-    end
-
     @tag :sanitize
     test "enable all by default" do
       assert MDEx.safe_html(

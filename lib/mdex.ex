@@ -1342,8 +1342,6 @@ defmodule MDEx do
     - `:escape` - a keyword list of booleans, which entities to escape. Defaults to `[content: true, curly_braces_in_code: true]`.
         - `:content` - escape common chars like `<`, `>`, `&`, and others in the HTML content;
         - `:curly_braces_in_code` - escape `{` and `}` only inside `<code>` tags, particularly useful for compiling HTML in LiveView;
-
-  An unknown option, at the top level or inside `:escape`, raises `ArgumentError`.
   """
   @spec safe_html(
           String.t(),
@@ -1353,12 +1351,10 @@ defmodule MDEx do
           ]
         ) :: String.t()
   def safe_html(unsafe_html, options \\ []) when is_binary(unsafe_html) and is_list(options) do
-    options = Keyword.validate!(options, [:sanitize, :escape])
-
-    escape =
-      (options[:escape] || [])
-      |> Keyword.validate!(content: true, curly_braces_in_code: true)
-      |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
+    escape = [
+      content: opt(options, [:escape, :content], true),
+      curly_braces_in_code: opt(options, [:escape, :curly_braces_in_code], true)
+    ]
 
     sanitize =
       options
