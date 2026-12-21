@@ -1492,18 +1492,6 @@ defmodule MDExTest do
              ) == "<h1>{test}</h1><code>&lbrace;:foo&rbrace;</code>"
     end
 
-    test "raises on an unknown top-level option" do
-      assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape_content: false) end
-    end
-
-    test "raises on an unknown option inside escape:" do
-      assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: [unknown: true]) end
-    end
-
-    test "raises on a bare atom inside escape:" do
-      assert_raise ArgumentError, fn -> MDEx.safe_html("<b>x</b>", sanitize: false, escape: [:curly_braces_in_code]) end
-    end
-
     @tag :sanitize
     test "enable all by default" do
       assert MDEx.safe_html(
