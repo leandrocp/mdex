@@ -65,14 +65,21 @@
 
 ## Installation
 
-Add `:mdex` dependency:
+Add `:mdex` and a parser, [mdex_native](https://hex.pm/packages/mdex_native) or [mdex_pure](https://hex.pm/packages/mdex_pure):
 
 ```elixir
 def deps do
   [
-    {:mdex, "~> 0.12"}
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1"}
   ]
 end
+```
+
+Set the parser in `config/config.exs`:
+
+```elixir
+config :mdex, parser: MDExNative # or MDExPure
 ```
 
 Or use [Igniter](https://hexdocs.pm/igniter):
@@ -97,7 +104,8 @@ for example to use Lumis:
 ```elixir
 def deps do
   [
-    {:mdex, "~> 0.12"},
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5"},
     # one package per language you highlight, or a `lumis_wasm_bundle_*` package
     {:lumis_wasm_elixir, "~> 0.26"}
   ]
@@ -120,6 +128,7 @@ _Using the `:html_multi_themes` syntax highlighting formatter is not required bu
 Mix.install(
   [
     {:mdex_gfm, "~> 0.1"},
+    {:mdex_native, "~> 0.5"},
     {:lumis_wasm_elixir, "~> 0.26"}
   ],
   config: [mdex_native: [syntax_highlighter: :lumis]]
@@ -325,7 +334,7 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 3. GitLab Flavored Markdown
 4. Discord Flavored Markdown
 5. Earmark is currently marked as retired
-6. MDEx depends on [mdex_native](https://hex.pm/packages/mdex_native), which uses Rustler
+6. MDEx is Elixir and parses with the parser installed by the application. [mdex_native](https://hex.pm/packages/mdex_native) uses Rustler
 7. Possible with [earmark_reversal](https://hex.pm/packages/earmark_reversal)
 8. EarmarkParser supports Kramdown-style attributes
 9. No custom plugin API
