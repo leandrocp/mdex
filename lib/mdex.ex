@@ -1575,10 +1575,10 @@ defmodule MDEx do
 
   ## Examples
 
-      iex> MDEx.safe_html("<script>console.log('attack')</script>")
+      iex> MDEx.safe_html("<script>console.log('attack')</script>", sanitize: [])
       ""
 
-      iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>")
+      iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>", sanitize: [])
       "Hello"
 
       iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>", sanitize: [add_tags: ["custom_tag"]], escape: [content: false])
@@ -1595,8 +1595,8 @@ defmodule MDEx do
 
   ## Options
 
-    - `:sanitize` - cleans HTML after rendering. Defaults to `MDEx.Document.default_sanitize_options()/0` when omitted or `nil`.
-        - `keyword` or map - `t:sanitize_options/0`, merged over the defaults.
+    - `:sanitize` - cleans the HTML. Off when omitted or `nil`.
+        - `keyword` or map - `t:sanitize_options/0`, merged over `MDEx.Document.default_sanitize_options/0`. `[]` uses the defaults.
         - `:clean` - ammonia's own allowlists, see `MDEx.Options.clean_sanitize_options/0`.
         - `false` - do not sanitize output.
 
@@ -1622,14 +1622,10 @@ defmodule MDEx do
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
     sanitize =
-      options
-      |> opt([:sanitize], Document.default_sanitize_options())
-      |> case do
-        sanitize when sanitize in [false, :clean] ->
-          sanitize
-
-        options ->
-          MDEx.Document.validate_sanitize_options!(options)
+      case options[:sanitize] do
+        nil -> false
+        sanitize when sanitize in [false, :clean] -> sanitize
+        options -> MDEx.Document.validate_sanitize_options!(options)
       end
 
     MDEx.ParserChoice.parser().safe_html(unsafe_html, sanitize: sanitize, escape: escape)
@@ -1642,13 +1638,6 @@ defmodule MDEx do
     case Keyword.validate(options, keys) do
       {:ok, options} -> options
       {:error, [key | _keys]} -> raise NimbleOptions.ValidationError, key: key, message: "unknown option #{inspect(key)}"
-    end
-  end
-
-  defp opt(options, keys, default) do
-    case get_in(options, keys) do
-      nil -> default
-      val -> val
     end
   end
 
