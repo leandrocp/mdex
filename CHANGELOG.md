@@ -35,6 +35,13 @@
 - Correct the glibc floor and install a parser with Igniter in [\#592](https://github.com/leandrocp/mdex/pull/592)
 - Say that an MDEx.Options struct replaces a document's options in [\#594](https://github.com/leandrocp/mdex/pull/594)
 - Say which sanitizer each parser runs in [\#608](https://github.com/leandrocp/mdex/pull/608)
+- Mark mdex_pure syntax highlighting in the README comparison in [\#610](https://github.com/leandrocp/mdex/pull/610)
+
+## [0.15.4](https://github.com/leandrocp/mdex/compare/v0.15.3...v0.15.4) (2026-12-22)
+
+### Bug Fixes
+
+- Require mdex_native 0.4.1 in [\#603](https://github.com/leandrocp/mdex/pull/603)
 
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
