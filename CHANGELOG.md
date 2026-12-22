@@ -6,6 +6,7 @@
 - Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
 - Call the parser through `MDEx.Parser` and take the comrak and sanitize options from mdex_core in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, match on the `MDEx` exceptions instead of the `MDExNative` ones, match on `key` instead of `keys_path`, and follow the error message for sanitize options that ammonia cannot combine.
 - Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, rescue `NimbleOptions.ValidationError` instead of `ArgumentError`, and leave `escape:` out of `MDEx.safe_html/2` for the defaults.
+- Sanitize in `MDEx.safe_html/2` only on request in [\#602](https://github.com/leandrocp/mdex/pull/602). A missing or `nil` `sanitize:` no longer sanitizes. To migrate, pass `sanitize: []` for the default sanitize options.
 
 ### Features
 
