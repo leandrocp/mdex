@@ -10,6 +10,7 @@
 
 ### Features
 
+- Highlight code with makeup through `syntax_highlight: [engine: :makeup]`. Add `{:makeup, "~> 1.2"}` and a lexer package per language, such as `{:makeup_elixir, "~> 1.0"}`, and the CSS of `Makeup.stylesheet/2` to the page.
 - Recompile modules that render `~MD` at compile time when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
 - Renderers accept MDEx.Root maps in [\#578](https://github.com/leandrocp/mdex/pull/578)
 - Accept an `MDEx.Options` struct in `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` in [\#591](https://github.com/leandrocp/mdex/pull/591)

@@ -77,6 +77,7 @@ defmodule MDEx.MixProject do
         "examples/syntax_highlight.livemd",
         "examples/lumis.livemd",
         "examples/syntect.livemd",
+        "examples/makeup.livemd",
         "examples/light_dark_theme.livemd",
         "examples/custom_theme.livemd",
         "examples/code_block_decorators.livemd",
@@ -160,6 +161,7 @@ defmodule MDEx.MixProject do
           "examples/syntax_highlight.livemd",
           "examples/lumis.livemd",
           "examples/syntect.livemd",
+          "examples/makeup.livemd",
           "examples/light_dark_theme.livemd",
           "examples/custom_theme.livemd",
           "examples/code_block_decorators.livemd",
@@ -196,6 +198,8 @@ defmodule MDEx.MixProject do
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
       {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
       {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
+      {:makeup, "~> 1.2", only: [:dev, :test, :docs]},
+      {:makeup_elixir, "~> 1.0", only: [:dev, :test, :docs]},
       {:ex_doc, ">= 0.0.0", only: :docs},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:floki, "~> 0.35", only: :test},
@@ -207,7 +211,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, "~> 0.1"}
+      {:mdex_core, "~> 0.2"}
     end
   end
 
