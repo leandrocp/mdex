@@ -36,7 +36,8 @@ iex> MDEx.to_html!("<a href=https://elixir-lang.org>Elixir</a>", render: [unsafe
 Note that you must pass the `unsafe: true` option to first generate the raw HTML in order to sanitize it.
 
 The parser runs the sanitizer: mdex_native runs [ammonia](https://crates.io/crates/ammonia), and mdex_pure runs its Elixir port of ammonia.
-mdex_pure doesn't support `url_relative: {:rewrite_with_base, url}` and `url_relative: {:rewrite_with_root, {root, path}}` yet and fails with `MDEx.UnsupportedOptionError` for them.
+mdex_pure doesn't support `url_relative: {:rewrite_with_base, url}` and `url_relative: {:rewrite_with_root, {root, path}}` yet:
+`MDEx.to_html/2` returns `{:error, %MDEx.UnsupportedOptionError{option: :sanitize}}` for them, and `MDEx.safe_html/2` raises it.
 
 A document's `:sanitize` doesn't run when the call passes an `MDEx.Options` struct, so the struct must carry `sanitize:` itself.
 
