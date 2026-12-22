@@ -1726,6 +1726,11 @@ defmodule MDExTest do
       assert MDEx.safe_html("<script>x</script><b>y</b>", escape: [content: false, curly_braces_in_code: false]) == "<b>y</b>"
     end
 
+    @tag :sanitize
+    test "sanitize [] uses the default options" do
+      assert MDEx.safe_html("<script>x</script><b>y</b>", sanitize: [], escape: [content: false, curly_braces_in_code: false]) == "<b>y</b>"
+    end
+
     test "sanitize false skips sanitization" do
       assert MDEx.safe_html("<script>x</script><b>y</b>",
                sanitize: false,
