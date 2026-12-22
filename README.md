@@ -314,7 +314,7 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 |Active|✅|✅|✅|⚠️⁵|✅|❌|✅|
 |Pure Elixir|✅⁶|❌|✅|✅|✅|❌|✅|
 |Extensible|✅|❌|❌|✅|✅|❌|⚠️⁹|
-|Syntax Highlighting|✅|✅|❌|❌|❌|❌|❌|
+|Syntax Highlighting|✅|✅|✅|❌|❌|❌|❌|
 |Code Block Decorators|✅|❌|❌|❌|❌|❌|❌|
 |Streaming (fragments)|✅|❌|❌|❌|❌|❌|❌|
 |Phoenix HEEx components|✅|❌|❌|❌|❌|❌|❌|
@@ -342,7 +342,7 @@ MDEx was born out of the necessity of parsing CommonMark files, to parse hundred
 3. GitLab Flavored Markdown
 4. Discord Flavored Markdown
 5. Earmark is currently marked as retired
-6. Use [mdex_pure](https://github.com/leandrocp/mdex_pure) as the parser. Syntax highlighting and code block decorators need mdex_native
+6. Use [mdex_pure](https://github.com/leandrocp/mdex_pure) as the parser. It highlights code with makeup only; Lumis, Syntect and code block decorators need mdex_native
 7. Possible with [earmark_reversal](https://hex.pm/packages/earmark_reversal)
 8. EarmarkParser supports Kramdown-style attributes
 9. No custom plugin API
