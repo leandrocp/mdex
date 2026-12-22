@@ -1182,25 +1182,6 @@ defmodule MDExTest do
        <h1 class="xyz" data-val="1" x-val="2" data-x="3" ola="mundo">
        te<!-- :) -->st <a id="user-content-elixir" href="https://elixir-lang.org/" rel="no"></a>
        </h1>
-       """},
-      {"url_relative rewrite_with_root",
-       ~s"""
-       <p>
-       <a href="">empty</a>
-       <a href="/">root</a>
-       <a href="https://host/">elsewhere</a>
-       </p>
-       """,
-       [
-         link_rel: nil,
-         url_relative: {:rewrite_with_root, {"https://example/root/", "index.html"}}
-       ],
-       ~s"""
-       <p>
-       <a href="https://example/root/index.html">empty</a>
-       <a href="https://example/root/">root</a>
-       <a href="https://host/">elsewhere</a>
-       </p>
        """}
     ]
 
@@ -1215,8 +1196,31 @@ defmodule MDExTest do
       end
     end
 
+    @tag :sanitize
+    @tag :sanitize_url_rewrite
+    test "sanitize url_relative rewrite_with_root rewrites relative links" do
+      input = ~s"""
+      <p>
+      <a href="">empty</a>
+      <a href="/">root</a>
+      <a href="https://host/">elsewhere</a>
+      </p>
+      """
+
+      sanitize = [link_rel: nil, url_relative: {:rewrite_with_root, {"https://example/root/", "index.html"}}]
+
+      assert MDEx.to_html!(input, render: [unsafe: true], sanitize: sanitize) <> "\n" == ~s"""
+             <p>
+             <a href="https://example/root/index.html">empty</a>
+             <a href="https://example/root/">root</a>
+             <a href="https://host/">elsewhere</a>
+             </p>
+             """
+    end
+
     # https://github.com/leandrocp/mdex/issues/416
     @tag :sanitize
+    @tag :syntax_highlight
     test "partial sanitize options apply on top of the defaults" do
       input = ~s"""
       [link](https://elixir-lang.org) *em*
@@ -1239,6 +1243,7 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    @tag :syntax_highlight
     test "empty sanitize options give the defaults" do
       input = ~s"""
       [link](https://elixir-lang.org) *em*
@@ -1257,6 +1262,7 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    @tag :syntax_highlight
     test "default sanitize options keep highlighted line layout" do
       input = ~S"""
       ```elixir highlight_lines="1"
@@ -1279,6 +1285,7 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
+    @tag :syntax_highlight
     test "sanitize filter_style_properties: nil gives the unsanitized highlighted line layout" do
       input = ~S"""
       ```elixir highlight_lines="1"
