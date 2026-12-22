@@ -207,7 +207,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, github: "leandrocp/mdex_core"}
+      {:mdex_core, "~> 0.1"}
     end
   end
 
@@ -223,7 +223,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_PURE_PATH") do
       {:mdex_pure, path: path, only: :test}
     else
-      {:mdex_pure, github: "leandrocp/mdex_pure", only: :test}
+      {:mdex_pure, "~> 0.1", only: :test}
     end
   end
 
