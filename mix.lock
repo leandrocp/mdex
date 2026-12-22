@@ -12,7 +12,7 @@
   "makeup_elixir": {:hex, :makeup_elixir, "1.0.1", "e928a4f984e795e41e3abd27bfc09f51db16ab8ba1aebdba2b3a575437efafc2", [:mix], [{:makeup, "~> 1.0", [hex: :makeup, repo: "hexpm", optional: false]}, {:nimble_parsec, "~> 1.2.3 or ~> 1.3", [hex: :nimble_parsec, repo: "hexpm", optional: false]}], "hexpm", "7284900d412a3e5cfd97fdaed4f5ed389b8f2b4cb49efc0eb3bd10e2febf9507"},
   "makeup_erlang": {:hex, :makeup_erlang, "1.1.0", "835f7e60792e08824cda445639555d7bf1bbbddb1b60b306e33cb6f6db24dc74", [:mix], [{:makeup, "~> 1.0", [hex: :makeup, repo: "hexpm", optional: false]}], "hexpm", "1cd6780fb1dd1a03979abaed0fe82712b0625118fd5257d3ebbf73f960c73c3c"},
   "mdex_core": {:hex, :mdex_core, "0.2.0", "28345ac415855f3d6c371daab1e14e2867d27602f575098415a112b7f4ccac7e", [:mix], [{:nimble_options, "~> 1.0", [hex: :nimble_options, repo: "hexpm", optional: false]}], "hexpm", "6c5a2d22ccefbc81c8a2de5730563d9ba7465fcd8805fc1ed52affb710372e5d"},
-  "mdex_native": {:git, "https://github.com/leandrocp/mdex_native.git", "e6453f5bf6fc7453fa4325687f5f796dc9c573d5", [branch: "makeup"]},
+  "mdex_native": {:git, "https://github.com/leandrocp/mdex_native.git", "5d6ba5a9787980f9a319e8643393ed9bf828d19f", [branch: "main"]},
   "mdex_pure": {:git, "https://github.com/leandrocp/mdex_pure.git", "ac5a7ea0079a18fef4cc384cd7fa26e8e9cb6297", [branch: "makeup"]},
   "mime": {:hex, :mime, "2.0.7", "b8d739037be7cd402aee1ba0306edfdef982687ee7e9859bee6198c1e7e2f128", [:mix], [], "hexpm", "6171188e399ee16023ffc5b76ce445eb6d9672e2e241d2df6050f3c771e80ccd"},
   "nimble_options": {:hex, :nimble_options, "1.2.0", "73e5c5fecb08e59f390e0f59c2320b585d72470dbdd9230a469e06881b9dd4a8", [:mix], [], "hexpm", "3a784a75ef9e407619c8c9e98239b1acd29216deb737044a8c1063e2671ce6d9"},
