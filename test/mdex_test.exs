@@ -1714,12 +1714,21 @@ defmodule MDExTest do
              ) == "<span>tag</span>"
     end
 
-    @tag :sanitize
-    test "sanitize nil uses the default options" do
+    test "sanitize nil skips sanitization" do
       assert MDEx.safe_html("<script>x</script><b>y</b>",
                sanitize: nil,
                escape: [content: false, curly_braces_in_code: false]
-             ) == "<b>y</b>"
+             ) == "<script>x</script><b>y</b>"
+    end
+
+    @tag :sanitize
+    test "no sanitize uses the default options" do
+      assert MDEx.safe_html("<script>x</script><b>y</b>", escape: [content: false, curly_braces_in_code: false]) == "<b>y</b>"
+    end
+
+    @tag :sanitize
+    test "sanitize [] uses the default options" do
+      assert MDEx.safe_html("<script>x</script><b>y</b>", sanitize: [], escape: [content: false, curly_braces_in_code: false]) == "<b>y</b>"
     end
 
     test "sanitize false skips sanitization" do
@@ -1738,7 +1747,11 @@ defmodule MDExTest do
        [sanitize: false, escape: [curly_braces_in_code: true, content: false]]},
       {"sanitize false with escape: [content: false, curly_braces_in_code: false] gives what the parser gives",
        [sanitize: false, escape: [content: false, curly_braces_in_code: false]],
-       [sanitize: false, escape: [content: false, curly_braces_in_code: false]]}
+       [sanitize: false, escape: [content: false, curly_braces_in_code: false]]},
+      {"sanitize nil with escape: [] gives what the parser gives with sanitize: false", [sanitize: nil, escape: []],
+       [sanitize: false, escape: [content: true, curly_braces_in_code: true]]},
+      {"sanitize nil with escape: [content: false] gives what the parser gives with sanitize: false", [sanitize: nil, escape: [content: false]],
+       [sanitize: false, escape: [curly_braces_in_code: true, content: false]]}
     ]
 
     for {test_name, options, parser_options} <- @safe_html_unsanitized_escapes do
@@ -1752,14 +1765,10 @@ defmodule MDExTest do
     end
 
     @safe_html_sanitized_escapes [
-      {"sanitize nil with escape: [] gives what the parser gives with sanitize: nil", [sanitize: nil, escape: []],
-       [sanitize: nil, escape: [content: true, curly_braces_in_code: true]]},
-      {"sanitize nil with escape: [content: false] gives what the parser gives with sanitize: nil", [sanitize: nil, escape: [content: false]],
-       [sanitize: nil, escape: [curly_braces_in_code: true, content: false]]},
-      {"no sanitize with escape: [] gives what the parser gives with sanitize: nil", [escape: []],
-       [sanitize: nil, escape: [content: true, curly_braces_in_code: true]]},
-      {"no sanitize with escape: [content: false] gives what the parser gives with sanitize: nil", [escape: [content: false]],
-       [sanitize: nil, escape: [curly_braces_in_code: true, content: false]]}
+      {"no sanitize with escape: [] gives what the parser gives with the default sanitize options", [escape: []],
+       [sanitize: MDEx.Document.default_sanitize_options(), escape: [content: true, curly_braces_in_code: true]]},
+      {"no sanitize with escape: [content: false] gives what the parser gives with the default sanitize options", [escape: [content: false]],
+       [sanitize: MDEx.Document.default_sanitize_options(), escape: [curly_braces_in_code: true, content: false]]}
     ]
 
     for {test_name, options, parser_options} <- @safe_html_sanitized_escapes do

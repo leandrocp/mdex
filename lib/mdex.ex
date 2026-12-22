@@ -1595,10 +1595,10 @@ defmodule MDEx do
 
   ## Options
 
-    - `:sanitize` - cleans HTML after rendering. Defaults to `MDEx.Document.default_sanitize_options()/0` when omitted or `nil`.
+    - `:sanitize` - cleans HTML after rendering. Defaults to `MDEx.Document.default_sanitize_options()/0` when omitted.
         - `keyword` or map - `t:sanitize_options/0`, merged over the defaults.
         - `:clean` - ammonia's own allowlists, see `MDEx.Options.clean_sanitize_options/0`.
-        - `false` - do not sanitize output.
+        - `false` or `nil` - do not sanitize output.
 
     - `:escape` - a keyword list of booleans, which entities to escape. Defaults to `[content: true, curly_braces_in_code: true]`.
         - `:content` - escape common chars like `<`, `>`, `&`, and others in the HTML content;
@@ -1622,14 +1622,10 @@ defmodule MDEx do
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
     sanitize =
-      options
-      |> opt([:sanitize], Document.default_sanitize_options())
-      |> case do
-        sanitize when sanitize in [false, :clean] ->
-          sanitize
-
-        options ->
-          MDEx.Document.validate_sanitize_options!(options)
+      case Keyword.get(options, :sanitize, Document.default_sanitize_options()) do
+        nil -> false
+        sanitize when sanitize in [false, :clean] -> sanitize
+        options -> MDEx.Document.validate_sanitize_options!(options)
       end
 
     MDEx.ParserChoice.parser().safe_html(unsafe_html, sanitize: sanitize, escape: escape)
@@ -1642,13 +1638,6 @@ defmodule MDEx do
     case Keyword.validate(options, keys) do
       {:ok, options} -> options
       {:error, [key | _keys]} -> raise NimbleOptions.ValidationError, key: key, message: "unknown option #{inspect(key)}"
-    end
-  end
-
-  defp opt(options, keys, default) do
-    case get_in(options, keys) do
-      nil -> default
-      val -> val
     end
   end
 
