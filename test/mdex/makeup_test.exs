@@ -34,20 +34,22 @@ defmodule MDEx.MakeupTest do
     end
   end
 
-  test "mdex_native and mdex_pure return the same bytes for every entry of priv/makeup.exs" do
-    parser = Application.fetch_env!(:mdex, :parser)
-    on_exit(fn -> Application.put_env(:mdex, :parser, parser) end)
+  for {{markdown, options, _html}, index} <- Enum.with_index(@cases, 1) do
+    @makeup_markdown markdown
+    @makeup_options options
 
-    for {markdown, options, _html} <- @cases do
-      options = if is_map(options[:syntax_highlight]), do: MDEx.Options.validate!(options), else: options
+    test "mdex_native and mdex_pure return the same bytes for entry #{index} of priv/makeup.exs" do
+      parser = Application.fetch_env!(:mdex, :parser)
+      on_exit(fn -> Application.put_env(:mdex, :parser, parser) end)
+      options = if is_map(@makeup_options[:syntax_highlight]), do: MDEx.Options.validate!(@makeup_options), else: @makeup_options
 
       [native, pure] =
         for parser <- [MDExNative, MDExPure] do
           Application.put_env(:mdex, :parser, parser)
-          MDEx.to_html!(markdown, options)
+          MDEx.to_html!(@makeup_markdown, options)
         end
 
-      assert {markdown, options, pure} == {markdown, options, native}
+      assert pure == native
     end
   end
 end
