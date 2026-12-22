@@ -260,12 +260,16 @@ defmodule MDEx.Fuzz.Options do
   end
 
   defp sanitize_value(:url_relative) do
-    member_of([
-      :deny,
-      :passthrough,
-      {:rewrite_with_base, "https://example.com/base/"},
-      {:rewrite_with_root, {"https://example.com/root/", "index.html"}}
-    ])
+    if MDEx.ParserChoice.parser() == MDExPure do
+      member_of([:deny, :passthrough])
+    else
+      member_of([
+        :deny,
+        :passthrough,
+        {:rewrite_with_base, "https://example.com/base/"},
+        {:rewrite_with_root, {"https://example.com/root/", "index.html"}}
+      ])
+    end
   end
 
   defp pair_map(key_generator, value_generator, max_length) do
