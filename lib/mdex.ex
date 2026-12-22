@@ -1575,10 +1575,10 @@ defmodule MDEx do
 
   ## Examples
 
-      iex> MDEx.safe_html("<script>console.log('attack')</script>", sanitize: [])
+      iex> MDEx.safe_html("<script>console.log('attack')</script>")
       ""
 
-      iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>", sanitize: [])
+      iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>")
       "Hello"
 
       iex> MDEx.safe_html("<custom_tag>Hello</custom_tag>", sanitize: [add_tags: ["custom_tag"]], escape: [content: false])
@@ -1595,10 +1595,10 @@ defmodule MDEx do
 
   ## Options
 
-    - `:sanitize` - cleans the HTML. Off when omitted or `nil`.
-        - `keyword` or map - `t:sanitize_options/0`, merged over `MDEx.Document.default_sanitize_options/0`. `[]` uses the defaults.
+    - `:sanitize` - cleans HTML after rendering. Defaults to `MDEx.Document.default_sanitize_options()/0` when omitted.
+        - `keyword` or map - `t:sanitize_options/0`, merged over the defaults.
         - `:clean` - ammonia's own allowlists, see `MDEx.Options.clean_sanitize_options/0`.
-        - `false` - do not sanitize output.
+        - `false` or `nil` - do not sanitize output.
 
     - `:escape` - a keyword list of booleans, which entities to escape. Defaults to `[content: true, curly_braces_in_code: true]`.
         - `:content` - escape common chars like `<`, `>`, `&`, and others in the HTML content;
@@ -1622,7 +1622,7 @@ defmodule MDEx do
       |> Enum.map(fn {key, value} -> {key, if(value == nil, do: true, else: value)} end)
 
     sanitize =
-      case options[:sanitize] do
+      case Keyword.get(options, :sanitize, Document.default_sanitize_options()) do
         nil -> false
         sanitize when sanitize in [false, :clean] -> sanitize
         options -> MDEx.Document.validate_sanitize_options!(options)

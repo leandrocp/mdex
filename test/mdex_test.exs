@@ -1134,7 +1134,7 @@ defmodule MDExTest do
     @tag :sanitize
     test "safe_html/2 with sanitize: :clean strips attributes that the default sanitize options keep" do
       refute MDEx.safe_html(@clean_html, sanitize: :clean, escape: [content: false]) ==
-               MDEx.safe_html(@clean_html, sanitize: [], escape: [content: false])
+               MDEx.safe_html(@clean_html, escape: [content: false])
     end
 
     @tag :sanitize
@@ -1714,14 +1714,6 @@ defmodule MDExTest do
              ) == "<span>tag</span>"
     end
 
-    @tag :sanitize
-    test "sanitize [] uses the default options" do
-      assert MDEx.safe_html("<script>x</script><b>y</b>",
-               sanitize: [],
-               escape: [content: false, curly_braces_in_code: false]
-             ) == "<b>y</b>"
-    end
-
     test "sanitize nil skips sanitization" do
       assert MDEx.safe_html("<script>x</script><b>y</b>",
                sanitize: nil,
@@ -1729,9 +1721,9 @@ defmodule MDExTest do
              ) == "<script>x</script><b>y</b>"
     end
 
-    test "no sanitize skips sanitization" do
-      assert MDEx.safe_html("<script>x</script><b>y</b>", escape: [content: false, curly_braces_in_code: false]) ==
-               "<script>x</script><b>y</b>"
+    @tag :sanitize
+    test "no sanitize uses the default options" do
+      assert MDEx.safe_html("<script>x</script><b>y</b>", escape: [content: false, curly_braces_in_code: false]) == "<b>y</b>"
     end
 
     test "sanitize false skips sanitization" do
@@ -1754,10 +1746,6 @@ defmodule MDExTest do
       {"sanitize nil with escape: [] gives what the parser gives with sanitize: false", [sanitize: nil, escape: []],
        [sanitize: false, escape: [content: true, curly_braces_in_code: true]]},
       {"sanitize nil with escape: [content: false] gives what the parser gives with sanitize: false", [sanitize: nil, escape: [content: false]],
-       [sanitize: false, escape: [curly_braces_in_code: true, content: false]]},
-      {"no sanitize with escape: [] gives what the parser gives with sanitize: false", [escape: []],
-       [sanitize: false, escape: [content: true, curly_braces_in_code: true]]},
-      {"no sanitize with escape: [content: false] gives what the parser gives with sanitize: false", [escape: [content: false]],
        [sanitize: false, escape: [curly_braces_in_code: true, content: false]]}
     ]
 
@@ -1772,10 +1760,9 @@ defmodule MDExTest do
     end
 
     @safe_html_sanitized_escapes [
-      {"sanitize [] with escape: [] gives what the parser gives with the default sanitize options", [sanitize: [], escape: []],
+      {"no sanitize with escape: [] gives what the parser gives with the default sanitize options", [escape: []],
        [sanitize: MDEx.Document.default_sanitize_options(), escape: [content: true, curly_braces_in_code: true]]},
-      {"sanitize [] with escape: [content: false] gives what the parser gives with the default sanitize options",
-       [sanitize: [], escape: [content: false]],
+      {"no sanitize with escape: [content: false] gives what the parser gives with the default sanitize options", [escape: [content: false]],
        [sanitize: MDEx.Document.default_sanitize_options(), escape: [curly_braces_in_code: true, content: false]]}
     ]
 
@@ -1850,18 +1837,10 @@ defmodule MDExTest do
       end
     end
 
-    test "escapes without sanitizing by default" do
+    @tag :sanitize
+    test "enable all by default" do
       assert MDEx.safe_html(
                ~s|<span>{:example} <code class="lang-ex" data-foo="{:val}">{:ok, 'foo'}</code></span><script>console.log('hello')</script>|
-             ) ==
-               "&lt;span&gt;{:example} &lt;code class=&quot;lang-ex&quot; data-foo=&quot;{:val}&quot;&gt;&lbrace;:ok, &#x27;foo&#x27;&rbrace;&lt;&#x2f;code&gt;&lt;&#x2f;span&gt;&lt;script&gt;console.log(&#x27;hello&#x27;)&lt;&#x2f;script&gt;"
-    end
-
-    @tag :sanitize
-    test "sanitize: [] sanitizes and escapes with the default escape" do
-      assert MDEx.safe_html(
-               ~s|<span>{:example} <code class="lang-ex" data-foo="{:val}">{:ok, 'foo'}</code></span><script>console.log('hello')</script>|,
-               sanitize: []
              ) ==
                "&lt;span&gt;{:example} &lt;code class=&quot;lang-ex&quot;&gt;&lbrace;:ok, &#x27;foo&#x27;&rbrace;&lt;&#x2f;code&gt;&lt;&#x2f;span&gt;"
     end
