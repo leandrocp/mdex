@@ -1,0 +1,136 @@
+<!-- livebook:{"persist_outputs":true} -->
+
+# Makeup syntax highlighting
+
+```elixir
+Mix.install([
+  {:mdex, "~> 0.16"},
+  {:mdex_native, "~> 0.5"},
+  {:makeup, "~> 1.2"},
+  {:makeup_elixir, "~> 1.0"},
+  {:makeup_erlang, "~> 1.0"},
+  {:makeup_syntect, "~> 0.2"},
+  {:kino, "~> 0.16"}
+])
+```
+
+## What Makeup does
+
+[Makeup](https://hex.pm/packages/makeup) highlights code with lexers written in Elixir. MDEx exposes it as a syntax highlighting engine:
+
+<!-- livebook:{"force_markdown":true} -->
+
+```elixir
+syntax_highlight: [engine: :makeup]
+```
+
+It needs no `config :mdex_native, syntax_highlighter:`, and it is the only engine of [mdex_pure](https://hex.pm/packages/mdex_pure).
+
+Lexers come in their own packages, such as [`makeup_elixir`](https://hex.pm/packages/makeup_elixir), [`makeup_erlang`](https://hex.pm/packages/makeup_erlang), [`makeup_eex`](https://hex.pm/packages/makeup_eex) or [`makeup_json`](https://hex.pm/packages/makeup_json). Code in a language without a lexer renders as it does without `syntax_highlight:`.
+
+## Stylesheet
+
+Makeup writes CSS classes and no colors. `Makeup.stylesheet/1` returns the CSS of one of its styles, the name of a function of [`Makeup.Styles.HTML.StyleMap`](https://hexdocs.pm/makeup/Makeup.Styles.HTML.StyleMap.html):
+
+````elixir
+markdown = ~S"""
+```elixir
+Enum.map([1, 2, 3], &(&1 * 2))
+```
+
+```erlang
+lists:map(fun(X) -> X * 2 end, [1, 2, 3]).
+```
+"""
+
+html = MDEx.to_html!(markdown, syntax_highlight: [engine: :makeup])
+
+Kino.HTML.new("<style>#{Makeup.stylesheet(:tango_style)}</style>" <> html)
+````
+
+An application writes it to a file that its pages load:
+
+<!-- livebook:{"force_markdown":true} -->
+
+```elixir
+File.write!("priv/static/assets/makeup.css", Makeup.stylesheet(:tango_style))
+```
+
+## Dark styles
+
+28 of makeup's 32 styles set no text color, so a token that the style does not color takes the text color of the page. For a dark style on a light page, add one rule:
+
+```elixir
+css = Makeup.stylesheet(:one_dark_style) <> ".highlight {color: #abb2bf}"
+
+Kino.HTML.new("<style>#{css}</style>" <> html)
+```
+
+## More languages with makeup_syntect
+
+[`makeup_syntect`](https://hex.pm/packages/makeup_syntect) adds over 200 languages in one package, such as Bash, Python, Rust, TOML and YAML. It needs no MDEx option:
+
+````elixir
+html =
+  MDEx.to_html!(
+    ~S"""
+    ```bash
+    for f in *.md; do echo "$f"; done
+    ```
+
+    ```python
+    print(f"Hello, {name}!")
+    ```
+    """,
+    syntax_highlight: [engine: :makeup]
+  )
+
+Kino.HTML.new("<style>#{Makeup.stylesheet(:tango_style)}</style>" <> html)
+````
+
+* It is a precompiled NIF of the Rust library syntect, also under mdex_pure.
+* It leaves Elixir, Erlang and HTML with EEx to `makeup_elixir`, `makeup_erlang` and `makeup_eex`.
+* When another language has its own lexer package too, such as `makeup_json`, the lexer that registers last highlights it. The config below always uses the dedicated one.
+* A two-line block takes 2 to 4 ms, against less than 0.2 ms for Elixir with `makeup_elixir`.
+
+<!-- livebook:{"force_markdown":true} -->
+
+```elixir
+config :makeup_syntect, excluded_languages: ["elixir", "erlang", "html_eex", "json"]
+```
+
+## Options
+
+`opts:` takes the two options of `Makeup.highlight/2`, and their defaults are makeup's:
+
+* `formatter_options: [css_class: "highlight", highlight_tag: "span"]` sets the class of `<pre>` and the tag around each token.
+* `lexer_options: []` goes to the lexer of every block. Makeup marks matching brackets with `data-group-id` and a random prefix, so two renders of the same code differ. `lexer_options: [group_prefix: "group"]` makes them equal.
+
+Pass the same class to `Makeup.stylesheet/2`:
+
+```elixir
+html =
+  MDEx.to_html!(markdown,
+    syntax_highlight: [
+      engine: :makeup,
+      opts: [formatter_options: [css_class: "makeup"], lexer_options: [group_prefix: "group"]]
+    ]
+  )
+
+Kino.HTML.new("<style>#{Makeup.stylesheet(:monokai_style, "makeup")}</style>" <> html)
+```
+
+## Inline code
+
+Inline code is highlighted when it names a language. `inline_code: false` turns it off.
+
+```elixir
+html =
+  MDEx.to_html!(~S"Call `Enum.sum([1, 2]){:elixir}`.", syntax_highlight: [engine: :makeup])
+
+Kino.HTML.new("<style>#{Makeup.stylesheet(:tango_style)}</style>" <> html)
+```
+
+## Email and RSS
+
+Makeup writes no inline styles, so its HTML has no colors where a stylesheet is not loaded. Use [Lumis](https://mdex.hexdocs.pm/lumis.html) with `formatter: {:html_inline, theme: "onedark"}` there.

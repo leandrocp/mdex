@@ -545,17 +545,42 @@ render: [
 
 ### `syntax_highlight:`
 
-Use Lumis, use Syntect, or disable highlighting.
+Use Lumis, use Syntect, use Makeup, or disable highlighting.
 
 ```elixir
 syntax_highlight: [engine: :lumis, opts: [formatter: {:html_inline, theme: "github_light"}]]
 syntax_highlight: [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]]
+syntax_highlight: [engine: :makeup]
+syntax_highlight: [engine: :makeup, opts: [formatter_options: [css_class: "makeup"], lexer_options: [group_prefix: "group"]]]
 syntax_highlight: nil
 ```
 
 Since v0.9 Lumis needs a `lumis_wasm_*` parser dependency per language. Without one that
 code block renders as plain text. Add `{:lumis_wasm_elixir, "~> 0.26"}` and friends, or a
 bundle such as `{:lumis_wasm_bundle_web, "~> 0.1"}`.
+
+Makeup needs `{:makeup, "~> 1.2"}` and a lexer dependency per language, such as `{:makeup_elixir, "~> 1.0"}`,
+and no `config :mdex_native, syntax_highlighter:`. It is the only engine of `mdex_pure`.
+
+`{:makeup_syntect, "~> 0.2"}` adds over 200 languages to Makeup, such as Bash, Python, Rust, TOML and YAML, with no
+MDEx option.
+
+- It is a precompiled NIF, also under `mdex_pure`.
+- It leaves Elixir, Erlang and HTML with EEx to `makeup_elixir`, `makeup_erlang` and `makeup_eex`.
+- When another language has its own lexer package too, such as `makeup_json`, the lexer that registers last wins. To
+  always use the dedicated one, set `config :makeup_syntect, excluded_languages: ["elixir", "erlang", "html_eex", "json"]`.
+- A two-line block takes 2 to 4 ms, against less than 0.2 ms for Elixir with `makeup_elixir`.
+
+Makeup writes `<pre class="highlight">` with CSS classes and no colors, so serve the CSS of one of its styles:
+
+```elixir
+File.write!("priv/static/assets/makeup.css", Makeup.stylesheet(:tango_style))
+```
+
+- With `css_class: "makeup"`, the CSS is `Makeup.stylesheet(:tango_style, "makeup")`.
+- Most styles set no text color. For a dark style on a light page, add a rule such as `.highlight {color: #abb2bf}`.
+- For email or RSS, use Lumis with `formatter: {:html_inline, theme: "onedark"}`, because makeup writes no inline styles.
+- `data-group-id` has a random prefix on every render. Pass `lexer_options: [group_prefix: "group"]` for equal bytes.
 
 Lumis documentation:
 

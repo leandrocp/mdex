@@ -47,7 +47,7 @@
 - Phoenix HEEx components and expressions
 - Native Elixir [Stream](https://hexdocs.pm/mdex/streaming.html) for Markdown chunks
 - [Emoji](https://www.webfx.com/tools/emoji-cheat-sheet) shortcodes
-- Built-in Syntax Highlighting with [Lumis](https://mdex.hexdocs.pm/lumis.html) or [Syntect](https://mdex.hexdocs.pm/syntect.html)
+- Built-in Syntax Highlighting with [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) or [Makeup](https://mdex.hexdocs.pm/makeup.html)
 - [Code Block Decorators](https://hexdocs.pm/mdex/code_block_decorators-2.html)
 - HTML sanitization
 - [~MD Sigil](https://hexdocs.pm/mdex/MDEx.Sigil.html) for Markdown, HTML, HEEx, JSON, XML, and Quill Delta
@@ -98,7 +98,7 @@ iex> MDEx.to_html!("# Hello :smile:", extension: [shortcodes: true])
 
 #### Syntax Highlighting
 
-Syntax highlight code blocks using either [Lumis](https://mdex.hexdocs.pm/lumis.html) or [Syntect](https://mdex.hexdocs.pm/syntect.html),
+Syntax highlight code blocks using [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) or [Makeup](https://mdex.hexdocs.pm/makeup.html),
 for example to use Lumis:
 
 ```elixir
@@ -119,6 +119,14 @@ for the full catalog and the available bundles.
 ```elixir
 config :mdex_native, syntax_highlighter: :lumis
 ```
+
+Makeup needs no configuration and works with every parser. Add `{:makeup, "~> 1.2"}` and a lexer
+package per language, such as `{:makeup_elixir, "~> 1.0"}`, and pass `syntax_highlight: [engine: :makeup]`.
+It writes CSS classes, so add the CSS of one of its styles to the page, such as `Makeup.stylesheet(:tango_style)`.
+
+[makeup_syntect](https://hex.pm/packages/makeup_syntect), `{:makeup_syntect, "~> 0.2"}`, adds over 200 languages
+to Makeup, such as Bash, Python and Rust. It is a precompiled NIF, leaves Elixir, Erlang and HTML with EEx to their
+own lexers, and takes 2 to 4 ms for a two-line block. See the [Makeup guide](https://mdex.hexdocs.pm/makeup.html#more-languages-with-makeup_syntect).
 
 #### GitHub Flavored Markdown (GFM)
 

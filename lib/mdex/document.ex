@@ -708,23 +708,23 @@ defmodule MDEx.Document do
 
   @syntax_highlight_options_schema [
     engine: [
-      type: {:in, [:lumis, :syntect]},
-      type_spec: quote(do: :lumis | :syntect),
+      type: {:in, [:lumis, :syntect, :makeup]},
+      type_spec: quote(do: :lumis | :syntect | :makeup),
       default: :lumis,
       doc:
-        "Syntax highlighting engine. Supported engines are `:lumis` and `:syntect`. See the [Lumis](https://mdex.hexdocs.pm/lumis.html) and [Syntect](https://mdex.hexdocs.pm/syntect.html) guides."
+        "Syntax highlighting engine. Supported engines are `:lumis`, `:syntect` and `:makeup`. See the [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) and [Makeup](https://mdex.hexdocs.pm/makeup.html) guides."
     ],
     opts: [
       type: :keyword_list,
-      type_spec: quote(do: lumis_options() | syntect_options()),
+      type_spec: quote(do: lumis_options() | syntect_options() | makeup_options()),
       default: [formatter: @default_lumis_formatter],
       doc:
-        "Engine-specific syntax highlighting options. For `:lumis`, see [`Lumis.options()`](https://hexdocs.pm/lumis/Lumis.html#t:options/0) and the [Lumis guide](https://mdex.hexdocs.pm/lumis.html). For `:syntect`, see `t:syntect_options/0` and the [Syntect guide](https://mdex.hexdocs.pm/syntect.html)."
+        "Engine-specific syntax highlighting options. For `:lumis`, see [`Lumis.options()`](https://hexdocs.pm/lumis/Lumis.html#t:options/0) and the [Lumis guide](https://mdex.hexdocs.pm/lumis.html). For `:syntect`, see `t:syntect_options/0` and the [Syntect guide](https://mdex.hexdocs.pm/syntect.html). For `:makeup`, see `t:makeup_options/0` and the [Makeup guide](https://mdex.hexdocs.pm/makeup.html)."
     ],
     inline_code: [
       type: :boolean,
       doc:
-        "Defaults to `true`. Also highlight inline code that names its language, as in `` `IO.puts(1){:elixir}` `` or `` `IO.puts(1)`{.language-elixir} ``. Lumis only. See the [Lumis guide](https://mdex.hexdocs.pm/lumis.html#inline-code)."
+        "Defaults to `true`. Also highlight inline code that names its language, as in `` `IO.puts(1){:elixir}` `` or `` `IO.puts(1)`{.language-elixir} ``. See the [Lumis guide](https://mdex.hexdocs.pm/lumis.html#inline-code)."
     ],
     formatter: [
       type: :any,
@@ -2248,10 +2248,10 @@ defmodule MDEx.Document do
   @type render_options() :: [unquote(NimbleOptions.option_typespec(@render_options_schema))]
 
   @typedoc """
-  Syntax highlight code blocks using [Lumis](https://mdex.hexdocs.pm/lumis.html) or [Syntect](https://mdex.hexdocs.pm/syntect.html).
+  Syntax highlight code blocks using [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) or [Makeup](https://mdex.hexdocs.pm/makeup.html).
 
-  - `:engine` - syntax highlighting engine, either `:lumis` or `:syntect`
-  - `:opts` - engine-specific options, either [`Lumis.options()`](https://hexdocs.pm/lumis/Lumis.html#t:options/0) or `t:syntect_options/0`
+  - `:engine` - syntax highlighting engine, one of `:lumis`, `:syntect` or `:makeup`
+  - `:opts` - engine-specific options, one of [`Lumis.options()`](https://hexdocs.pm/lumis/Lumis.html#t:options/0), `t:syntect_options/0` or `t:makeup_options/0`
 
   ## Examples
 
@@ -2273,10 +2273,19 @@ defmodule MDEx.Document do
       ...> \"\"\", syntax_highlight: [engine: :syntect, opts: [theme: "Catppuccin Macchiato"]])
       #=> <pre class="syntax-highlighting"><code class="language-elixir"><span class="source elixir">...</span></code></pre>
 
+  **Makeup**
+
+      MDEx.to_html!(\"\"\"
+      ...> ```elixir
+      ...> {:mdex, "~> 0.1"}
+      ...> ```
+      ...> \"\"\", syntax_highlight: [engine: :makeup])
+      #=> <pre class="highlight"><code class="language-elixir"><span class="p" data-group-id="3671578626-1">{</span><span class="ss">:mdex</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;~&gt; 0.1&quot;</span>...</code></pre>
+
   """
   @type syntax_highlight_options() :: [
-          engine: :lumis | :syntect,
-          opts: lumis_options() | syntect_options()
+          engine: :lumis | :syntect | :makeup,
+          opts: lumis_options() | syntect_options() | makeup_options()
         ]
 
   @typedoc """
@@ -2292,6 +2301,21 @@ defmodule MDEx.Document do
   - `:theme` - theme name from [two-face](https://crates.io/crates/two-face) crate.
   """
   @type syntect_options() :: [theme: String.t()]
+
+  @typedoc """
+  Makeup syntax highlighting options, the ones of `Makeup.highlight/2` with makeup's defaults.
+
+  - `:formatter_options` - `:css_class` is the class of `<pre>`, or of `<code>` for inline code, `"highlight"` by default.
+    `:highlight_tag` is the tag around each token, `"span"` by default.
+  - `:lexer_options` - the options of the lexer. `[group_prefix: "group"]` replaces the random prefix of `data-group-id`,
+    so two renders of the same code are equal.
+
+  Makeup writes CSS classes and no colors. Add the CSS of one of its styles to the page, such as `Makeup.stylesheet(:tango_style)`.
+  """
+  @type makeup_options() :: [
+          formatter_options: [css_class: String.t(), highlight_tag: String.t()],
+          lexer_options: keyword()
+        ]
 
   @typedoc """
   List of [ammonia options](https://docs.rs/ammonia/latest/ammonia/struct.Builder.html).
@@ -2431,11 +2455,11 @@ defmodule MDEx.Document do
     if formatter, do: Keyword.put(opts, :formatter, legacy_lumis_formatter(formatter)), else: opts
   end
 
-  defp syntax_highlight_engine_options(:syntect, opts, nil, raw_options) do
+  defp syntax_highlight_engine_options(_engine, opts, nil, raw_options) do
     if Keyword.has_key?(raw_options, :opts), do: opts, else: []
   end
 
-  defp syntax_highlight_engine_options(:syntect, _opts, _formatter, _raw_options) do
+  defp syntax_highlight_engine_options(_engine, _opts, _formatter, _raw_options) do
     raise ArgumentError, "legacy :formatter syntax is only supported with syntax_highlight engine :lumis"
   end
 

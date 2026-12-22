@@ -4,11 +4,11 @@
 
 ## Pick an engine
 
-MDEx can highlight fenced code blocks with [Lumis](https://mdex.hexdocs.pm/lumis.html) or [Syntect](https://mdex.hexdocs.pm/syntect.html).
+MDEx can highlight fenced code blocks with [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) or [Makeup](https://mdex.hexdocs.pm/makeup.html).
 
-You must opt in to the syntax highlighter you want before `:mdex_native` is compiled.
+You must opt in to Lumis or Syntect before `:mdex_native` is compiled. Makeup needs no configuration, and is the only engine of `:mdex_pure`.
 
-If no highlighter is configured, fenced code blocks render normally without syntax highlighting and a language class which is useful to apply syntax highlighting after the document generation, for example to highlight using Makeup or Shiki.
+If no highlighter is configured, fenced code blocks render normally without syntax highlighting and a language class which is useful to apply syntax highlighting after the document generation, for example to highlight using Shiki.
 
 ## Lumis
 
@@ -49,6 +49,17 @@ import Config
 config :mdex_native, syntax_highlighter: :syntect
 ```
 
+## Makeup
+
+To use `engine: :makeup`, add makeup and a lexer for every language you highlight to your deps:
+
+<!-- livebook:{"force_markdown":true} -->
+
+```elixir
+{:makeup, "~> 1.2"},
+{:makeup_elixir, "~> 1.0"}
+```
+
 ## Passing options
 
 Syntax highlighting is configured through regular MDEx options:
@@ -83,5 +94,7 @@ config :tableau, :config,
 See the [Lumis syntax highlighting](https://mdex.hexdocs.pm/lumis.html) guide for formatters, linked CSS, line highlights, light/dark themes, and code fence decorators.
 
 See the [Syntect syntax highlighting](https://mdex.hexdocs.pm/syntect.html) to enable it and examples.
+
+See the [Makeup syntax highlighting](https://mdex.hexdocs.pm/makeup.html) guide for its options and the CSS it needs.
 
 Note that Code fence decorators such as `highlight_lines` and per-block `theme` are exclusive Lumis options. See `examples/code_block_decorators.livemd` for those.
