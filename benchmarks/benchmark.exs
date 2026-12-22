@@ -50,7 +50,7 @@ defmodule Bench.Spec do
         apps: [:mdex, :mdex_core, :mdex_pure],
         url: "https://hex.pm/packages/mdex",
         implementation: "Elixir on top of mdex_pure",
-        deps: [{:mdex, path: @repo_root}, {:mdex_pure, github: "leandrocp/mdex_pure"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_pure, "~> 0.1"}],
         config: [mdex: [parser: MDExPure]]
       },
       %{
@@ -67,7 +67,7 @@ defmodule Bench.Spec do
         apps: [:mdex_pure, :mdex_core],
         url: "https://github.com/leandrocp/mdex_pure",
         implementation: "Elixir (port of comrak)",
-        deps: [{:mdex, path: @repo_root}, {:mdex_pure, github: "leandrocp/mdex_pure"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_pure, "~> 0.1"}],
         config: [mdex: [parser: MDExPure]]
       },
       %{name: "cmark", apps: [:cmark], url: "https://hex.pm/packages/cmark", implementation: "C NIF (cmark)", deps: [{:cmark, "~> 0.10"}]},
