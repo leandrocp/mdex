@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.15.4](https://github.com/leandrocp/mdex/compare/v0.15.3...v0.15.4) (2026-12-22)
+
+### Bug Fixes
+
+- Require mdex_native 0.4.1 in [\#603](https://github.com/leandrocp/mdex/pull/603)
+
 ## [0.15.3](https://github.com/leandrocp/mdex/compare/v0.15.2...v0.15.3) (2026-12-19)
 
 ### Breaking Changes
