@@ -2,6 +2,8 @@
 
 ## [0.16.0](https://github.com/leandrocp/mdex/compare/v0.15.4...v0.16.0) (2026-12-24)
 
+This version introduces [mdex_pure](https://github.com/leandrocp/mdex_pure), a Markdown parser written entirely in Elixir. You must now choose a parser and add it to your dependencies: [mdex_native](https://github.com/leandrocp/mdex_native), the Rust parser used until now, or mdex_pure.
+
 ### Breaking Changes
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
