@@ -24,7 +24,13 @@ config :mdex_native, use_legacy_artifacts: true
 
 ### Compile manually
 
-Install [Rust](https://www.rust-lang.org/tools/install) and a C compiler, such as `build-essential` on Ubuntu, then run:
+Install [Rust](https://www.rust-lang.org/tools/install) and a C compiler, such as `build-essential` on Ubuntu, and add `:rustler` to your deps:
+
+```elixir
+{:rustler, ">= 0.0.0", optional: true}
+```
+
+Then run:
 
 ```sh
 export MDEX_NATIVE_BUILD=1
