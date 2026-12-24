@@ -29,7 +29,7 @@
 
 - Fast
 - Compliant with the [CommonMark spec](https://commonmark.org)
-- Two parsers: [mdex_native](https://hex.pm/packages/mdex_native) (Rust) and [mdex_pure](https://hex.pm/packages/mdex_pure) (Elixir)
+- Two parsers: [mdex_native](https://hex.pm/packages/mdex_native) (Rust NIF) and [mdex_pure](https://hex.pm/packages/mdex_pure) (Elixir)
 - [Plugins](https://hexdocs.pm/mdex/plugins.html)
 - Formats:
   - Markdown (CommonMark)
