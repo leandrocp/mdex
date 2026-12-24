@@ -79,7 +79,6 @@ defmodule MDEx.FeaturesFuzzTest do
     end
   end
 
-  @tag :syntax_highlight
   property "syntax highlighting has Markdown and Document input parity" do
     check all(
             code <- code(),

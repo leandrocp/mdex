@@ -517,13 +517,13 @@ defmodule MDEx.ParserTest do
     end
   end
 
-  @tag :syntax_highlight
   test "to_html/2 with a highlighter the parser package was built without returns MDEx.SyntaxHighlightError" do
-    assert {:error, %MDEx.SyntaxHighlightError{message: "Syntect is not enabled." <> _}} =
+    assert {:error, %MDEx.SyntaxHighlightError{message: message}} =
              MDEx.to_html("```elixir\n1\n```", syntax_highlight: [engine: :syntect])
+
+    assert message =~ ~r/syntect/i
   end
 
-  @tag :syntax_highlight
   test "to_html!/2 with a highlighter the parser package was built without raises MDEx.SyntaxHighlightError" do
     assert_raise MDEx.SyntaxHighlightError, fn ->
       MDEx.to_html!("```elixir\n1\n```", syntax_highlight: [engine: :syntect])

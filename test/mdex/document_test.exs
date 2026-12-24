@@ -1876,7 +1876,6 @@ defmodule MDEx.DocumentTest do
     end
 
     @tag :sanitize
-    @tag :syntax_highlight
     test "the default filter keeps the html_multi_themes CSS variables" do
       markdown = ~s|```elixir\n:ok\n```\n<div style="--custom-other:red; position: fixed; color: red">x</div>|
 

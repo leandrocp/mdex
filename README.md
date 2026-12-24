@@ -120,6 +120,8 @@ for the full catalog and the available bundles.
 config :mdex_native, syntax_highlighter: :lumis
 ```
 
+With mdex_pure, add `{:lumis, "~> 0.10"}` to your deps instead of this config.
+
 Makeup needs no configuration and works with every parser. Add `{:makeup, "~> 1.2"}` and a lexer
 package per language, such as `{:makeup_elixir, "~> 1.0"}`, and pass `syntax_highlight: [engine: :makeup]`.
 It writes CSS classes, so add the CSS of one of its styles to the page, such as `Makeup.stylesheet(:tango_style)`.
