@@ -103,7 +103,7 @@ Choose an engine and follow its guide to set it up:
 
 - [Lumis](https://mdex.hexdocs.pm/lumis.html) - Tree-sitter parsers and Neovim themes
 - [Syntect](https://mdex.hexdocs.pm/syntect.html) - Sublime Text grammars, only with mdex_native
-- [Makeup](https://mdex.hexdocs.pm/makeup.html) - lexers written in Elixir
+- [Makeup](https://mdex.hexdocs.pm/makeup.html) - lexers written in Elixir, or Syntect grammars with [makeup_syntect](https://hex.pm/packages/makeup_syntect)
 
 ```elixir
 MDEx.to_html!(markdown, syntax_highlight: [engine: :lumis]) # or :syntect or :makeup
