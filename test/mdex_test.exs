@@ -49,7 +49,6 @@ defmodule MDExTest do
   end
 
   describe "option handling" do
-    @tag :syntax_highlight
     test "inline syntax highlighting" do
       assert_output(
         ~S"""
@@ -64,7 +63,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "linked syntax highlighting" do
       assert_output(
         ~S"""
@@ -109,7 +107,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "custom syntax highlight theme" do
       assert_output(
         ~S"""
@@ -336,7 +333,6 @@ defmodule MDExTest do
                MDEx.to_heex!({:html, ~s[<.link href="https://elixir-lang.org">hello</.link>]}) |> MDEx.to_html!()
     end
 
-    @tag :syntax_highlight
     test "mixed content" do
       import Phoenix.Component
 
@@ -438,7 +434,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "with invalid lang" do
       assert_output(
         ~S"""
@@ -453,7 +448,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "without lang" do
       assert_output(
         ~S"""
@@ -470,7 +464,6 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_inline" do
-    @tag :syntax_highlight
     test "default options" do
       assert_output(
         ~S"""
@@ -485,7 +478,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "built-in theme" do
       assert_output(
         ~S"""
@@ -500,7 +492,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -515,7 +506,6 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis my-code-block")
     end
 
-    @tag :syntax_highlight
     test "with engine and opts" do
       {:ok, html} =
         MDEx.to_html(
@@ -533,7 +523,6 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis code-block-example")
     end
 
-    @tag :syntax_highlight
     test "with italic" do
       {:ok, html} =
         MDEx.to_html(
@@ -550,7 +539,6 @@ defmodule MDExTest do
       assert html =~ ~s(font-style: italic)
     end
 
-    @tag :syntax_highlight
     test "with include_highlights" do
       {:ok, html} =
         MDEx.to_html(
@@ -565,7 +553,6 @@ defmodule MDExTest do
       assert html =~ ~s(data-highlight=)
     end
 
-    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -588,7 +575,6 @@ defmodule MDExTest do
       refute html =~ ~s(style="display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #484f58;" data-line="3")
     end
 
-    @tag :syntax_highlight
     test "with highlight_lines custom style" do
       {:ok, html} =
         MDEx.to_html(
@@ -612,7 +598,6 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_linked" do
-    @tag :syntax_highlight
     test "default options" do
       assert_output(
         ~S"""
@@ -627,7 +612,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -642,7 +626,6 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis linked-code")
     end
 
-    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -663,7 +646,6 @@ defmodule MDExTest do
       refute html =~ ~s(class="l-line hl-line" data-line="3")
     end
 
-    @tag :syntax_highlight
     test "with highlight_lines range" do
       {:ok, html} =
         MDEx.to_html(
@@ -686,7 +668,6 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - html_multi_themes" do
-    @tag :syntax_highlight
     test "with themes" do
       {:ok, html} =
         MDEx.to_html(
@@ -702,7 +683,6 @@ defmodule MDExTest do
       assert html =~ ~s(--lumis-dark:#e6edf3)
     end
 
-    @tag :syntax_highlight
     test "preserves generated pre attributes" do
       {:ok, html} =
         MDEx.to_html(
@@ -720,7 +700,6 @@ defmodule MDExTest do
                ~r'<pre class="lumis lumis-themes (?:catppuccin_latte catppuccin_mocha|catppuccin_mocha catppuccin_latte)" style="color: light-dark\(#4c4f69, #cdd6f4\); background-color: light-dark\(#eff1f5, #1e1e2e\);">'
     end
 
-    @tag :syntax_highlight
     test "with default_theme" do
       {:ok, html} =
         MDEx.to_html(
@@ -738,7 +717,6 @@ defmodule MDExTest do
       assert html =~ ~s(color:#)
     end
 
-    @tag :syntax_highlight
     test "with css_variable_prefix" do
       {:ok, html} =
         MDEx.to_html(
@@ -756,7 +734,6 @@ defmodule MDExTest do
       assert html =~ ~s(--my-prefix-dark:)
     end
 
-    @tag :syntax_highlight
     test "with pre_class" do
       {:ok, html} =
         MDEx.to_html(
@@ -773,7 +750,6 @@ defmodule MDExTest do
       assert html =~ ~s(<pre class="lumis lumis-themes multi-theme-code)
     end
 
-    @tag :syntax_highlight
     test "with italic" do
       {:ok, html} =
         MDEx.to_html(
@@ -791,7 +767,6 @@ defmodule MDExTest do
       assert html =~ ~s(font-style:)
     end
 
-    @tag :syntax_highlight
     test "with include_highlights" do
       {:ok, html} =
         MDEx.to_html(
@@ -808,7 +783,6 @@ defmodule MDExTest do
       assert html =~ ~s(data-highlight=)
     end
 
-    @tag :syntax_highlight
     test "with highlight_lines" do
       {:ok, html} =
         MDEx.to_html(
@@ -836,7 +810,6 @@ defmodule MDExTest do
   end
 
   describe "syntax highlighting - inline code" do
-    @tag :syntax_highlight
     test "highlights a {:lang} suffix and removes it" do
       assert_output(
         ~S"""
@@ -849,7 +822,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "reads the language from attributes and keeps them" do
       assert_output(
         ~S"""
@@ -863,7 +835,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "puts every theme on the code with html_multi_themes" do
       {:ok, html} =
         MDEx.to_html("`:ok{:elixir}`",
@@ -876,7 +847,6 @@ defmodule MDExTest do
       refute html =~ "<pre"
     end
 
-    @tag :syntax_highlight
     test "renders an unknown language as plain text without the suffix" do
       assert_output(
         "`<x>{:notalang}`",
@@ -885,7 +855,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "leaves unmarked, nohighlight, and disabled inline code alone" do
       assert_output(
         "`:ok` `{:ok}` `:ok{:elixir}`{.nohighlight}",
@@ -1220,7 +1189,6 @@ defmodule MDExTest do
 
     # https://github.com/leandrocp/mdex/issues/416
     @tag :sanitize
-    @tag :syntax_highlight
     test "partial sanitize options apply on top of the defaults" do
       input = ~s"""
       [link](https://elixir-lang.org) *em*
@@ -1243,7 +1211,6 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
-    @tag :syntax_highlight
     test "empty sanitize options give the defaults" do
       input = ~s"""
       [link](https://elixir-lang.org) *em*
@@ -1262,7 +1229,6 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
-    @tag :syntax_highlight
     test "default sanitize options keep highlighted line layout" do
       input = ~S"""
       ```elixir highlight_lines="1"
@@ -1285,7 +1251,6 @@ defmodule MDExTest do
     end
 
     @tag :sanitize
-    @tag :syntax_highlight
     test "sanitize filter_style_properties: nil gives the unsanitized highlighted line layout" do
       input = ~S"""
       ```elixir highlight_lines="1"
@@ -1405,15 +1370,13 @@ defmodule MDExTest do
       assert MDEx.to_xml("# Hi", document: document) == MDEx.to_xml(document)
     end
 
-    @tag :syntax_highlight
     test "to_html/2 returns a ValidationError for Lumis opts the parser does not know" do
       assert {:error, %NimbleOptions.ValidationError{key: :syntax_highlight} = error} =
                MDEx.to_html("```elixir\na\n```", syntax_highlight: [engine: :lumis, opts: [nope: 1]])
 
-      assert Exception.message(error) =~ "unknown option :nope"
+      assert Exception.message(error) =~ ":nope"
     end
 
-    @tag :syntax_highlight
     test "to_html!/2 raises the error to_html/2 returns for Lumis opts the parser does not know" do
       assert {:error, error} = MDEx.to_html("```elixir\na\n```", syntax_highlight: [engine: :lumis, opts: [nope: 1]])
 
@@ -1964,7 +1927,6 @@ defmodule MDExTest do
   end
 
   describe "html_inline: code block decorators" do
-    @tag :syntax_highlight
     test "pre_class" do
       assert_output(
         ~S"""
@@ -1980,7 +1942,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "theme" do
       assert_output(
         ~S"""
@@ -1996,7 +1957,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "include_highlights" do
       assert_output(
         ~S"""
@@ -2014,7 +1974,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines single line" do
       assert_output(
         ~S"""
@@ -2034,7 +1993,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines range" do
       assert_output(
         ~S"""
@@ -2058,7 +2016,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines_style custom" do
       assert_output(
         ~S"""
@@ -2078,7 +2035,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines_style theme" do
       assert_output(
         ~S"""
@@ -2094,7 +2050,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines_class" do
       assert_output(
         ~S"""
@@ -2114,7 +2069,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "all combined" do
       assert_output(
         ~S"""
@@ -2138,7 +2092,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "an unmatched quote does not drop the other decorators" do
       assert_output(
         ~S"""
@@ -2154,7 +2107,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "include_highlights=false turns off the formatter option" do
       assert_output(
         ~S"""
@@ -2172,7 +2124,6 @@ defmodule MDExTest do
   end
 
   describe "html_linked: code block decorators" do
-    @tag :syntax_highlight
     test "pre_class" do
       assert_output(
         ~S"""
@@ -2189,7 +2140,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines single line" do
       assert_output(
         ~S"""
@@ -2210,7 +2160,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines range" do
       assert_output(
         ~S"""
@@ -2235,7 +2184,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "highlight_lines_class" do
       assert_output(
         ~S"""
@@ -2256,7 +2204,6 @@ defmodule MDExTest do
       )
     end
 
-    @tag :syntax_highlight
     test "all combined" do
       assert_output(
         ~S"""
@@ -3145,13 +3092,11 @@ defmodule MDExTest do
       assert MDEx.to_html(document, sanitize: [add_tags: ["video"]]) == {:ok, "<p><video></video></p>"}
     end
 
-    @tag :syntax_highlight
     test "to_html/1 with a document parsed with a syntax_highlight map renders" do
       document = MDEx.parse_document!("x", MDEx.Options.validate!(syntax_highlight: %{engine: :lumis}))
       assert MDEx.to_html(document) == {:ok, "<p>x</p>"}
     end
 
-    @tag :syntax_highlight
     test "to_html/1 with a document parsed with a syntax_highlight opts map renders with its theme" do
       options = MDEx.Options.validate!(syntax_highlight: [engine: :lumis, opts: %{formatter: {:html_inline, theme: "github_light"}}])
       assert {:ok, html} = MDEx.to_html(MDEx.parse_document!("```elixir\n:a\n```", options))

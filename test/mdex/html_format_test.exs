@@ -189,7 +189,6 @@ defmodule MDEx.HTMLFormatTest do
     )
   end
 
-  @tag :syntax_highlight
   test "linked code block" do
     assert_linked_format(
       """
@@ -203,7 +202,6 @@ defmodule MDEx.HTMLFormatTest do
     )
   end
 
-  @tag :syntax_highlight
   test "linked plaintext block" do
     assert_linked_format(
       """
@@ -219,7 +217,6 @@ defmodule MDEx.HTMLFormatTest do
     )
   end
 
-  @tag :syntax_highlight
   test "a Lumis header wraps each code block but not inline code" do
     header = %{open_tag: ~s(<div class="snippet"><button>Copy</button>), close_tag: "</div>"}
 

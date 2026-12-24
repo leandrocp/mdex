@@ -196,6 +196,7 @@ defmodule MDEx.MixProject do
       {:nimble_parsec, "~> 1.0"},
       {:jason, "~> 1.0"},
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
+      {:lumis, "~> 0.10", only: :test},
       {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
       {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
       {:makeup, "~> 1.2", only: [:dev, :test, :docs]},
