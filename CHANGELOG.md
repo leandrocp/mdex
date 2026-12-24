@@ -6,7 +6,7 @@
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
 - Call the parser through `MDEx.Parser` in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`.
-- Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, rescue `NimbleOptions.ValidationError` instead of `ArgumentError`, and leave `escape:` out of `MDEx.safe_html/2` for the defaults.
+- Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, and rescue `NimbleOptions.ValidationError` instead of `ArgumentError`.
 - `sanitize: nil` turns off the `MDEx.safe_html/2` sanitizer in [\#602](https://github.com/leandrocp/mdex/pull/602). To migrate, leave `sanitize:` out for the defaults.
 
 ### Features
