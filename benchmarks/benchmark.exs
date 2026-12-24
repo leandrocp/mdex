@@ -42,7 +42,7 @@ defmodule Bench.Spec do
         apps: [:mdex, :mdex_core, :mdex_native],
         url: "https://hex.pm/packages/mdex",
         implementation: "Elixir on top of mdex_native (Rust NIF)",
-        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, "~> 0.5"}],
         config: [mdex: [parser: MDExNative]]
       },
       %{
@@ -59,7 +59,7 @@ defmodule Bench.Spec do
         url: "https://hex.pm/packages/mdex_native",
         implementation: "Rust NIF (comrak)",
         # MDEx is installed to pass its exact options to the NIF.
-        deps: [{:mdex, path: @repo_root}, {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}],
+        deps: [{:mdex, path: @repo_root}, {:mdex_native, "~> 0.5"}],
         config: [mdex: [parser: MDExNative]]
       },
       %{
@@ -209,7 +209,7 @@ defmodule Bench.Orchestrator do
       {output, status} =
         System.cmd("elixir", [__ENV__.file, "--library", library.name, out],
           stderr_to_stdout: true,
-          env: [{"BENCH_TIMEOUT", to_string(timeout)}, {"MDEX_NATIVE_BUILD", "1"}, {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "1"}]
+          env: [{"BENCH_TIMEOUT", to_string(timeout)}, {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "1"}]
         )
 
       case File.read(out) do
