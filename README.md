@@ -29,6 +29,7 @@
 
 - Fast
 - Compliant with the [CommonMark spec](https://commonmark.org)
+- Two parsers: [mdex_native](https://hex.pm/packages/mdex_native) (Rust) and [mdex_pure](https://hex.pm/packages/mdex_pure) (Elixir)
 - [Plugins](https://hexdocs.pm/mdex/plugins.html)
 - Formats:
   - Markdown (CommonMark)
@@ -98,37 +99,15 @@ iex> MDEx.to_html!("# Hello :smile:", extension: [shortcodes: true])
 
 #### Syntax Highlighting
 
-Syntax highlight code blocks using [Lumis](https://mdex.hexdocs.pm/lumis.html), [Syntect](https://mdex.hexdocs.pm/syntect.html) or [Makeup](https://mdex.hexdocs.pm/makeup.html),
-for example to use Lumis:
+Choose an engine and follow its guide to set it up:
+
+- [Lumis](https://mdex.hexdocs.pm/lumis.html) - Tree-sitter parsers and Neovim themes
+- [Syntect](https://mdex.hexdocs.pm/syntect.html) - Sublime Text grammars, only with mdex_native
+- [Makeup](https://mdex.hexdocs.pm/makeup.html) - lexers written in Elixir
 
 ```elixir
-def deps do
-  [
-    {:mdex, "~> 0.16"},
-    {:mdex_native, "~> 0.5"},
-    # one package per language you highlight, or a `lumis_wasm_bundle_*` package
-    {:lumis_wasm_elixir, "~> 0.26"}
-  ]
-end
+MDEx.to_html!(markdown, syntax_highlight: [engine: :lumis]) # or :syntect or :makeup
 ```
-
-Lumis no longer downloads parsers at runtime, so a language is only highlighted when its
-package is a dependency. See the [Lumis languages reference](https://docs.lumis.sh/reference/languages)
-for the full catalog and the available bundles.
-
-```elixir
-config :mdex_native, syntax_highlighter: :lumis
-```
-
-With mdex_pure, add `{:lumis, "~> 0.10"}` to your deps instead of this config.
-
-Makeup needs no configuration and works with every parser. Add `{:makeup, "~> 1.2"}` and a lexer
-package per language, such as `{:makeup_elixir, "~> 1.0"}`, and pass `syntax_highlight: [engine: :makeup]`.
-It writes CSS classes, so add the CSS of one of its styles to the page, such as `Makeup.stylesheet(:tango_style)`.
-
-[makeup_syntect](https://hex.pm/packages/makeup_syntect), `{:makeup_syntect, "~> 0.2"}`, adds over 200 languages
-to Makeup, such as Bash, Python and Rust. It is a precompiled NIF, leaves Elixir, Erlang and HTML with EEx to their
-own lexers, and takes 2 to 4 ms for a two-line block. See the [Makeup guide](https://mdex.hexdocs.pm/makeup.html#more-languages-with-makeup_syntect).
 
 #### GitHub Flavored Markdown (GFM)
 
