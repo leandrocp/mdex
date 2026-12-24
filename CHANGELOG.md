@@ -2,7 +2,21 @@
 
 ## [0.16.0](https://github.com/leandrocp/mdex/compare/v0.15.4...v0.16.0) (2026-12-24)
 
-This version introduces [mdex_pure](https://github.com/leandrocp/mdex_pure), a Markdown parser written entirely in Elixir. You can now choose between it and [mdex_native](https://github.com/leandrocp/mdex_native), which is written in Rust. Just add the one you want to your `mix.exs`.
+This version introduces [mdex_pure](https://github.com/leandrocp/mdex_pure), a Markdown parser written entirely in Elixir, but still experimental.
+
+You must choose between [mdex_native](https://github.com/leandrocp/mdex_native), the current stable parser implemented as a NIF, and [mdex_pure](https://github.com/leandrocp/mdex_pure):
+
+```elixir
+{:mdex, "~> 0.16"},
+{:mdex_native, "~> 0.5"}
+```
+
+or
+
+```elixir
+{:mdex, "~> 0.16"},
+{:mdex_pure, "~> 0.1"}
+```
 
 ### Breaking Changes
 
