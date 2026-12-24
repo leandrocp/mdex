@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.16.0](https://github.com/leandrocp/mdex/compare/v0.15.4...v0.16.0) (2026-12-24)
+
 ### Breaking Changes
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
@@ -36,6 +38,140 @@
 - Say that an MDEx.Options struct replaces a document's options in [\#594](https://github.com/leandrocp/mdex/pull/594)
 - Say which sanitizer each parser runs in [\#608](https://github.com/leandrocp/mdex/pull/608)
 - Mark mdex_pure syntax highlighting in the README comparison in [\#610](https://github.com/leandrocp/mdex/pull/610)
+
+### Features
+
+- Call the parser through MDEx.Parser
+- Call the parser through MDEx.Parser in [\#576](https://github.com/leandrocp/mdex/pull/576)
+- Recompile ~MD modules when the parser changes
+- Recompile ~MD modules when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
+- Return bad options and sources as errors
+- Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577)
+- Render the document map a parser returns
+- To_html/2 and the other renderers accept MDEx.Root maps in [\#578](https://github.com/leandrocp/mdex/pull/578)
+- Parse_document, to_html, to_xml and to_markdown accept MDEx.Options
+- MDEx accepts an MDEx.Options struct in [\#591](https://github.com/leandrocp/mdex/pull/591)
+- Add the :makeup syntax highlight engine in [\#600](https://github.com/leandrocp/mdex/pull/600)
+
+### Bug Fixes
+
+- Keep the input in InvalidInputError :found for :invalid_type
+- Print documents on their first inspect in [\#564](https://github.com/leandrocp/mdex/pull/564)
+- Accept a sanitize update that is valid with the stored options
+- Keep main's handling of unknown safe_html/2 options
+- Keep the root position in sourcepos
+- Keep the root position in sourcepos in [\#580](https://github.com/leandrocp/mdex/pull/580)
+- DecodeError from to_json and to_slack
+- DecodeError from to_json and to_slack in [\#581](https://github.com/leandrocp/mdex/pull/581)
+- Run plugin steps once in each renderer
+- Run plugin steps once in each renderer in [\#582](https://github.com/leandrocp/mdex/pull/582)
+- Invalid UTF-8 in anchorize, dangerous_url?
+- Invalid UTF-8 in anchorize, dangerous_url? in [\#583](https://github.com/leandrocp/mdex/pull/583)
+- Raise plugin halt errors in MDEx.stream/2
+- Raise plugin halt errors in MDEx.stream/2 in [\#584](https://github.com/leandrocp/mdex/pull/584)
+- Keep struct options in parsed documents
+- Write struct sanitize and syntax_highlight as keyword lists
+- Keep struct options in parsed documents in [\#595](https://github.com/leandrocp/mdex/pull/595)
+- Safe_html/2 sanitizes only when given sanitize:
+- Keep the safe_html/2 default and read sanitize: nil as off
+- Read safe_html/2 sanitize: nil as off in [\#602](https://github.com/leandrocp/mdex/pull/602)
+
+### Code Refactoring
+
+- Take nodes and exceptions from mdex_core
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534)
+- Use MDEx.Fragment for lone nodes
+- Use MDEx.Fragment for lone nodes in [\#579](https://github.com/leandrocp/mdex/pull/579)
+- Bind the codefence document inside the with body
+
+### Documentation
+
+- One short changelog line for #560, #534
+- Deprecate functions only with @deprecated
+- One behaviour per test
+- Release pull requests end with the release diff
+- Release pull requests end with the release diff in [\#570](https://github.com/leandrocp/mdex/pull/570)
+- Changelog line for #576
+- Changelog line for #589
+- Changelog line for #577
+- Changelog line for #578
+- Changelog line for #579
+- Changelog line for #580
+- Changelog line for #581
+- Changelog line for #582
+- Changelog line for #583
+- Changelog line for #584
+- Install a parser next to mdex
+- Changelog line for #587
+- Shorter installation and compilation guides
+- {:mdex_pure, "~\> 0.1"} in the install examples
+- Link mdex_native and mdex_pure in the README installation
+- Install a parser next to mdex in [\#587](https://github.com/leandrocp/mdex/pull/587)
+- Glibc 2.28 and installing a parser with Igniter
+- Changelog line for #592
+- Glibc 2.28 and Igniter with a parser in [\#592](https://github.com/leandrocp/mdex/pull/592)
+- Changelog line for #591
+- Shorter MDEx.Options paragraph in to_html/2
+- Changelog line for #595
+- Struct options replace a document's options
+- Struct options are not used to render a document's own options
+- Struct options replace document options in [\#594](https://github.com/leandrocp/mdex/pull/594)
+- **Breaking:** Changelog for 0.16.0
+- Changelog for 0.16.0 in [\#596](https://github.com/leandrocp/mdex/pull/596)
+- Add mdex_pure to the README comparison
+- Note what mdex_pure doesn't support in the comparison
+- Add mdex_pure to the README comparison in [\#597](https://github.com/leandrocp/mdex/pull/597)
+- Show only the small Markdown to HTML benchmark
+- Drop the README columns sentence from the benchmark
+- Show only the small HTML benchmark in [\#598](https://github.com/leandrocp/mdex/pull/598)
+- Drop the changelog line for the Hex switch
+- Changelog line for #602
+- Say which sanitizer each parser runs
+- Changelog line for #608
+- Say how each function reports an unsupported rewrite
+- Name the first mdex_pure release that sanitizes
+- Say which sanitizer each parser runs in [\#608](https://github.com/leandrocp/mdex/pull/608)
+- Mark mdex_pure syntax highlighting in the README comparison in [\#610](https://github.com/leandrocp/mdex/pull/610)
+
+### Dependencies
+
+- Update mdex_native to 0.5.0 in [\#615](https://github.com/leandrocp/mdex/pull/615)
+
+### Other Changes
+
+- Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
+- Merge branch 'main' into core-nodes
+
+# Conflicts:
+
+# CHANGELOG.md
+
+# mix.exs
+
+- Merge branch 'main' into core-nodes
+
+# Conflicts:
+
+# CHANGELOG.md
+
+- Merge branch 'main' into core-nodes
+
+# Conflicts:
+
+# AGENTS.md
+
+- Hand-built documents can return DecodeError in [\#585](https://github.com/leandrocp/mdex/pull/585)
+- Run the suite on mdex_pure in [\#586](https://github.com/leandrocp/mdex/pull/586)
+- :document warnings and a to_slack map test in [\#593](https://github.com/leandrocp/mdex/pull/593)
+- Merge remote-tracking branch 'origin/mdex-options-struct' into rb-13-bench
+- Merge remote-tracking branches 'origin/main' and 'origin/mdex-options-struct' into rb-13-bench
+- Merge remote-tracking branch 'origin/main' into rb-13-bench
+- Benchmark MDEx on both parsers in [\#588](https://github.com/leandrocp/mdex/pull/588)
+- Take mdex_core and mdex_pure from Hex in [\#599](https://github.com/leandrocp/mdex/pull/599)
+- Lock mdex_native main and mdex_pure 0.1.1 in [\#606](https://github.com/leandrocp/mdex/pull/606)
+- Run sanitize tests on mdex_pure in [\#607](https://github.com/leandrocp/mdex/pull/607)
+- Lock mdex_core 0.2.1, mdex_pure 0.1.2 and mdex_native main in [\#609](https://github.com/leandrocp/mdex/pull/609)
+- Lock mdex_native 7ba3f1f in [\#614](https://github.com/leandrocp/mdex/pull/614)
 
 ## [0.15.4](https://github.com/leandrocp/mdex/compare/v0.15.3...v0.15.4) (2026-12-22)
 
