@@ -1,39 +1,59 @@
 # Changelog
 
+## [0.16.0](https://github.com/leandrocp/mdex/compare/v0.15.4...v0.16.0) (2026-12-24)
+
+This version introduces [mdex_pure](https://github.com/leandrocp/mdex_pure), a Markdown parser written entirely in Elixir, but still experimental.
+
+You must choose between [mdex_native](https://github.com/leandrocp/mdex_native), the current stable parser implemented as a NIF, and [mdex_pure](https://github.com/leandrocp/mdex_pure):
+
+```elixir
+{:mdex, "~> 0.16"},
+{:mdex_native, "~> 0.5"}
+```
+
+or
+
+```elixir
+{:mdex, "~> 0.16"},
+{:mdex_pure, "~> 0.1"}
+```
+
 ### Breaking Changes
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
-- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError` instead of comparing `:found` with the input.
-- Call the parser through `MDEx.Parser` and take the comrak and sanitize options from mdex_core in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, match on the `MDEx` exceptions instead of the `MDExNative` ones, match on `key` instead of `keys_path`, and follow the error message for sanitize options that ammonia cannot combine.
-- Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, rescue `NimbleOptions.ValidationError` instead of `ArgumentError`, and leave `escape:` out of `MDEx.safe_html/2` for the defaults.
-- `sanitize: nil` turns off the `MDEx.safe_html/2` sanitizer, as in `to_html/2`, in [\#602](https://github.com/leandrocp/mdex/pull/602). To migrate, leave `sanitize:` out for the default sanitize options.
+- Call the parser through `MDEx.Parser` in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`.
+- Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, and rescue `NimbleOptions.ValidationError` instead of `ArgumentError`.
+- `sanitize: nil` turns off the `MDEx.safe_html/2` sanitizer in [\#602](https://github.com/leandrocp/mdex/pull/602). To migrate, leave `sanitize:` out for the defaults.
 
 ### Features
 
-- Highlight code with makeup through `syntax_highlight: [engine: :makeup]`. Add `{:makeup, "~> 1.2"}` and a lexer package per language, such as `{:makeup_elixir, "~> 1.0"}`, and the CSS of `Makeup.stylesheet/2` to the page.
-- Recompile modules that render `~MD` at compile time when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
-- Renderers accept MDEx.Root maps in [\#578](https://github.com/leandrocp/mdex/pull/578)
-- Accept an `MDEx.Options` struct in `parse_document/2`, `to_html/2`, `to_xml/2` and `to_markdown/2` in [\#591](https://github.com/leandrocp/mdex/pull/591)
+- Add the `:makeup` syntax highlight engine in [\#600](https://github.com/leandrocp/mdex/pull/600)
+- Recompile `~MD` modules when the parser changes in [\#589](https://github.com/leandrocp/mdex/pull/589)
+- Renderers accept `MDEx.Root` maps in [\#578](https://github.com/leandrocp/mdex/pull/578)
+- Accept an `MDEx.Options` struct in [\#591](https://github.com/leandrocp/mdex/pull/591)
 
 ### Bug Fixes
 
-- With `config :mdex, inspect_format: :struct`, `inspect/1` of a `MDEx.Document` prints the struct on the first call too, where it printed `#Inspect.Error<...>` until `Inspect.Map` was loaded, as under `mix run`, `iex -S mix` and `mix test`.
+- Print documents on their first inspect in [\#564](https://github.com/leandrocp/mdex/pull/564)
 - Keep the root position in sourcepos in [\#580](https://github.com/leandrocp/mdex/pull/580)
-- Return DecodeError from to_json and to_slack in [\#581](https://github.com/leandrocp/mdex/pull/581)
+- Return `MDEx.DecodeError` from `to_json` and `to_slack` in [\#581](https://github.com/leandrocp/mdex/pull/581)
 - Run plugin steps once in each renderer in [\#582](https://github.com/leandrocp/mdex/pull/582)
-- Take invalid UTF-8 in anchorize/1 and dangerous_url?/1 in [\#583](https://github.com/leandrocp/mdex/pull/583)
-- Raise plugin halt errors in MDEx.stream/2 in [\#584](https://github.com/leandrocp/mdex/pull/584)
-- Keep struct options in documents that parse_document/2 parses in [\#595](https://github.com/leandrocp/mdex/pull/595)
+- Accept invalid UTF-8 in `anchorize/1` and `dangerous_url?/1` in [\#583](https://github.com/leandrocp/mdex/pull/583)
+- Raise plugin halt errors in `MDEx.stream/2` in [\#584](https://github.com/leandrocp/mdex/pull/584)
+- Keep struct options in parsed documents in [\#595](https://github.com/leandrocp/mdex/pull/595)
 
 ### Code Refactoring
 
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534)
 - Use `MDEx.Fragment` for lone nodes in [\#579](https://github.com/leandrocp/mdex/pull/579)
 
 ### Documentation
 
 - Install a parser next to mdex in [\#587](https://github.com/leandrocp/mdex/pull/587)
 - Correct the glibc floor and install a parser with Igniter in [\#592](https://github.com/leandrocp/mdex/pull/592)
-- Say that an MDEx.Options struct replaces a document's options in [\#594](https://github.com/leandrocp/mdex/pull/594)
+- Struct options replace document options in [\#594](https://github.com/leandrocp/mdex/pull/594)
+- Add mdex_pure to the README comparison in [\#597](https://github.com/leandrocp/mdex/pull/597)
+- Show only the small HTML benchmark in [\#598](https://github.com/leandrocp/mdex/pull/598)
 - Say which sanitizer each parser runs in [\#608](https://github.com/leandrocp/mdex/pull/608)
 - Mark mdex_pure syntax highlighting in the README comparison in [\#610](https://github.com/leandrocp/mdex/pull/610)
 
