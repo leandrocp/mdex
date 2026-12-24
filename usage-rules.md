@@ -559,8 +559,11 @@ Since v0.9 Lumis needs a `lumis_wasm_*` parser dependency per language. Without 
 code block renders as plain text. Add `{:lumis_wasm_elixir, "~> 0.26"}` and friends, or a
 bundle such as `{:lumis_wasm_bundle_web, "~> 0.1"}`.
 
+`mdex_pure` 0.1.3 and later run Lumis and Makeup, not Syntect. For Lumis, add `{:lumis, "~> 0.10"}` and no
+`config :mdex_native, syntax_highlighter:`.
+
 Makeup needs `{:makeup, "~> 1.2"}` and a lexer dependency per language, such as `{:makeup_elixir, "~> 1.0"}`,
-and no `config :mdex_native, syntax_highlighter:`. It is the only engine of `mdex_pure`.
+and no `config :mdex_native, syntax_highlighter:`.
 
 `{:makeup_syntect, "~> 0.2"}` adds over 200 languages to Makeup, such as Bash, Python, Rust, TOML and YAML, with no
 MDEx option.

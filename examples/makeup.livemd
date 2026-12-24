@@ -24,7 +24,7 @@ Mix.install([
 syntax_highlight: [engine: :makeup]
 ```
 
-It needs no `config :mdex_native, syntax_highlighter:`, and it is the only engine of [mdex_pure](https://hex.pm/packages/mdex_pure).
+It needs no `config :mdex_native, syntax_highlighter:`, and works with [mdex_pure](https://hex.pm/packages/mdex_pure) too.
 
 Lexers come in their own packages, such as [`makeup_elixir`](https://hex.pm/packages/makeup_elixir), [`makeup_erlang`](https://hex.pm/packages/makeup_erlang), [`makeup_eex`](https://hex.pm/packages/makeup_eex) or [`makeup_json`](https://hex.pm/packages/makeup_json). Code in a language without a lexer renders as it does without `syntax_highlight:`.
 
