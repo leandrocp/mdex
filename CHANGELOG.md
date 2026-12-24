@@ -5,8 +5,7 @@
 ### Breaking Changes
 
 - Require Elixir 1.16 in [\#560](https://github.com/leandrocp/mdex/pull/560)
-- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534). To migrate, match on the `:reason` of `MDEx.InvalidInputError`.
-- Call the parser through `MDEx.Parser` in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, and match on the `MDEx` exceptions and on `key` instead of `keys_path`.
+- Call the parser through `MDEx.Parser` in [\#576](https://github.com/leandrocp/mdex/pull/576). To migrate, add `{:mdex_native, "~> 0.5"}` or `{:mdex_pure, "~> 0.1"}`, and match on `MDEx` exceptions, not `MDExNative` ones, and on `key`, not `keys_path`.
 - Return bad options and sources as errors in [\#577](https://github.com/leandrocp/mdex/pull/577). To migrate, match on `{:error, %NimbleOptions.ValidationError{}}`, rescue `NimbleOptions.ValidationError` instead of `ArgumentError`, and leave `escape:` out of `MDEx.safe_html/2` for the defaults.
 - `sanitize: nil` turns off the `MDEx.safe_html/2` sanitizer in [\#602](https://github.com/leandrocp/mdex/pull/602). To migrate, leave `sanitize:` out for the defaults.
 
@@ -29,6 +28,7 @@
 
 ### Code Refactoring
 
+- Take nodes and exceptions from mdex_core in [\#534](https://github.com/leandrocp/mdex/pull/534)
 - Use `MDEx.Fragment` for lone nodes in [\#579](https://github.com/leandrocp/mdex/pull/579)
 
 ### Documentation
