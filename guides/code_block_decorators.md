@@ -22,6 +22,8 @@ Configure `:mdex_native` before compiling dependencies:
 config :mdex_native, syntax_highlighter: :lumis
 ```
 
+With `:mdex_pure` 0.1.3 and later, add `{:lumis, "~> 0.10"}` to your deps instead of this config.
+
 Lumis no longer ships parsers. See [Compilation](compilation.md) for how languages are
 installed and warmed up.
 

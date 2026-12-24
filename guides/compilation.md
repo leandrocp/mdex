@@ -40,7 +40,11 @@ mix compile
 config :mdex_native, syntax_highlighter: :lumis
 ```
 
-Or `:syntect`. `engine: :makeup` needs neither, only the `:makeup` package and [its lexers](https://mdex.hexdocs.pm/makeup.html). Then pass `:syntax_highlight` options to highlight a render. With `syntax_highlight: nil`, code blocks keep their language class and are not highlighted.
+Or `:syntect`. `engine: :makeup` needs neither, only the `:makeup` package and [its lexers](https://mdex.hexdocs.pm/makeup.html).
+
+With `:mdex_pure` 0.1.3 and later, add `{:lumis, "~> 0.10"}` to your deps instead of this config. It doesn't support Syntect.
+
+Then pass `:syntax_highlight` options to highlight a render. With `syntax_highlight: nil`, code blocks keep their language class and are not highlighted.
 
 Lumis loads each language from its own [`lumis_wasm_*`](https://hex.pm/packages?search=lumis_wasm_) package, and a language without its package renders as plain text:
 
