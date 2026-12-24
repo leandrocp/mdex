@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.1](https://github.com/leandrocp/mdex/compare/v0.16.0...v0.16.1) (2026-12-24)
+
+### Documentation
+
+- Show how to use Lumis with mdex_pure
+- Show how to use Lumis with mdex_pure in [\#616](https://github.com/leandrocp/mdex/pull/616)
+- Shorten syntax highlighting in the README
+- Say mdex_native is a Rust NIF
+- Mention makeup_syntect in the README
+- Shorten syntax highlighting in the README in [\#618](https://github.com/leandrocp/mdex/pull/618)
+- Add mdex_pure to the Lumis setup in the guides in [\#619](https://github.com/leandrocp/mdex/pull/619)
+- Add rustler to the manual compilation steps in [\#620](https://github.com/leandrocp/mdex/pull/620)
+
 ## [0.16.0](https://github.com/leandrocp/mdex/compare/v0.15.4...v0.16.0) (2026-12-24)
 
 This version introduces [mdex_pure](https://github.com/leandrocp/mdex_pure), a Markdown parser written entirely in Elixir, but still experimental.
