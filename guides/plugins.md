@@ -222,7 +222,11 @@ then `MDEx.Document.run/1` and match on the nodes.
 
 The application chooses the parser: `:mdex_native`, `:mdex_pure`, or its own with
 `config :mdex, parser: MyParser`. Your plugin calls `MDEx`, and `MDEx` calls that
-parser, so a plugin works with a parser it does not know about.
+parser, even one your plugin does not know about.
+
+A parser may not support every option. For example, mdex_pure
+[rejects some `:sanitize` options](safety.html). If your plugin needs an option
+that a parser lacks, say so in the README.
 
 Your own tests need a parser, so add one only for them:
 
