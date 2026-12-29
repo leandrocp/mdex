@@ -212,7 +212,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, github: "leandrocp/mdex_core", branch: "main", override: true}
+      {:mdex_core, "~> 0.3.0"}
     end
   end
 
@@ -220,7 +220,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "main", only: [:dev, :test]}
+      {:mdex_native, "~> 0.5", only: [:dev, :test]}
     end
   end
 
@@ -228,7 +228,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_PURE_PATH") do
       {:mdex_pure, path: path, only: :test}
     else
-      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "comrak-1.5.0", only: :test}
+      {:mdex_pure, "~> 0.1", only: :test}
     end
   end
 
