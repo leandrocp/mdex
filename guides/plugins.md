@@ -241,17 +241,8 @@ Without `only:`, everyone who installs your plugin gets mdex_native too. An
 application that chose mdex_pure then has both, and MDEx picks mdex_native unless
 the application sets `config :mdex, parser:`.
 
-Since your plugin does not bring a parser, show one in your README for
-applications that do not have one yet:
-
-```elixir
-{:my_plugin, "~> 0.1"},
-{:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1"}
-```
-
-Parsers do not all support the same options. For example, mdex_pure does not
-support [some `:sanitize` options](safety.html) yet. If your plugin needs an
-option that a parser lacks, mention it in the README too.
+If your plugin expects a certain parser, you can include it in the install steps
+of your README.
 
 ### Calling MDEx at compile time
 
@@ -266,7 +257,13 @@ Add `{:mdex_pure, "~> 0.1", only: [:dev, :test]}` as well, and pick one in your
 `config/config.exs`. Applications that install your plugin never read that file:
 
 ```elixir
-config :mdex, parser: if(System.get_env("MDEX_PARSER") == "pure", do: MDExPure, else: MDExNative)
+import Config
+
+if System.get_env("MDEX_PARSER") == "pure" do
+  config :mdex, parser: MDExPure
+else
+  config :mdex, parser: MDExNative
+end
 ```
 
 Then run `mix test` and `MDEX_PARSER=pure mix test`.

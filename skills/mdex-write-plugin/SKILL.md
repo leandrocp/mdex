@@ -53,7 +53,7 @@ with `config :mdex, parser: MyParser`.
 - Call `MDEx`, never `MDExNative` or `MDExPure`.
 - Do not call MDEx while the plugin compiles, in a `~MD` sigil or a module
   attribute. A parser defined in the application compiles after the plugin.
-- Show a parser next to the plugin in the README install steps.
+- If the plugin expects a certain parser, the README install steps can include it.
 
 ## Options
 
