@@ -38,6 +38,7 @@ defmodule MDEx.Fuzz.Options do
     math_dollars: :boolean,
     math_dollars_block: :boolean,
     math_latex: :boolean,
+    math_latex_block: :boolean,
     multiline_block_quotes: :boolean,
     ofm_block_ids: :boolean,
     ofm_callouts: :boolean,
@@ -61,6 +62,7 @@ defmodule MDEx.Fuzz.Options do
   @parse_option_kinds %{
     default_info_string: :optional_string,
     escaped_char_spans: :boolean,
+    ignore_empty_links: :boolean,
     ignore_setext: :boolean,
     leave_footnote_definitions: :boolean,
     leave_link_reference_definitions: :boolean,
