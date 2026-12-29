@@ -218,6 +218,48 @@ end
 If your plugin changes the tree rather than the output, call `MyPlugin.attach/2`
 then `MDEx.Document.run/1` and match on the nodes.
 
+## Supporting any parser
+
+The application chooses the parser: `:mdex_native`, `:mdex_pure`, or its own with
+`config :mdex, parser: MyParser`. Your plugin calls `MDEx`, and `MDEx` calls that
+parser, so a plugin works with a parser it does not know about.
+
+Your own tests need a parser, so add one only for them:
+
+```elixir
+def deps do
+  [
+    {:mdex, "~> 0.16"},
+    {:mdex_native, "~> 0.5", only: [:dev, :test]}
+  ]
+end
+```
+
+- Do not make a parser a runtime dependency. With mdex_native in your plugin, an
+  application on mdex_pure installs both, and MDEx uses mdex_native unless the
+  application sets `config :mdex, parser:`.
+- Do not call `MDExNative` or `MDExPure`. Call `MDEx`.
+- Do not call MDEx while your plugin compiles, in a `~MD` sigil or a module
+  attribute. A parser defined in the application compiles after your plugin, so
+  the build fails. If you must, see
+  [Libraries that use `~MD`](compilation.html#libraries-that-use-md).
+- Show the parser next to your plugin in the README:
+
+```elixir
+{:my_plugin, "~> 0.1"},
+{:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1"}
+```
+
+To run your tests on both parsers, add `{:mdex_pure, "~> 0.1", only: [:dev, :test]}`
+and choose one in your `config/config.exs`, which applications that install your
+plugin never read:
+
+```elixir
+config :mdex, parser: if(System.get_env("MDEX_PARSER") == "pure", do: MDExPure, else: MDExNative)
+```
+
+Then run `mix test` and `MDEX_PARSER=pure mix test`.
+
 ## Emitting HTML
 
 Plugins often replace nodes with their own HTML. Three node types can hold it.
