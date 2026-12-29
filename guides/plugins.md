@@ -220,15 +220,13 @@ then `MDEx.Document.run/1` and match on the nodes.
 
 ## Supporting any parser
 
-The application chooses the parser: `:mdex_native`, `:mdex_pure`, or its own with
-`config :mdex, parser: MyParser`. Your plugin calls `MDEx`, and `MDEx` calls that
-parser, even one your plugin does not know about.
+Your plugin sits between MDEx and the application, and the application picks the
+parser: `:mdex_native`, `:mdex_pure`, or its own with
+`config :mdex, parser: MyParser`. You do not need to know which one it is. Call
+`MDEx` and it calls the right parser, but never call `MDExNative` or `MDExPure`
+yourself.
 
-A parser may not support every option. For example, mdex_pure
-[rejects some `:sanitize` options](safety.html). If your plugin needs an option
-that a parser lacks, say so in the README.
-
-Your own tests need a parser, so add one only for them:
+Your tests still need a parser, so add one for `:dev` and `:test` only:
 
 ```elixir
 def deps do
@@ -239,24 +237,32 @@ def deps do
 end
 ```
 
-- Do not make a parser a runtime dependency. With mdex_native in your plugin, an
-  application on mdex_pure installs both, and MDEx uses mdex_native unless the
-  application sets `config :mdex, parser:`.
-- Do not call `MDExNative` or `MDExPure`. Call `MDEx`.
-- Do not call MDEx while your plugin compiles, in a `~MD` sigil or a module
-  attribute. A parser defined in the application compiles after your plugin, so
-  the build fails. If you must, see
-  [Libraries that use `~MD`](compilation.html#libraries-that-use-md).
-- Show the parser next to your plugin in the README:
+Without `only:`, everyone who installs your plugin gets mdex_native too. An
+application that chose mdex_pure then has both, and MDEx picks mdex_native unless
+the application sets `config :mdex, parser:`.
+
+Since your plugin does not bring a parser, show one in your README:
 
 ```elixir
 {:my_plugin, "~> 0.1"},
 {:mdex_native, "~> 0.5"} # or {:mdex_pure, "~> 0.1"}
 ```
 
-To run your tests on both parsers, add `{:mdex_pure, "~> 0.1", only: [:dev, :test]}`
-and choose one in your `config/config.exs`, which applications that install your
-plugin never read:
+Parsers do not all support the same options. For example, mdex_pure does not
+support [some `:sanitize` options](safety.html) yet. If your plugin needs an
+option that a parser lacks, mention it in the README too.
+
+### Calling MDEx at compile time
+
+Avoid the `~MD` sigil and MDEx calls in module attributes. They run while your
+plugin compiles, and a parser that lives in the application is not compiled yet,
+so the build fails. If you cannot avoid it, see
+[Libraries that use `~MD`](compilation.html#libraries-that-use-md).
+
+### Testing with both parsers
+
+Add `{:mdex_pure, "~> 0.1", only: [:dev, :test]}` as well, and pick one in your
+`config/config.exs`. Applications that install your plugin never read that file:
 
 ```elixir
 config :mdex, parser: if(System.get_env("MDEX_PARSER") == "pure", do: MDExPure, else: MDExNative)
