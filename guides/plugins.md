@@ -241,7 +241,8 @@ Without `only:`, everyone who installs your plugin gets mdex_native too. An
 application that chose mdex_pure then has both, and MDEx picks mdex_native unless
 the application sets `config :mdex, parser:`.
 
-Since your plugin does not bring a parser, show one in your README:
+Since your plugin does not bring a parser, show one in your README for
+applications that do not have one yet:
 
 ```elixir
 {:my_plugin, "~> 0.1"},
