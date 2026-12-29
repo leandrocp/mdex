@@ -41,6 +41,20 @@ A published plugin is a Hex package named `mdex_<name>` that depends on
 `:mdex`. Its README says how to attach it, which options it takes, and what it
 needs from the caller (see [Emitting HTML](#emitting-html)).
 
+## Parser
+
+The application chooses the parser: `:mdex_native`, `:mdex_pure`, or its own
+with `config :mdex, parser: MyParser`.
+
+- Add a parser only for the plugin's own tests:
+  `{:mdex_native, "~> 0.5", only: [:dev, :test]}`. As a runtime dependency it
+  switches an application on mdex_pure to mdex_native, unless the application
+  sets `config :mdex, parser:`.
+- Call `MDEx`, never `MDExNative` or `MDExPure`.
+- Do not call MDEx while the plugin compiles, in a `~MD` sigil or a module
+  attribute. A parser defined in the application compiles after the plugin.
+- If the plugin expects a certain parser, the README install steps can include it.
+
 ## Options
 
 - Call `Document.register_options/2` before `Document.put_options/2`.
