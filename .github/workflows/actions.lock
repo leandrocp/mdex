@@ -8,7 +8,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'erlef/setup-beam@v1.24.1'
-        - 'peter-evans/create-pull-request@v8.1.4'
+        - 'peter-evans/create-pull-request@v8.1.5'
     '.github/workflows/publish.yml': []
     '.github/workflows/release.yml': []
     '.github/workflows/verify-lockfile.yml':
@@ -29,8 +29,8 @@ dependencies:
         commit: 'sha1-54075bcc5e249e4758d363f27d099f55d843f124'
         owner_id: 47606891
         repo_id: 331103973
-    'peter-evans/create-pull-request@v8.1.4':
-        ref: 'v8.1.4'
-        commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
+    'peter-evans/create-pull-request@v8.1.5':
+        ref: 'v8.1.5'
+        commit: 'sha1-e5b5aa8e18f676760a46ca8f5678522165749f77'
         owner_id: 18365890
         repo_id: 197176365

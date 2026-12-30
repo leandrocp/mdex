@@ -82,7 +82,7 @@ jobs:
 
       - name: Open pull request
         if: failure() && steps.fuzz.conclusion == 'failure'
-        uses: peter-evans/create-pull-request@v8.1.4
+        uses: peter-evans/create-pull-request@v8.1.5
         with:
           branch: fuzz/${{ matrix.name }}
           add-paths: fuzz/test/fixtures/fuzz
