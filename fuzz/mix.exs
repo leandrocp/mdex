@@ -7,7 +7,7 @@ defmodule MDExFuzz.MixProject do
       version: "0.1.0",
       deps: [
         {:mdex, path: ".."},
-        {:mdex_core, github: "leandrocp/mdex_core", branch: "multi-themes-fence-theme", override: true},
+        {:mdex_core, github: "leandrocp/mdex_core", branch: "main", override: true},
         mdex_native_dep(),
         {:ex_fuzz, "~> 0.2", only: :test}
       ]
