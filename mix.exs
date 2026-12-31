@@ -214,7 +214,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, "~> 0.3.0", override: true}
+      {:mdex_core, "~> 0.3.0"}
     end
   end
 
