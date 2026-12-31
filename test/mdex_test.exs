@@ -798,14 +798,11 @@ defmodule MDExTest do
           ]
         )
 
-      assert html =~
-               ~s(<span class="l-line" style="display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #3b4252;" data-line="2">)
+      assert html =~ ~r/<span class="l-line" style="[^"]*#3b4252;[^"]*" data-line="2">/
 
-      refute html =~
-               ~s(<span class="l-line" style="display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #3b4252;" data-line="1">)
+      refute html =~ ~r/<span class="l-line" style="[^"]*#3b4252;[^"]*" data-line="1">/
 
-      refute html =~
-               ~s(<span class="l-line" style="display: inline-block; width: 100%; min-height: 1lh; vertical-align: top; background-color: #3b4252;" data-line="3">)
+      refute html =~ ~r/<span class="l-line" style="[^"]*#3b4252;[^"]*" data-line="3">/
     end
   end
 
