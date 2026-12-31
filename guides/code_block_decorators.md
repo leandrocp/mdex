@@ -158,7 +158,7 @@ interface User {
 
 1. **Formatter Support**: Not all decorators work with all formatters:
    - `highlight_lines_style` only works with `:html_inline` formatter
-   - `theme` only works with `:html_inline` and `:html_multi_themes` formatters. With `:html_multi_themes`, a code block that sets `theme` renders as `:html_inline` with that theme, so its colors are the same in light and dark mode
+   - `theme` only works with `:html_inline` and `:html_multi_themes` formatters. With `:html_multi_themes`, a code block that sets `theme` renders as `:html_inline` with that theme, so its colors are the same in light and dark mode. This needs `:mdex_native` 0.5.2 or later, or `:mdex_pure` 0.1.6 or later
 
 2. **CSS Classes**: The `lumis` class is always added to `<pre>` elements when using syntax highlighting
 
