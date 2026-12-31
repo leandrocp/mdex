@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.2](https://github.com/leandrocp/mdex/compare/v0.16.1...v0.16.2) (2026-12-31)
+
+### Features
+
+- Ask for a parser and syntax highlighter engine in the Igniter installer in [\#625](https://github.com/leandrocp/mdex/pull/625)
+
+### Documentation
+
+- Explain how plugins support any parser in [\#622](https://github.com/leandrocp/mdex/pull/622)
+- Show the CSS that the light/dark README example needs in [\#626](https://github.com/leandrocp/mdex/pull/626)
+- Say that theme works with html_multi_themes in [\#627](https://github.com/leandrocp/mdex/pull/627)
+
 ## [0.16.1](https://github.com/leandrocp/mdex/compare/v0.16.0...v0.16.1) (2026-12-29)
 
 ### Features
