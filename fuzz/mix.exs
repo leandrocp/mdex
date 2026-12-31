@@ -18,7 +18,7 @@ defmodule MDExFuzz.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "multi-themes-fence-theme"}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "main"}
     end
   end
 end
