@@ -68,6 +68,13 @@ defmodule Mix.Tasks.Mdex.InstallTest do
     assert content(igniter, "config/config.exs") == "import Config\nconfig :mdex, parser: MDExPure\n"
   end
 
+  test "pure with lumis requires the versions that highlight together" do
+    mix_exs = content(install(["--parser", "pure", "--syntax-highlighter-engine", "lumis"]), "mix.exs")
+
+    assert mix_exs =~ ~s({:mdex_pure, "~> 0.1.3"})
+    assert mix_exs =~ ~s({:lumis, "~> 0.10.14"})
+  end
+
   test "pure rejects syntect" do
     ["--parser", "pure", "--syntax-highlighter-engine", "syntect"]
     |> install()

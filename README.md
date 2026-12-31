@@ -83,7 +83,7 @@ Set the parser in `config/config.exs`:
 config :mdex, parser: MDExNative # or MDExPure
 ```
 
-Or use [Igniter](https://hexdocs.pm/igniter), which asks for a parser and a syntax highlighter engine and [sets them up](https://mdex.hexdocs.pm/Mix.Tasks.Mdex.Install.html):
+Or use [Igniter](https://hexdocs.pm/igniter):
 
 ```sh
 mix igniter.install mdex

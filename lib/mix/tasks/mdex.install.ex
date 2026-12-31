@@ -20,7 +20,7 @@ if Code.ensure_loaded?(Igniter) do
     * `--parser` - `native` or `pure`. Defaults to the parser the project already has, else `native`.
     * `--syntax-highlighter-engine` - `none`, `lumis`, `makeup` or `syntect`. Defaults to `none`. `syntect` needs the `native` parser.
 
-    With `--yes`, or without a terminal, the installer asks nothing and uses the defaults:
+    With `--yes`, the installer asks nothing and uses the defaults:
 
     ```sh
     mix igniter.install mdex --yes --parser pure --syntax-highlighter-engine lumis
@@ -58,7 +58,7 @@ if Code.ensure_loaded?(Igniter) do
       with {:ok, parser} <- choose(igniter, :parser, "Which parser should MDEx use?", parsers(igniter)),
            {:ok, engine} <- choose(igniter, :syntax_highlighter_engine, "Which syntax highlighter engine should MDEx use?", engines(parser)) do
         igniter
-        |> add_parser(parser)
+        |> add_parser(parser, engine)
         |> add_engine(engine, parser)
         |> Igniter.add_task("deps.get")
       else
@@ -95,15 +95,15 @@ if Code.ensure_loaded?(Igniter) do
       end
     end
 
-    defp add_parser(igniter, "native") do
+    defp add_parser(igniter, "native", _engine) do
       igniter
       |> add_dep({:mdex_native, "~> 0.5"})
       |> Config.configure("config.exs", :mdex, [:parser], MDExNative)
     end
 
-    defp add_parser(igniter, "pure") do
+    defp add_parser(igniter, "pure", engine) do
       igniter
-      |> add_dep({:mdex_pure, "~> 0.1"})
+      |> add_dep({:mdex_pure, if(engine == "lumis", do: "~> 0.1.3", else: "~> 0.1")})
       |> Config.configure("config.exs", :mdex, [:parser], MDExPure)
     end
 
@@ -155,7 +155,7 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp enable_lumis(igniter, "native"), do: Config.configure(igniter, "config.exs", :mdex_native, [:syntax_highlighter], :lumis)
-    defp enable_lumis(igniter, "pure"), do: add_dep(igniter, {:lumis, "~> 0.10"})
+    defp enable_lumis(igniter, "pure"), do: add_dep(igniter, {:lumis, "~> 0.10.14"})
 
     defp add_dep(igniter, dep), do: Deps.add_dep(igniter, dep, yes?: igniter.args.options[:yes])
   end
