@@ -198,8 +198,7 @@ defmodule MDEx.MixProject do
       {:jason, "~> 1.0"},
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
       {:igniter, "~> 0.5", optional: true},
-      {:lumis, github: "leandrocp/lumis", branch: "main", subdir: "packages/elixir/lumis", only: :test},
-      {:lumis_queries, "~> 0.26", optional: true},
+      {:lumis, "~> 0.10", only: :test},
       {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
       {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
       {:makeup, "~> 1.2", only: [:dev, :test, :docs]},
@@ -215,7 +214,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, github: "leandrocp/mdex_core", branch: "light-dark-fallback", override: true}
+      {:mdex_core, github: "leandrocp/mdex_core", branch: "main", override: true}
     end
   end
 
@@ -223,7 +222,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, github: "leandrocp/mdex_native", branch: "light-dark-fallback", only: [:dev, :test]}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "main", only: [:dev, :test]}
     end
   end
 
@@ -231,7 +230,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_PURE_PATH") do
       {:mdex_pure, path: path, only: :test}
     else
-      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "light-dark-fallback", only: :test}
+      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "highlight-lines-themes", only: :test}
     end
   end
 
