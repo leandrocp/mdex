@@ -111,7 +111,11 @@ MDEx.to_html!(markdown, syntax_highlight: [engine: :lumis]) # or :syntect or :ma
 
 #### GitHub Flavored Markdown (GFM)
 
-_Using the `:html_multi_themes` syntax highlighting formatter is not required but you get light/dark using it._
+The `:html_multi_themes` formatter is optional. It gives code blocks a light and a dark theme, and the dark one only shows if the page has this CSS:
+
+```css
+html { color-scheme: light dark; }
+```
 
 ````elixir
 Mix.install(
