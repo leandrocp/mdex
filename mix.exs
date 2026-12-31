@@ -214,7 +214,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_CORE_PATH") do
       {:mdex_core, path: path}
     else
-      {:mdex_core, "~> 0.3.0"}
+      {:mdex_core, github: "leandrocp/mdex_core", branch: "multi-themes-fence-theme", override: true}
     end
   end
 
@@ -222,7 +222,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_NATIVE_PATH") do
       {:mdex_native, path: path, only: [:dev, :test]}
     else
-      {:mdex_native, "~> 0.5", only: [:dev, :test]}
+      {:mdex_native, github: "leandrocp/mdex_native", branch: "multi-themes-fence-theme", only: [:dev, :test]}
     end
   end
 
@@ -230,7 +230,7 @@ defmodule MDEx.MixProject do
     if path = System.get_env("MDEX_PURE_PATH") do
       {:mdex_pure, path: path, only: :test}
     else
-      {:mdex_pure, "~> 0.1", only: :test}
+      {:mdex_pure, github: "leandrocp/mdex_pure", branch: "multi-themes-fence-theme", only: :test}
     end
   end
 
