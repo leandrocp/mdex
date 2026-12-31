@@ -86,7 +86,7 @@ config :mdex, parser: MDExNative # or MDExPure
 Or use [Igniter](https://hexdocs.pm/igniter):
 
 ```sh
-mix igniter.install mdex mdex_native # or mdex_pure
+mix igniter.install mdex
 ```
 
 ## Usage
