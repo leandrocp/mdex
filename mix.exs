@@ -199,7 +199,7 @@ defmodule MDEx.MixProject do
       {:phoenix_live_view, "~> 0.20.0 or ~> 1.0", optional: true},
       {:igniter, "~> 0.5", optional: true},
       {:lumis, github: "leandrocp/lumis", branch: "main", subdir: "packages/elixir/lumis", only: :test},
-      {:lumis_queries, "~> 0.26", only: [:prod, :test]},
+      {:lumis_queries, "~> 0.26", optional: true},
       {:lumis_wasm_elixir, "~> 0.26", only: [:dev, :test]},
       {:lumis_wasm_rust, "~> 0.26", only: [:dev, :test]},
       {:makeup, "~> 1.2", only: [:dev, :test, :docs]},
